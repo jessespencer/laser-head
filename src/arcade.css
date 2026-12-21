@@ -118,6 +118,35 @@ button.primary:active {
   z-index: -1;
   pointer-events: none;
 }
+.backdrop canvas {
+  position: absolute;
+  inset: 0;
+  width: 200%;
+  height: 100%;
+  animation: title-drift 190s linear infinite;
+}
+.backdrop .far-pines {
+  animation-duration: 86s;
+}
+.backdrop .near-pines {
+  animation-duration: 42s;
+}
+@media (max-width: 680px) {
+  .backdrop .stars {
+    animation-duration: 90s;
+  }
+  .backdrop .far-pines {
+    animation-duration: 40s;
+  }
+  .backdrop .near-pines {
+    animation-duration: 20s;
+  }
+}
+@keyframes title-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
 .cabinet {
   position: relative;
   isolation: isolate;
