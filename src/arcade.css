@@ -179,6 +179,19 @@ header button {
 #scores {
   color: var(--accent);
 }
+#credits a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  cursor: pointer;
+  text-underline-offset: 4px;
+}
+#credits a:hover,
+#credits a:active {
+  color: var(--text);
+  text-decoration-thickness: 3px;
+}
 #theme {
   position: relative;
   display: grid;

@@ -88,6 +88,7 @@ function showUploadScreen() {
       <header>
         <button id="scores" aria-haspopup="dialog">HI SCORE 000000</button>
         <nav aria-label="Cabinet settings">
+          <button id="about" aria-haspopup="dialog">About</button>
           <button id="sound"></button>
           <button id="music"></button>
           <button id="theme">
@@ -127,6 +128,13 @@ function showUploadScreen() {
         <h2 id="board-title">Top heads</h2>
         <div id="leaderboard">Play a round to set the first score.</div>
         <form method="dialog"><button>Back</button></form>
+      </dialog>
+      <dialog id="credits" aria-labelledby="credits-title">
+        <h2 id="credits-title">Laser Head</h2>
+        <p>Created by <strong>Jesse Spencer</strong><br>
+          <a href="https://jessespencer.dev/" target="_blank" rel="noopener">jessespencer.dev</a>
+        </p>
+        <form method="dialog"><button autofocus>Back</button></form>
       </dialog>
     </section>`;
 
@@ -182,6 +190,8 @@ function showUploadScreen() {
   };
 
   const scores = document.getElementById("scores")!;
+  const credits = document.querySelector<HTMLDialogElement>("#credits")!;
+  document.getElementById("about")!.onclick = () => credits.showModal();
   const board = document.getElementById("leaderboard")!;
   const dialog = document.querySelector("dialog")!;
   scores.onclick = () => dialog.showModal();
