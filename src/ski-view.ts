@@ -55,7 +55,7 @@ function actor(c: Context, s: Ski, u: SkiUnit) {
 function pursuit(c: Context, s: Ski) {
   const p = project(s, s.bossX, YETI_Z - Math.min(95, s.finish));
   const size = Math.min(W * 0.52, H * 0.34) * (1 + Math.min(75, s.finish) / 260);
-  if (s.bossHp <= 22 && !reducedMotion.matches) {
+  if (s.bossHp > 0 && s.bossHp <= 22 && !reducedMotion.matches) {
     for (let i = 0; i < 64; i++) {
       const x = ((i * 0.618) % 1) * W;
       const y = H * 0.33 + Math.sin(i * 0.28 + s.frame * 0.09) * 19;
@@ -66,22 +66,34 @@ function pursuit(c: Context, s: Ski) {
   const floor = p.y + size * 0.23;
   rect(c, "#4070a972", p.x - size * 0.4, floor - 4, size * 0.82, 10);
   drawYeti(c, p.x, floor, size, reducedMotion.matches ? 0 : s.frame, !!s.bossHit, s.attack);
-  if (!s.bossHp) {
-    for (const side of [-1, 1]) {
-      const x = W * 0.5 + side * W * 0.36;
-      rect(c, ink, x - 6, H * 0.26, 12, H * 0.38);
-      rect(c, red, x - 3, H * 0.26, 6, H * 0.38);
-    }
-    for (let j = 0; j < 26; j++)
-      for (let k = 0; k < 2; k++)
-        rect(
-          c,
-          (j + k) % 2 ? ink : "#fff",
-          W * (0.14 + (j * 0.72) / 26),
-          H * 0.26 + k * 10,
-          (W * 0.72) / 26 + 1,
-          10,
-        );
+  if (!s.bossHp) finishLine(c, s.finish);
+}
+
+function finishLine(c: Context, frame: number) {
+  const span = Math.min(W * 0.74, H * 1.15);
+  const start = (W - span) / 2;
+  const y = Math.max(148, H * 0.35);
+  const cell = span / 32;
+  for (const x of [start, start + span]) {
+    rect(c, ink, x - 6, y - cell, 12, H * 0.35);
+    rect(c, red, x - 3, y - cell, 6, H * 0.35);
+    rect(c, gold, x - 8, y - cell, 16, 7);
+  }
+  // A tear starts at the center and travels to both posts. Each pair of
+  // checks is one strip of tape, with a slightly different flight path.
+  for (let i = 0; i < 32; i++) {
+    const offset = i - 15.5;
+    const age = Math.max(0, frame - 6 - Math.abs(offset) * 1.6);
+    if (age && reducedMotion.matches) continue;
+    const arc = (i * 7) % 11;
+    const drift = age * Math.sign(offset) * (0.38 + arc / 11);
+    const fall = age * (age * 0.003 - 0.07 - arc * 0.008);
+    c.save();
+    c.translate(start + (i + 0.5) * cell + drift, y + fall * cell);
+    if (age) c.rotate(age * (arc - 5) * 0.025);
+    for (let j = 0; j < 2; j++)
+      rect(c, (i + j) % 2 ? ink : "#fff", -cell / 2, j * cell, cell + 1, cell + 1);
+    c.restore();
   }
 }
 
@@ -127,8 +139,9 @@ function hud(c: Context, sim: Sim) {
   const mid = W / 2,
     size = W < 800 ? 12 : 14;
   const title =
-    s.stage === 4 ? (s.reverse ? "LOOK BACK" : "YETI CHASE") : s.hard ? "EXPERT CUT" : trails[s.stage];
-  const color = s.stage === 4 ? red : s.hard ? gold : ice;
+    s.finish ? "FINISHED" : !s.bossHp ? "FINAL JUMP"
+      : s.stage === 4 ? (s.reverse ? "LOOK BACK" : "YETI CHASE") : s.hard ? "EXPERT CUT" : trails[s.stage];
+  const color = s.finish ? gold : s.stage === 4 ? red : s.hard ? gold : ice;
   board(c, title, mid, 86, size, color);
   board(c, Math.round(s.speed * 42) + " MPH", 62, 86, 12, gold, 112);
   board(c, "STARS " + s.stars, W - 64, 86, 12, gold, 112);
@@ -139,7 +152,7 @@ function hud(c: Context, sim: Sim) {
     color,
     mid - bar / 2 + 2,
     101,
-    (bar - 4) * (s.stage === 4 ? s.bossHp / BOSS_HEALTH : s.distance / PURSUIT),
+    (bar - 4) * (!s.bossHp ? 1 : s.stage === 4 ? s.bossHp / BOSS_HEALTH : s.distance / PURSUIT),
     6,
   );
   if (s.finish > 104) {
@@ -150,7 +163,7 @@ function hud(c: Context, sim: Sim) {
   let hint = s.notice ? s.message : "";
   const next = s.gates.find((g) => g.at - s.distance < 178 && (g.kind === "ramp" || g.kind === "fork"));
   if (s.stage === 4) {
-    if (s.finish) hint = "FINISH!";
+    if (s.finish) hint = "";
     else if (!s.bossHp) hint = s.air ? "CENTER + FIRE!" : "FINAL JUMP   GET CENTERED";
     else if (s.reverse)
       hint =

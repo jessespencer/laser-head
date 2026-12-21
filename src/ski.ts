@@ -70,8 +70,17 @@ function finishRun(sim: Sim) {
   const { ski: s } = sim;
   s.finish++;
   s.frame++;
-  s.distance += Math.max(0, 1 - s.finish / 135);
-  s.lift = Math.max(0, s.lift - 0.018);
+  s.speed = Math.max(0, s.speed - 1 / 100);
+  s.distance += s.speed;
+  // Finish the jump even when the last shot connects early in the arc.
+  if (s.air) {
+    s.air--;
+    const progress = 1 - s.air / s.airTime;
+    s.lift = 4 * progress * (1 - progress);
+    if (!s.air) s.spin = 0;
+  }
+  s.vx *= 0.88;
+  sim.player.firing = false;
   if (s.finish < 110 && s.finish % 17 === 1) {
     const point = project(s, Math.sin(s.finish) * 0.24, YETI_Z - s.finish * 0.7);
     spawnBombExplosion(point.x, point.y - H * 0.14);
