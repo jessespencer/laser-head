@@ -29,6 +29,23 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
+const tread = sprite([
+  "......WWWIIIIIL.....",
+  ".....IILMIIICBBL....",
+  "....ILMBMBCDDBDBB...",
+  "....SBBSSSSSSDDSS...",
+  "...MMMSLBBCILLLLS...",
+  "..WILMMMBCWYYOGBS...",
+  ".WCCDDSSDBGYMMBDBB..",
+  "ICBSSGLMSMSMMSSSSBBW",
+  "BBDDDSBSMDDBDGGDDSBC",
+  "SSBBSBSBBBSSSSSBBBSS",
+  ".MLLLMLLLMLLLMLLLM..",
+  ".LBSLSBMLSBMLSBMLS..",
+  "..MSMSDDMSMSDDSMS...",
+  "...SSSSSSSSSSSSS....",
+]);
+
 const launcher = sprite([
   ".YY...YY......", "..YG.GY....I..", "RROGGORRR.CCI.",
   "ARRYYRRRR.BCC.", "RRAOORARA.BBD.", "A.OGGAAAR.LMS.", "A.AYGRRRA.MDS.",
@@ -66,7 +83,22 @@ const base = sprite([
 ]);
 
 function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
-  c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind !== "tank") c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind === "tank") {
+    c.drawImage(tread, -44, -32, 88, 64);
+    c.save();
+    c.rotate(Math.atan2(u.aim.dy, u.aim.dx));
+    c.fillStyle = "#100921";
+    c.fillRect(-8, -10, 62, 20);
+    c.fillStyle = paint.B;
+    c.fillRect(-5, -7, 56, 14);
+    c.fillStyle = paint.I;
+    c.fillRect(0, -5, 42, 4);
+    c.fillStyle = u.charge ? paint.Y : paint.G;
+    c.fillRect(38, -7, 5, 14);
+    c.fillRect(47, -7, 5, 14);
+    c.restore();
+  }
   if (u.kind === "launcher") c.drawImage(launcher, -32, -36, 64, 68);
   if (u.kind === "mortar") c.drawImage(mortar, -36, -36, 72, 72);
   if (u.kind === "nutcracker") {
@@ -82,7 +114,7 @@ function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
     c.restore();
   }
   if (u.charge) {
-    for (let i = 4; i < 14; i++) {
+    for (let i = u.kind === "tank" ? 6 : 4; i < 14; i++) {
       const t = u.kind === "mortar" ? i * 2 : i * 10;
       const dx = Math.round(t * u.aim.dx);
       const dy = Math.round(t * u.aim.dy + (u.kind === "mortar" ? 0.065 * t * (t + 1) / 2 : 0));

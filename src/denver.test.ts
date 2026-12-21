@@ -95,3 +95,15 @@ test("the tower launcher releases its wrapped missile along its sight line", () 
   const missile = launches.find((b) => b.kind === "present")!;
   assert(missile.dx < 0 && missile.dy < 0);
 });
+
+test("frost tanks withstand a bomb hit and fire a splitting shell", () => {
+  const d = createDenver();
+  stepDenver(d, pilot, 520, 480, 2190);
+  const tank = d.units[0];
+  assert.equal(tank.kind, "tank");
+  hitDenverUnit(d, tank, 12);
+  assert(tank.hp > 0);
+  const launches = [];
+  for (let t = 2191; t < 2290; t++) launches.push(...stepDenver(d, pilot, 520, 480, t).bombs);
+  assert.equal(launches[0].kind, "split");
+});
