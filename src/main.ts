@@ -100,6 +100,11 @@ function showUploadScreen() {
         <p>Created by <strong>Jesse Spencer</strong><br>
           <a href="https://jessespencer.dev/" target="_blank" rel="noopener">jessespencer.dev</a>
         </p>
+        <p>Laser Circuit pixel font<br>Sound and music made with Web Audio</p>
+        <p>Portraits use MediaPipe Tasks Vision and Selfie Multiclass on your device.</p>
+        <a href="${import.meta.env.BASE_URL}third-party-notices.txt" target="_blank" rel="noopener">
+          Licenses and credits
+        </a>
         <form method="dialog"><button autofocus>Back</button></form>
       </dialog>
     </section>`;
