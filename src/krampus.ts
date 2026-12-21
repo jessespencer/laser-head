@@ -158,7 +158,7 @@ export function stepKrampus(b: Boss, player: Point, w: number, h: number): Attac
     b.y += ((h + 90) / 2 + hover - b.y) * 0.1;
   }
   b.parts.forEach((p, i) => {
-    p.x = b.x - (i ? 92 : 0) * b.scale;
+    p.x = b.x - (i ? 136 : 0) * b.scale;
     p.y = b.y + (i === 1 ? -94 : i === 2 ? 94 : 0) * b.scale;
     p.half = (i ? 32 : 36) * b.scale;
     p.charging = false;
