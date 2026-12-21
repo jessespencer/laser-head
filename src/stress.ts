@@ -21,6 +21,7 @@ export type SceneName =
   | "sector1"
   /** Sector 02 from its opening flyover through the reactor. */
   | "sector2"
+  | "sector3"
   /** Sector 01 plus a constant flood of raiders, formations and mines, with
    * plasma and spread forced on: the most entities the rules can produce. */
   | "swarm";
@@ -52,7 +53,7 @@ export interface SceneResult {
 }
 
 export function isSceneName(value: unknown): value is SceneName {
-  return value === "sector1" || value === "sector2" || value === "swarm";
+  return value === "sector1" || value === "sector2" || value === "sector3" || value === "swarm";
 }
 
 const HEADLESS_IMAGE = {} as HTMLImageElement;
@@ -67,6 +68,15 @@ function pilot(sim: Sim, input: SimInput) {
     if (e.x < player.x) continue;
     const distance = e.x - player.x + Math.abs(e.y - player.y) * 2;
     if (distance < best) { best = distance; target = e; }
+  }
+  if (sim.sector === 3) {
+    target = sim.boss?.parts.find((p) => p.kind === "gun" && p.hp > 0) ?? sim.boss;
+    for (const u of [...sim.ornaments, ...sim.denver.units, ...sim.gifts]) {
+      if (u.x < player.x || ("disabled" in u && u.disabled)) continue;
+      const distance = u.x - player.x + Math.abs(u.y - player.y);
+      if (distance < best) { best = distance; target = u; }
+    }
+    if (sim.state.frame % 275 === 135) input.bombRequested = true;
   }
   input.keys.clear();
   input.keys.add(" ");
@@ -121,6 +131,16 @@ function sample(hash: number, sim: Sim): number {
     hash = fnv1a(hash, e.y);
     hash = fnv1a(hash, e.hp);
   }
+  if (sim.sector === 3) {
+    for (const e of [...sim.denver.units, ...sim.ornaments, ...sim.gifts, ...(sim.boss?.parts ?? [])]) {
+      hash = fnv1a(hash, e.x);
+      hash = fnv1a(hash, e.y);
+      hash = fnv1a(hash, "hp" in e ? e.hp : "age" in e ? e.age : e.life);
+    }
+    hash = fnv1a(hash, sim.interceptions);
+    hash = fnv1a(hash, sim.freezeTicks);
+    hash = fnv1a(hash, sim.reserveTicks);
+  }
   hash = fnv1a(hash, getLasers().length + getUltraLasers().length);
   hash = fnv1a(hash, enemyShotCount());
   return hash;
@@ -131,7 +151,7 @@ export function runScene(options: SceneOptions): SceneResult {
   setCanvasSize(width, height);
   seedRandom(seed);
   try {
-    const sim = createSim(HEADLESS_IMAGE, scene === "sector2" ? 2 : 1);
+    const sim = createSim(HEADLESS_IMAGE, scene === "sector2" ? 2 : scene === "sector3" ? 3 : 1);
     const input: SimInput = { keys: new Set(), fireRequested: false };
     const times = new Float64Array(ticks);
     const peak = { enemies: 0, lasers: 0, enemyShots: 0, particles: 0 };
@@ -147,7 +167,7 @@ export function runScene(options: SceneOptions): SceneResult {
       ticksRun++;
 
       digest = sample(digest, sim);
-      peak.enemies = Math.max(peak.enemies, getEnemies().length);
+      peak.enemies = Math.max(peak.enemies, getEnemies().length + sim.denver.units.length + sim.ornaments.length);
       peak.lasers = Math.max(peak.lasers, getLasers().length + getUltraLasers().length);
       peak.enemyShots = Math.max(peak.enemyShots, enemyShotCount());
       peak.particles = Math.max(peak.particles, particleCount());

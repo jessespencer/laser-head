@@ -179,7 +179,8 @@ export function startGame(
     });
   } else unseedRandom();
 
-  const sector = bench?.name === "sector2" ? 2 : playtest && !bench ? 3 : initialSector;
+  const sector = bench?.name === "sector2" ? 2
+    : bench?.name === "sector3" || (playtest && !bench) ? 3 : initialSector;
   sim = createSim(image, sector, image.dataset.pilot === "default");
 
   input.fireRequested = false;

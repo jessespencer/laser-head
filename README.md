@@ -79,7 +79,7 @@ run replays exactly.
   simulation tick, peak entity counts, and a digest of the run. A change that
   is meant to be behaviour-neutral should leave the digests unchanged.
 - On the dev server, `?playtest` starts in Denver and skips score submission. Use **1–6** for landmarks, **K** for Krampus, **0** for the campaign or **P** for the pause menu. Each jump resets the run.
-- `?bench=swarm`, `?bench=sector1` or `?bench=sector2` (optionally `&seed=3`) on the dev server
+- `?bench=swarm`, `?bench=sector1`, `?bench=sector2` or `?bench=sector3` (optionally `&seed=3`) on the dev server
   flies the same scene on screen with live frame timings; the full report is
   `window.__laserHeadBench()` in the console. Nothing a bench plays reaches the
   leaderboard.

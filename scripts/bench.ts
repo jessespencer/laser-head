@@ -9,6 +9,7 @@ const seed = Number(process.argv[2] ?? 1);
 const scenes: { scene: SceneName; ticks: number }[] = [
   { scene: "sector1", ticks: 80 * 60 },
   { scene: "sector2", ticks: 80 * 60 },
+  { scene: "sector3", ticks: 180 * 60 },
   { scene: "swarm", ticks: 60 * 60 },
 ];
 const fmt = (ms: number) => `${(ms * 1000).toFixed(1).padStart(8)}µs`;

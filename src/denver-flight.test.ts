@@ -92,3 +92,21 @@ test("Krampus takes extra damage from an interception, then falls silent for a s
   stepSim(s, input());
   assert.equal(s.state.gameOver, true);
 });
+
+test("the seeded Denver pilot replays the entire route and all three boss phases", async () => {
+  const { runScene } = await import("./stress.ts");
+  const { krampusPhase } = await import("./krampus.ts");
+  const seen = new Set<number>();
+  let rescued = false;
+  const options = { scene: "sector3" as const, seed: 1, ticks: 10800, immortal: true };
+  const result = runScene({
+    ...options,
+    onTick(sim) {
+      if (sim.boss) seen.add(krampusPhase(sim.boss));
+      rescued = sim.stageCleared && sim.state.gameOver && sim.interceptions > 0;
+    },
+  });
+  assert.ok(rescued);
+  assert.deepEqual([...seen], [1, 2, 3]);
+  assert.equal(runScene(options).digest, result.digest);
+});
