@@ -1,0 +1,300 @@
+import type { Denver, DenverUnit } from "./denver";
+import { mirror, pixelSprite } from "./guardians-view";
+import { reducedMotion } from "./flatirons-view";
+import { renderX, renderY } from "./motion";
+
+// Ivory snow, blue steel, gold trim and saturated signal lights. Outline each
+// silhouette at atlas resolution so the night skyline never eats an edge.
+const paint = {
+  W: "#fffef6", I: "#b5f8ff", C: "#49e6fe", B: "#2385e5", D: "#2a3a81",
+  S: "#323052", M: "#766d9b", L: "#bfbddf", Y: "#fff08b", G: "#ffae30",
+  O: "#e85625", R: "#f1254c", A: "#8a173c", T: "#18a882", P: "#83ffb7",
+};
+function sprite(rows: string[]) {
+  const w = Math.max(...rows.map((r) => r.length)) + 2;
+  const grid = [".", ...rows, "."].map((r) => ("." + r).padEnd(w, "."));
+  const filled = (x: number, y: number) => (grid[y]?.[x] ?? ".") !== ".";
+  return pixelSprite(grid.map((row, y) => [...row].map((ink, x) => {
+    if (ink !== ".") return ink;
+    return filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1) ? "#" : ".";
+  }).join("")), paint);
+}
+
+function frostBat(high: boolean) {
+  const wing = ["WIC..", "ICCB.", "CIBCB", "CBDBD", "B.DD.", "B..D."];
+  return sprite([
+    "........", ".....I..", ".....CC.", ".....BCB", ".....D##",
+    ".....#WR", ".....D##", "......CB", "......DI", ".......B",
+  ].map((r, i) => mirror((wing[i - (high ? 0 : 4)] ?? ".....") + r.slice(5))));
+}
+const bats = [frostBat(true), frostBat(false)];
+
+const depot = sprite([
+  "....WWWW", "...WIIIL", "..WIYGGG", ".WIYRSSS", "WIYRARRR",
+  "ILGGGGGG", "LMGMSSSS", "MLGSRRSS", "LLGRWRRR", "MLGRRRRR", "LLGSRRRA",
+  "MLGSSARA", "LLGSSSAA", "MMGSSSSS", "MMYYYYYY", "SSSSSSSS",
+].map(mirror));
+
+const dynamo = sprite([
+  ".....WWII.....",
+  ".LL..CLLC..LL.",
+  ".MLGGCWWCGGLM.",
+  "SCCBCCCCCCBCCS",
+  "SBDDDDDYYDDDBS",
+  "SBDDDDYWDDDDBS",
+  "SBDDDYWGDDDDBS",
+  "SBDDYWWWWWGDBS",
+  "SBDDDDGYWGDDBS",
+  "SBDDDDYWGDDDBS",
+  "SBDDDYGDDDDDBS",
+  "SCCBCCCCCCBCCS",
+  "LMSLMSLMSLMSLM",
+  "SSSSSSSSSSSSSS",
+]);
+
+const fuel = sprite([
+  "..WWWWI..", ".IIIIIII.", ".LMMMMML.", "SSSSSSSSS",
+  "LRRRYRRRM", "LRRYYRRRM", "LRGYYGRRM", "LRYYWYYRM",
+  "LRYYWYYRM", "LRGYYYGRM", "LRRGGARRM", "SSSSSSSSS", "MLLLMMLMM",
+]);
+const plant = sprite([
+  "..WWW......WWW..",
+  "..LIL......LIL..",
+  "..RAR......RAR..",
+  "..LML....Y.LML..",
+  "..RAR...YYYRAR..",
+  "..LML..GGGGLML..",
+  "WWWWWWWWWWWIIIIL",
+  "LLLMLMLMMMLMLMLM",
+  "BGYBSYGSSYSBYYBS",
+  "BSSSSSSSSSSSSSBS",
+  "MMMSDLMMMMBSSMSD",
+  "MLMSMYSSSSOLMSMM",
+  "MLMSMBRWRRBMSMLM",
+  "BSDSMBRGRRBSMSDB",
+  "DDDSMSAAASMSDSDD",
+  "SSSSSSSSSSSSSSSS",
+]);
+
+const tread = sprite([
+  "......WWWIIIIIL.....",
+  ".....IILMIIICBBL....",
+  "....ILMBMBCDDBDBB...",
+  "....SBBSSSSSSDDSS...",
+  "...MMMSLBBCILLLLS...",
+  "..WILMMMBCWYYOGBS...",
+  ".WCCDDSSDBGYMMBDBB..",
+  "ICBSSGLMSMSMMSSSSBBW",
+  "BBDDDSBSMDDBDGGDDSBC",
+  "SSBBSBSBBBSSSSSBBBSS",
+  ".MLLLMLLLMLLLMLLLM..",
+  ".LBSLSBMLSBMLSBMLS..",
+  "..MSMSDDMSMSDDSMS...",
+  "...SSSSSSSSSSSSS....",
+]);
+
+const launcher = sprite([
+  ".YY...YY......", "..YG.GY....I..", "RROGGORRR.CCI.",
+  "ARRYYRRRR.BCC.", "RRAOORARA.BBD.", "A.OGGAAAR.LMS.", "A.AYGRRRA.MDS.",
+  ".SLSLLLLLSMSS.", ".MSLSMSLGSDDG.", ".SSSMSMSSSSSS.", ".LGGLSSGLGGGS.",
+  "WWIIIIIIIIILML", "ILSSSSDDSSMMSM", "MLMGGMSDGGMLLS", "SSSSSSSSSSSSSS",
+]);
+
+const mortar = sprite([
+  ".WWWWIII........",
+  "WIICBBBBI.......",
+  "ICBBBBDBB.......",
+  "CBBDLLMSB.......",
+  "IBMLMMLLLS......",
+  ".DMMYYYYLLS.....",
+  "...SGGMMMLMS....",
+  "....SBDSSMSMS...",
+  ".....SDLIIILMS..",
+  "...LLMLSCCBSSL..",
+  "..MLSDICWICBDMI.",
+  ".MLSSDICICBBLSL.",
+  "LLSMMMSDDDDSMLLI",
+  "MSDDBDSSSSSDSDSM",
+  "SMMYGSMSMSMSGYMS",
+  "SSSSSSSSSSSSSSSS",
+]);
+
+const soldier = sprite([
+  "....GY", "...GYY", "..SSSS", "..LMDG", "..MLSG", "..SGYY",
+  ".GGGGG", ".IL###", ".WGR#G", ".IOYYO", "..####", "GSW#LL", "YGRW#W", "YROGWY",
+  "ARSGMR", "A.SSYY", "G.RAOR", "..SMM#", "..#SG#", ".SSSS#",
+].map(mirror));
+const base = sprite([
+  ".WWWWWWWIIWWWWIIL.", "LLIILLLLLMLLLMLLLM", "MSMSMSSSSSSSMSMSMS",
+  ".SSYSDSMSMSDDSYSS.", ".MSMSMSDSSDSMSSSM.", "..SSSSSSSSSSSSSS..",
+]);
+
+function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
+  if (u.kind !== "tank") c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind === "depot") c.drawImage(depot, -36, -36, 72, 72);
+  if (u.kind === "generator") c.drawImage(dynamo, -32, -32, 64, 64);
+  if (u.kind === "fuel") c.drawImage(fuel, -22, -28, 44, 60);
+  if (u.kind === "factory") {
+    c.drawImage(plant, -36, -40, 72, 72);
+    if (u.charge) {
+      c.fillStyle = paint.R;
+      c.fillRect(-8, 8, 16, 16);
+      c.fillStyle = paint.Y;
+      c.fillRect(-3, 10, 6, 11);
+    }
+  }
+  if (u.kind === "tank") {
+    c.drawImage(tread, -44, -32, 88, 64);
+    c.save();
+    c.rotate(Math.atan2(u.aim.dy, u.aim.dx));
+    c.fillStyle = "#100921";
+    c.fillRect(-8, -10, 62, 20);
+    c.fillStyle = paint.B;
+    c.fillRect(-5, -7, 56, 14);
+    c.fillStyle = paint.I;
+    c.fillRect(0, -5, 42, 4);
+    c.fillStyle = u.charge ? paint.Y : paint.G;
+    c.fillRect(38, -7, 5, 14);
+    c.fillRect(47, -7, 5, 14);
+    c.restore();
+  }
+  if (u.kind === "launcher") c.drawImage(launcher, -32, -36, 64, 68);
+  if (u.kind === "mortar") c.drawImage(mortar, -36, -36, 72, 72);
+  if (u.kind === "nutcracker") {
+    c.drawImage(soldier, -24, -39, 48, 66);
+    c.save();
+    c.rotate(Math.atan2(u.aim.dy, u.aim.dx));
+    c.fillStyle = "#100921";
+    c.fillRect(0, -8, 34, 16);
+    c.fillStyle = paint.M;
+    c.fillRect(2, -5, 26, 9);
+    c.fillStyle = u.charge ? paint.Y : paint.G;
+    c.fillRect(25, -6, 7, 12);
+    c.restore();
+  }
+  if (u.charge) {
+    for (let i = u.kind === "tank" ? 6 : 4; i < 14; i++) {
+      const t = u.kind === "mortar" ? i * 2 : i * 10;
+      const dx = Math.round(t * u.aim.dx);
+      const dy = Math.round(t * u.aim.dy + (u.kind === "mortar" ? 0.065 * t * (t + 1) / 2 : 0));
+      c.fillStyle = "#100921";
+      c.fillRect(dx - 4, dy - 4, 8, 8);
+      c.fillStyle = i - 4 < 10 * u.charge ? paint.Y : paint.R;
+      c.fillRect(dx - 2, dy - 2, 4, 4);
+    }
+  }
+}
+
+function stag(hostile: boolean) {
+  const rows = [
+    "....Y...Y..Y...........",
+    "..Y.Y.Y.Y..GGY.........",
+    "..GGG.G.GYYG...........",
+    "....GGGOOG...L.........",
+    "...YLLLLOG.LMS.........",
+    "..YLLM##MSMS...........",
+    "..YYM#RR#S.............",
+    "RYLLLMMMMG..........WW.",
+    "AOMMMSSMMG.WWIIWW.IIL..",
+    "..SS..SPPTLLMLLMLMMS...",
+    "......SGYTCBDCCBDLMS...",
+    ".......SGTBDICCBDSMS...",
+    "........SSMSBSSBMMS....",
+    "........LM...SS.LM.....",
+    ".......LM......LM......",
+    "......GB......GB.......",
+  ];
+  return sprite(hostile ? rows.map((r) => r.replace(/P/g, "R").replace(/T/g, "A").replace(/C/g, "O")) : rows);
+}
+const reindeer = stag(false);
+const escort = stag(true);
+const present = sprite([".GY.YG.", ".OGYGO.", "PPPYPPP", "TTTYTTT", "TPTGTPT", "TPTGTPT", "TTTGTTT"]);
+
+const sleigh = sprite([
+  "..............YYYY....",
+  "..........YYYOGGYOG...",
+  ".........YRGRYRORYG...",
+  "........YPRGPRRRAAAG.L",
+  "WWIIIIIIILLLLLMMMMMLIS",
+  "ICRRRRRRRRRROOOOOOOOS.",
+  ".YROOORROROSAASAAAALCS",
+  ".GAYYGGGGGGOOOMSSSSBCS",
+  "..SSMMMMMSSSSSSSSSSS..",
+  "YY...GGO......GGO.....",
+  ".GYYYYYYYYYYYYYYYYYY..",
+  "..OOOOOOOOOOOOOOOOO...",
+]);
+
+export function drawDenverUnits(c: CanvasRenderingContext2D, d: Denver) {
+  c.save();
+  c.imageSmoothingEnabled = false;
+  for (const u of d.units) {
+    if (!u.source || u.disabled) continue;
+    c.beginPath();
+    c.moveTo(renderX(u.source), renderY(u.source));
+    c.lineTo(renderX(u), renderY(u));
+    c.strokeStyle = paint.D;
+    c.lineWidth = 6;
+    c.stroke();
+    c.strokeStyle = paint.C;
+    c.lineWidth = 2;
+    c.stroke();
+  }
+  for (const u of d.units) {
+    const x = Math.round(renderX(u)), y = Math.round(renderY(u));
+    const frame = reducedMotion.matches ? 0 : Math.floor(u.age / 9) % 2;
+    if (u.kind === "reindeer" || u.kind === "guard") {
+      c.fillStyle = u.reward ? paint.C : paint.O;
+      for (const dx of [-14, 10]) c.fillRect(x + dx, y + 20, 6, 8 + frame * 6);
+      c.drawImage(u.reward ? reindeer : escort, x - 36, y - 30, 75, 54);
+      if (u.reward) {
+        c.drawImage(present, x + 2, y - 32, 27, 27);
+        c.fillStyle = "#100921";
+        c.fillRect(x - 30, y - 52, 60, 16);
+        c.font = "10px Circuit, monospace";
+        c.textAlign = "center";
+        c.fillStyle = paint.P;
+        c.fillText(u.reward.toUpperCase(), x, y - 40);
+      }
+    }
+    if (u.kind === "sleigh") {
+      c.fillStyle = paint.B;
+      c.fillRect(x + 30, y + 1, 16 + frame * 6, 7);
+      c.fillStyle = paint.I;
+      c.fillRect(x + 30, y + 3, 12 + frame * 4, 3);
+      if (u.charge) {
+        const r = Math.round(4 + u.charge * 7);
+        c.fillStyle = paint.R;
+        c.fillRect(x - r, y + 6, r * 2, r * 2);
+        c.fillStyle = paint.Y;
+        c.fillRect(x - 3, y + r, 6, 8);
+      }
+      c.drawImage(sleigh, x - 36, y - 21, 72, 42);
+    }
+    if (u.kind === "bat") c.drawImage(bats[frame], x - 27, y - 18, 54, 36);
+    else if (u.kind !== "guard" && u.kind !== "sleigh" && u.kind !== "reindeer") {
+      c.save();
+      c.translate(x, y);
+      if (u.disabled) c.globalAlpha = 0.55;
+      drawBattery(c, u);
+      if (u.source && !u.disabled) {
+        c.beginPath();
+        c.arc(0, 0, 41, 0, Math.PI * 2);
+        c.strokeStyle = paint.D;
+        c.lineWidth = 6;
+        c.stroke();
+        c.strokeStyle = paint.C;
+        c.lineWidth = 3;
+        c.stroke();
+      }
+      c.restore();
+    }
+    if (u.hp < u.maxHp) {
+      c.fillStyle = "#100921";
+      c.fillRect(x - 22, y + 30, 44, 7);
+      c.fillStyle = paint.Y;
+      c.fillRect(x - 20, y + 32, Math.round(40 * u.hp / u.maxHp), 3);
+    }
+  }
+  c.restore();
+}
