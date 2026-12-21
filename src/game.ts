@@ -8,12 +8,12 @@ import { createClock } from "./timing";
 import { CANVAS_W, CANVAS_H, BG_COLOR, setCanvasSize } from "./types";
 import {
   initStarfield,
-  drawStarfield,
   drawCRT,
   drawParticles,
   drawBlastRings,
   getShakeOffset,
 } from "./effects";
+import { drawFlatirons, nightfall, reducedMotion } from "./flatirons-view";
 import { drawPlayer } from "./player";
 import { drawLasers, drawUltraLasers } from "./laser";
 import { drawEnemies } from "./enemies-view";
@@ -396,7 +396,7 @@ function renderGame() {
   // Base transform maps CSS-pixel world coords onto the DPR-scaled backing store.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const shake = getShakeOffset();
+  const shake = reducedMotion.matches ? { x: 0, y: 0 } : getShakeOffset();
   ctx.save();
   ctx.translate(shake.x, shake.y);
 
@@ -405,7 +405,7 @@ function renderGame() {
   ctx.fillRect(-10, -10, CANVAS_W + 20, CANVAS_H + 20);
 
   if (sector===2) drawRefineryBackground(ctx,sectorFrame,CANVAS_W,CANVAS_H);
-  else drawStarfield(ctx);
+  else drawFlatirons(ctx, CANVAS_W, CANVAS_H, sectorFrame, 0);
   if (sector===2) drawFacilities(ctx,refinery);
   drawPlayer(player, ctx, state.powerTier === "plasma");
   if (damageImmunity > 0) {
@@ -418,8 +418,9 @@ function renderGame() {
     ctx.stroke();
     ctx.restore();
   }
-  drawLasers(ctx);
-  drawUltraLasers(ctx);
+  const glow = sector === 1 ? nightfall(sectorFrame) : 0;
+  drawLasers(ctx, glow);
+  drawUltraLasers(ctx, glow);
   drawEnemies(ctx, state.frame);
   drawPowerUp(ctx, state.frame);
   drawParticles(ctx);

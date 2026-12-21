@@ -21,7 +21,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 - **Mountain enemies** — dodge fireflies and crystal bats, detonate geode mines, and watch the stone sentinels and crystal golems light up before they fire.
 - **Combo System** — consecutive kills build a multiplier up to 8x
 - **Tiered Power-Ups** — cores are hidden in the wreckage of the enemies that shoot back: destroy a shooter and it may leave one behind. They climb a two-tier ladder: Overdrive (amber, ~9s of the full-rate laser) and Plasma (cyan, ~7s of faster cyan bolts). Each core offers the rung above the best you have reached this run, and a lower tier never downgrades an active higher one
-- **Visual Effects** — screen shake, particle explosions, CRT scanlines, animated starfield
+- **Visual Effects** — screen shake, particle explosions, CRT scanlines, a sunset-to-night flight over Boulder’s Flatirons with parallax pine forests and brightening lasers
 
 ## Tech Stack
 
