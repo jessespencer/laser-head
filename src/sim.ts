@@ -659,7 +659,7 @@ function updateGifts(sim: Sim) {
         state.lives = Math.min(MAX_HEARTS, state.lives + 1);
         break;
     }
-    playSound(kind === "heart" ? "heart" : "pickup");
+    playSound(kind === "heart" ? "heart" : kind === "freeze" ? "freeze" : "pickup");
     sim.chainNotices.push({ x: player.x, y: player.y - 60, life: 90, text });
   }
 }
