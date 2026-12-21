@@ -2,6 +2,7 @@ import { mirror, pixelSprite, sandstone, geode } from "./guardians-view";
 import { bossPhase, type Boss, type BossPart } from "./boss";
 import { renderX, renderY } from "./motion";
 import { CANVAS_W } from "./types";
+import { reducedMotion } from "./flatirons-view";
 
 // The hulls are drawn on a six-unit grid. Keep the gun sprites anchored to
 // the actual moving targets so the tell and the projectile always line up.
@@ -154,6 +155,15 @@ function drawPart(c: CanvasRenderingContext2D, p: BossPart, b: Boss, locked: boo
     c.imageSmoothingEnabled = false;
     c.drawImage(stoneClaw, -17, -13, 27, 26);
   }
+  if (b.variant === "refinery" && !core) {
+    // Copper jaws frame each orbiting node. Leave the broken socket dark.
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? -10 : 6;
+      rect(x, -4, 4, 8, deep);
+      rect(x + 1, -3, 2, 6, p.hp <= 0 ? steel : p.charging ? sandstone.Y : sandstone.B);
+      if (p.hp > 0) rect(x + 1, -3, 2, 2, p.charging ? sandstone.W : sandstone.L);
+    }
+  }
   octagon(7, deep);
   if (p.hp <= 0) {
     rect(-3, -3, 2, 2, "#bd493e");
@@ -199,7 +209,15 @@ function drawPart(c: CanvasRenderingContext2D, p: BossPart, b: Boss, locked: boo
   for (const a of angles) {
     const dx = p.aimX * Math.cos(a) - p.aimY * Math.sin(a);
     const dy = p.aimX * Math.sin(a) + p.aimY * Math.cos(a);
-    for (let d = p.half + 6; d < 145; d += 10) c.fillRect(x + dx * d - 2, y + dy * d - 2, 4, 4);
+    for (let d = p.half + 6; d < 145; d += 10) {
+      const px = x + dx * d, py = y + dy * d;
+      if (b.variant === "refinery") {
+        c.fillStyle = deep;
+        c.fillRect(Math.round(px) - 3, Math.round(py) - 3, 6, 6);
+        c.fillStyle = glow;
+      }
+      c.fillRect(px - 2, py - 2, 4, 4);
+    }
   }
 }
 
@@ -211,16 +229,26 @@ export function drawBoss(c: CanvasRenderingContext2D, b: Boss) {
   c.save();
   c.translate(Math.round(renderX(b)), Math.round(renderY(b)));
   c.scale(6 * b.scale, 6 * b.scale);
-  if (second)
+  if (second) {
+    // Cool light behind the turbine turns red when the last node breaks.
+    c.save();
+    c.scale(1, 1.5);
+    const halo = c.createRadialGradient(0, 0, 5, 0, 0, 36);
+    halo.addColorStop(0, locked ? "#1565aaba" : "#e3334abb");
+    halo.addColorStop(0.7, "#130c3599");
+    halo.addColorStop(1, "#130c3500");
+    c.fillStyle = halo;
+    c.fillRect(-36, -36, 72, 72);
+    c.restore();
     reactor(
       (x, y, w, h, color) => {
         c.fillStyle = color;
         c.fillRect(x, y, w, h);
       },
-      b.tick,
+      reducedMotion.matches ? 0 : b.tick,
       !locked,
     );
-  else drawTitan(c, !locked);
+  } else drawTitan(c, !locked);
   c.restore();
   for (const p of b.parts) drawPart(c, p, b, locked);
   c.restore();
