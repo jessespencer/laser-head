@@ -18,7 +18,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 - **Custom Avatars** — upload a photo with automatic ML-based background removal, or use the default head
 - **Eye Alignment Tool** — pan and zoom to position your eyes for accurate laser origin
 - **Arcade soundtrack** — synthesized drums, bass and lead lines respond to combos, sector changes and boss fights. Music and effects have separate switches.
-- **4 Enemy Types** — Scouts, Drones, Tanks, and Bombs with progressive difficulty scaling
+- **Mountain enemies** — dodge fireflies and crystal bats, detonate geode mines, and watch the stone sentinels and crystal golems light up before they fire.
 - **Combo System** — consecutive kills build a multiplier up to 8x
 - **Tiered Power-Ups** — cores are hidden in the wreckage of the enemies that shoot back: destroy a shooter and it may leave one behind. They climb a two-tier ladder: Overdrive (amber, ~9s of the full-rate laser) and Plasma (cyan, ~7s of faster cyan bolts). Each core offers the rung above the best you have reached this run, and a lower tier never downgrades an active higher one
 - **Visual Effects** — screen shake, particle explosions, CRT scanlines, animated starfield

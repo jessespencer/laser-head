@@ -107,10 +107,8 @@ export interface EnemyTypeDef {
   size: number;
   hp: number;
   color: string;
-  glowColor: string;
   points: number;
   speed: number;
-  image: string;
 }
 
 export const ENEMY_TYPES: Record<EnemyType, EnemyTypeDef> = {
@@ -118,41 +116,33 @@ export const ENEMY_TYPES: Record<EnemyType, EnemyTypeDef> = {
     type: "scout",
     size: 28,
     hp: 1,
-    color: "#0f0",
-    glowColor: "#0a0",
+    color: "#76ed8e",
     points: 100,
     speed: 2.5,
-    image: "/laser-head/alien-scout.svg",
   },
   drone: {
     type: "drone",
     size: 36,
     hp: 3,
-    color: "#ff0",
-    glowColor: "#aa0",
+    color: "#67cfff",
     points: 250,
     speed: 1.8,
-    image: "/laser-head/alien-drone.svg",
   },
   tank: {
     type: "tank",
     size: 48,
     hp: 6,
-    color: "#f0f",
-    glowColor: "#a0a",
+    color: "#d993ff",
     points: 500,
     speed: 1.2,
-    image: "/laser-head/alien-tank.svg",
   },
   bomb: {
     type: "bomb",
     size: 26,
     hp: 1,
     color: "#f44",
-    glowColor: "#a00",
     points: 750,
     speed: 1.5,
-    image: "/laser-head/alien-mine.svg",
   },
 };
 
