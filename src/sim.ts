@@ -1,3 +1,5 @@
+import { advanceOrnaments, intercept, launchOrnament, type Ornament } from "./barrage";
+import { createDenver, hitDenverUnit, stepDenver, type Denver, type DenverUnit } from "./denver";
 import {
   createRefinery,
   stepRefinery,
@@ -6,7 +8,7 @@ import {
   REFINERY_BOSS_TICK,
   type Refinery,
 } from "./refinery";
-import { collectGifts, FREEZE_TICKS, RESERVE_TICKS, type Gift } from "./gifts";
+import { dropGift, collectGifts, FREEZE_TICKS, RESERVE_TICKS, type Gift } from "./gifts";
 import { playSound } from "./audio";
 import {
   createBoss,
@@ -37,6 +39,7 @@ import {
   COMBO_WINDOW,
   FIRE_RATE,
   MAX_MULTIPLIER,
+  PLAYER_HURT_FRACTION,
   DIFFICULTY_INTERVAL,
   ENEMY_TYPES,
   BOMB_BLAST_RADIUS,
@@ -133,6 +136,10 @@ export function bombReady(sim: Sim) {
 }
 
 export interface Sim {
+  denver: Denver;
+  ornaments: Ornament[];
+  interceptions: number;
+  bestVolley: number;
   gifts: Gift[];
   reserveTicks: number;
   freezeTicks: number;
@@ -147,7 +154,7 @@ export interface Sim {
   boss: Boss | null;
   /** The sector's boss is dead; the player can no longer be hurt. */
   stageCleared: boolean;
-  sector: 1 | 2;
+  sector: 1 | 2 | 3;
   sectorFrame: number;
   /** Ticks left in the eruption before the Next level prompt. */
   transition: number;
@@ -170,9 +177,13 @@ export interface Sim {
 
 /** Start a fresh run. Clears every entity list and re-seeds the starfield, so
  * set the canvas size (and any RNG seed) before calling. */
-export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1, defaultHead = true): Sim {
+export function createSim(image: HTMLImageElement, initialSector: 1 | 2 | 3 = 1, defaultHead = true): Sim {
   const sim: Sim = {
     player: createPlayer(image),
+    denver: createDenver(),
+    ornaments: [],
+    interceptions: 0,
+    bestVolley: 0,
     gifts: [],
     reserveTicks: 0,
     freezeTicks: 0,
@@ -275,11 +286,13 @@ export function stepSim(sim: Sim, input: SimInput) {
     if (--sim.transition === 0) sim.waitingForNextLevel = true;
     return;
   }
-  sim.sectorFrame++;
   if (sim.spreadTimer > 0) sim.spreadTimer--;
   if (sim.reserveTicks > 0) sim.reserveTicks--;
   if (sim.freezeTicks > 0) sim.freezeTicks--;
   if (sim.gifts.length && !sim.stageCleared) updateGifts(sim);
+
+  const frozen = sim.freezeTicks > 0;
+  if (!frozen) sim.sectorFrame++;
 
   // --- Update ---
   updateStarfield();
@@ -290,7 +303,7 @@ export function stepSim(sim: Sim, input: SimInput) {
   // Alternate coordinated formations with independently arriving raiders.
   if (sim.waveBanner > 0) sim.waveBanner--;
   sim.chainNotices = sim.chainNotices.filter((n) => --n.life > 0);
-  if (!sim.boss && sim.sectorFrame >= (sim.sector === 1 ? BOSS_ARRIVAL_TICK : REFINERY_BOSS_TICK)) {
+  if (sim.sector !== 3 && !sim.boss && sim.sectorFrame >= (sim.sector === 1 ? BOSS_ARRIVAL_TICK : REFINERY_BOSS_TICK)) {
     sim.boss = sim.sector === 1 ? createBoss(CANVAS_W, CANVAS_H) : createRefineryBoss(CANVAS_W, CANVAS_H);
     sim.refinery.units = [];
     // The boss arrives on a timer, so there are usually enemies still alive.
@@ -434,7 +447,16 @@ export function stepSim(sim: Sim, input: SimInput) {
     }
   }
   updateEnemies(state.frame, player);
-  updateEnemyShots();
+  if (sim.sector === 3 && !sim.stageCleared) {
+    if (frozen) {
+      for (const u of sim.denver.units) rememberPosition(u);
+      for (const b of sim.ornaments) rememberPosition(b);
+    } else {
+      fireVolley(sim, stepDenver(sim.denver, player, CANVAS_W, CANVAS_H, sim.sectorFrame));
+      advanceOrnaments(sim.ornaments, player, CANVAS_W, CANVAS_H);
+    }
+  }
+  updateEnemyShots(frozen);
 
   // Power-up. Cores are dropped by dying enemies; this only carries the one on
   // the field and checks whether the player reached it.
@@ -549,7 +571,10 @@ export function stepSim(sim: Sim, input: SimInput) {
     }
   }
 
-  if (!state.gameOver && sim.damageImmunity === 0 && enemyShotHits(player)) damagePlayer(sim);
+  if (!state.gameOver && !frozen && !sim.damageImmunity && !sim.stageCleared) {
+    if (enemyShotHits(player)) damagePlayer(sim);
+    else if (sim.sector === 3) denverContact(sim);
+  }
 
   updateParticles();
   updateBlastRings();
@@ -560,7 +585,7 @@ function resolveShots(sim: Sim, shots: Laser[], plasma: boolean) {
   const enemies = getEnemies();
   for (let li = shots.length - 1; li >= 0; li--) {
     const l = shots[li];
-    if (hitFacilityShot(sim, l) || hitBoss(sim, l)) {
+    if ((sim.sector === 3 && hitDenverShot(sim, l)) || hitFacilityShot(sim, l) || hitBoss(sim, l)) {
       shots.splice(li, 1);
       continue;
     }
@@ -572,6 +597,94 @@ function resolveShots(sim: Sim, shots: Laser[], plasma: boolean) {
       hitEnemy(sim, ei, plasma);
       break;
     }
+  }
+}
+
+function fireVolley(sim: Sim, volley: ReturnType<typeof stepDenver>) {
+  for (const s of volley.shots)
+    spawnEnemyShot(s.x, s.y, s.dx, s.dy, Math.min(9, Math.max(5, CANVAS_W / 150)));
+  if (volley.bombs.length) playSound("incoming");
+  for (const b of volley.bombs) launchOrnament(sim.ornaments, b);
+}
+
+function hitWinterTarget(sim: Sim, unit: DenverUnit, damage: number) {
+  if (!hitDenverUnit(sim.denver, unit, damage)) return;
+  if (unit.hp > 0) {
+    playSound("hit");
+    spawnExplosion(unit.x, unit.y, "#97eaff");
+    return;
+  }
+  // Remove it before resolving its blast. Fuel can trigger another tank
+  // or ornament, whose blast may cover this same patch of street.
+  sim.denver.units.splice(sim.denver.units.indexOf(unit), 1);
+  recordKill(sim, unit.maxHp * 50, 1);
+  spawnExplosion(unit.x, unit.y, "#ffcc71");
+  if (unit.reward) {
+    dropGift(sim.gifts, unit.reward, unit.x, unit.y, CANVAS_W, CANVAS_H);
+  } else {
+    offerHeart(sim, unit);
+    const type = unit.kind === "tank" ? "tank" : "drone";
+    tryDropPowerUp(unit.x, unit.y, Math.max(3, sim.state.difficulty), type, sim.state.peakTier);
+  }
+  if (unit.kind === "fuel") {
+    winterBlast(sim, unit.x, unit.y, 165);
+    counterFire(sim, (b) => Math.hypot(b.x - unit.x, b.y - unit.y) < 165);
+  } else if (unit.maxHp >= 8 || unit.kind === "generator") {
+    spawnBombExplosion(unit.x, unit.y);
+    spawnBlastRing(unit.x, unit.y, 98);
+    playSound("blast");
+  }
+}
+
+function winterBlast(sim: Sim, x: number, y: number, radius: number) {
+  spawnBombExplosion(x, y);
+  spawnBlastRing(x, y, radius);
+  triggerShake(8);
+  playSound("blast");
+  clearShotsInRadius(x, y, radius);
+  for (const u of [...sim.denver.units]) {
+    if (u.x <= CANVAS_W + u.half && Math.hypot(u.x - x, u.y - y) <= radius + u.half)
+      hitWinterTarget(sim, u, 16);
+  }
+}
+
+function counterFire(sim: Sim, reaches: (b: Ornament) => boolean) {
+  const blasts = intercept(sim.ornaments, reaches);
+  if (!blasts.length) return false;
+  sim.interceptions += blasts.length;
+  sim.bestVolley = Math.max(sim.bestVolley, blasts.length);
+  recordKill(sim, blasts.length * 150, blasts.length);
+  const { x, y } = blasts[0];
+  sim.chainNotices.push({
+    x, y, life: 64, text: blasts.length > 1 ? "CHAIN X" + blasts.length : "INTERCEPT",
+  });
+  for (const blast of blasts) winterBlast(sim, blast.x, blast.y, blast.radius);
+  return true;
+}
+
+function hitDenverShot(sim: Sim, shot: Laser) {
+  if (sim.ornaments.length && counterFire(sim, (b) => {
+    const half = b.small ? 11 : 18;
+    return shotHits(shot, b, half, half);
+  })) return true;
+  for (const u of sim.denver.units) {
+    if (!shotHits(shot, u, u.half, u.half)) continue;
+    hitWinterTarget(sim, u, 1);
+    return true;
+  }
+  return false;
+}
+
+function denverContact(sim: Sim) {
+  const p = sim.player;
+  const touches = (u: { x: number; y: number }, r: number) =>
+    shotHits(u, p, p.width * PLAYER_HURT_FRACTION + r, p.height * PLAYER_HURT_FRACTION + r);
+  const index = sim.ornaments.findIndex((b) => touches(b, b.small ? 7 : 12));
+  if (index >= 0) {
+    sim.ornaments.splice(index, 1);
+    damagePlayer(sim);
+  } else if (sim.denver.units.some((u) => !u.disabled && !u.reward && touches(u, u.half * 0.8))) {
+    damagePlayer(sim);
   }
 }
 
@@ -725,6 +838,12 @@ function stepBomb(sim: Sim, activate: boolean) {
   }
   for (const unit of sim.refinery.units) {
     if (reaches(unit, unit.kind === "fuel" ? 20 : 28)) hitFacility(unit, 12);
+  }
+  if (sim.sector === 3) {
+    counterFire(sim, (b) => reaches(b, b.small ? 11 : 18));
+    for (const unit of [...sim.denver.units]) {
+      if (reaches(unit, unit.half)) hitWinterTarget(sim, unit, 12);
+    }
   }
   if (bomb.age === BLAST_TICKS && bomb.points > 0) {
     sim.chainNotices.push({ x: bomb.x, y: bomb.y, life: 55, text: "+" + bomb.points });
