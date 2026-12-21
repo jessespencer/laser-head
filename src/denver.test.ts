@@ -51,3 +51,17 @@ test("supply reindeer alternate weapons and freeze while Krampus guards carry no
   assert.equal(d.units.length, 2);
   assert(d.units.every((u) => u.kind === "guard" && !u.reward));
 });
+
+test("a nutcracker keeps its lock through a full three-round burst", () => {
+  const d = createDenver();
+  const shots = [];
+  let warnings = 0;
+  for (let t = 540; t < 660; t++) {
+    const player = warnings ? { x: 500, y: 475 } : pilot;
+    shots.push(...stepDenver(d, player, 520, 480, t).shots);
+    if (d.units[0].charge) warnings++;
+  }
+  assert.equal(warnings, 38);
+  assert.equal(shots.length, 3);
+  assert(shots.every((s) => s.dy < 0 && s.dx === shots[0].dx));
+});

@@ -29,6 +29,8 @@ export type DenverUnit = Point & {
   age: number;
   lane: number;
   charge: number;
+  aim: { dx: number; dy: number };
+  clock: number;
 };
 
 export interface Denver {
@@ -41,7 +43,7 @@ export function createDenver(): Denver {
 
 function add(d: Denver, kind: DenverUnit["kind"], x: number, lane: number, h: number) {
   const [hp, half] = armor[kind];
-  const u: DenverUnit = { kind, x, y: lane * h, lane, half, hp, maxHp: hp, age: 0, charge: 0 };
+  const u: DenverUnit = { kind, x, y: lane * h, lane, half, hp, maxHp: hp, age: 0, charge: 0, clock: 0, aim: { dx: -1, dy: 0 } };
   d.units.push(u);
   return u;
 }
@@ -80,6 +82,7 @@ export function spawnReindeer(d: Denver, w: number, h: number) {
 }
 
 function spawnWave(d: Denver, w: number, h: number, tick: number) {
+  if ([9, 20, 38, 55, 68, 80].includes(tick / 60)) add(d, "nutcracker", w + 48, 0.74, h);
   const reward = cargo.get(tick / 60);
   if (reward) add(d, "reindeer", w + 46, tick % 180 ? 0.48 : 0.54, h).reward = reward;
   if ([15, 28, 49, 65, 78].includes(tick / 60)) add(d, "sleigh", w + 60, 0.26, h);
@@ -88,6 +91,19 @@ function spawnWave(d: Denver, w: number, h: number, tick: number) {
     add(d, "bat", w + 32, lane, h);
     add(d, "bat", w + 106, lane - 0.12, h);
     add(d, "bat", w + 106, lane + 0.12, h);
+  }
+}
+
+function battery(u: DenverUnit, player: Point, w: number, h: number, volley: Volley) {
+  u.x -= Math.max(1.8, w / 460);
+  u.y = u.lane * h;
+  u.charge = 0;
+  if (u.x > w - 42 || u.x < 96) return;
+  const time = u.clock++ % 164;
+  if (time === 0) u.aim = direction(u, player);
+  if (time < 38) u.charge = (time + 1) / 38;
+  if (u.kind === "nutcracker" && (time === 38 || time === 48 || time === 58)) {
+    volley.shots.push({ x: u.x, y: u.y, ...u.aim });
   }
 }
 
@@ -119,6 +135,10 @@ export function stepDenver(d: Denver, player: Point, w: number, h: number, tick:
       if (u.age >= 66 && u.age <= 178 && drop === 0 && u.x > 110) {
         volley.bombs.push({ x: u.x, y: u.y + 22, dx: -2.2, dy: 2.3, kind: "red" });
       }
+      continue;
+    }
+    if (u.kind !== "bat") {
+      battery(u, player, w, h, volley);
       continue;
     }
     u.x -= Math.max(3, w / 300);

@@ -1,4 +1,4 @@
-import type { Denver } from "./denver";
+import type { Denver, DenverUnit } from "./denver";
 import { mirror, pixelSprite } from "./guardians-view";
 import { reducedMotion } from "./flatirons-view";
 import { renderX, renderY } from "./motion";
@@ -28,6 +28,41 @@ function frostBat(high: boolean) {
   ].map((r, i) => mirror((wing[i - (high ? 0 : 4)] ?? ".....") + r.slice(5))));
 }
 const bats = [frostBat(true), frostBat(false)];
+
+const soldier = sprite([
+  "....GY", "...GYY", "..SSSS", "..LMDG", "..MLSG", "..SGYY",
+  ".GGGGG", ".IL###", ".WGR#G", ".IOYYO", "..####", "GSW#LL", "YGRW#W", "YROGWY",
+  "ARSGMR", "A.SSYY", "G.RAOR", "..SMM#", "..#SG#", ".SSSS#",
+].map(mirror));
+const base = sprite([
+  ".WWWWWWWIIWWWWIIL.", "LLIILLLLLMLLLMLLLM", "MSMSMSSSSSSSMSMSMS",
+  ".SSYSDSMSMSDDSYSS.", ".MSMSMSDSSDSMSSSM.", "..SSSSSSSSSSSSSS..",
+]);
+
+function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
+  c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind === "nutcracker") {
+    c.drawImage(soldier, -24, -39, 48, 66);
+    c.save();
+    c.rotate(Math.atan2(u.aim.dy, u.aim.dx));
+    c.fillStyle = "#100921";
+    c.fillRect(0, -8, 34, 16);
+    c.fillStyle = paint.M;
+    c.fillRect(2, -5, 26, 9);
+    c.fillStyle = u.charge ? paint.Y : paint.G;
+    c.fillRect(25, -6, 7, 12);
+    c.restore();
+  }
+  if (u.charge) {
+    for (let i = 4; i < 14; i++) {
+      const dx = Math.round(i * 10 * u.aim.dx), dy = Math.round(i * 10 * u.aim.dy);
+      c.fillStyle = "#100921";
+      c.fillRect(dx - 4, dy - 4, 8, 8);
+      c.fillStyle = i - 4 < 10 * u.charge ? paint.Y : paint.R;
+      c.fillRect(dx - 2, dy - 2, 4, 4);
+    }
+  }
+}
 
 function stag(hostile: boolean) {
   const rows = [
@@ -104,6 +139,18 @@ export function drawDenverUnits(c: CanvasRenderingContext2D, d: Denver) {
       c.drawImage(sleigh, x - 36, y - 21, 72, 42);
     }
     if (u.kind === "bat") c.drawImage(bats[frame], x - 27, y - 18, 54, 36);
+    else if (u.kind !== "guard" && u.kind !== "sleigh" && u.kind !== "reindeer") {
+      c.save();
+      c.translate(x, y);
+      drawBattery(c, u);
+      c.restore();
+    }
+    if (u.hp < u.maxHp) {
+      c.fillStyle = "#100921";
+      c.fillRect(x - 22, y + 30, 44, 7);
+      c.fillStyle = paint.Y;
+      c.fillRect(x - 20, y + 32, Math.round(40 * u.hp / u.maxHp), 3);
+    }
   }
   c.restore();
 }
