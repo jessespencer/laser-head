@@ -29,6 +29,25 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
+const mortar = sprite([
+  ".WWWWIII........",
+  "WIICBBBBI.......",
+  "ICBBBBDBB.......",
+  "CBBDLLMSB.......",
+  "IBMLMMLLLS......",
+  ".DMMYYYYLLS.....",
+  "...SGGMMMLMS....",
+  "....SBDSSMSMS...",
+  ".....SDLIIILMS..",
+  "...LLMLSCCBSSL..",
+  "..MLSDICWICBDMI.",
+  ".MLSSDICICBBLSL.",
+  "LLSMMMSDDDDSMLLI",
+  "MSDDBDSSSSSDSDSM",
+  "SMMYGSMSMSMSGYMS",
+  "SSSSSSSSSSSSSSSS",
+]);
+
 const soldier = sprite([
   "....GY", "...GYY", "..SSSS", "..LMDG", "..MLSG", "..SGYY",
   ".GGGGG", ".IL###", ".WGR#G", ".IOYYO", "..####", "GSW#LL", "YGRW#W", "YROGWY",
@@ -41,6 +60,7 @@ const base = sprite([
 
 function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
   c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind === "mortar") c.drawImage(mortar, -36, -36, 72, 72);
   if (u.kind === "nutcracker") {
     c.drawImage(soldier, -24, -39, 48, 66);
     c.save();
@@ -55,7 +75,9 @@ function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
   }
   if (u.charge) {
     for (let i = 4; i < 14; i++) {
-      const dx = Math.round(i * 10 * u.aim.dx), dy = Math.round(i * 10 * u.aim.dy);
+      const t = u.kind === "mortar" ? i * 2 : i * 10;
+      const dx = Math.round(t * u.aim.dx);
+      const dy = Math.round(t * u.aim.dy + (u.kind === "mortar" ? 0.065 * t * (t + 1) / 2 : 0));
       c.fillStyle = "#100921";
       c.fillRect(dx - 4, dy - 4, 8, 8);
       c.fillStyle = i - 4 < 10 * u.charge ? paint.Y : paint.R;

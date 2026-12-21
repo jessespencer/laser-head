@@ -65,3 +65,15 @@ test("a nutcracker keeps its lock through a full three-round burst", () => {
   assert.equal(shots.length, 3);
   assert(shots.every((s) => s.dy < 0 && s.dx === shots[0].dx));
 });
+
+test("snowball mortars lob a shot over the corridor toward the predicted intercept", () => {
+  const d = createDenver();
+  const launches = [];
+  for (let tick = 31 * 60; tick < 33 * 60; tick++) {
+    launches.push(...stepDenver(d, pilot, 520, 480, tick).bombs);
+  }
+  const shot = launches.find((b) => b.kind === "mortar")!;
+  assert(shot.dy < 0);
+  const ticks = (pilot.x - shot.x) / shot.dx;
+  assert(Math.abs(shot.y + ticks * shot.dy + 0.065 * ticks * (ticks + 1) / 2 - pilot.y) < 1);
+});

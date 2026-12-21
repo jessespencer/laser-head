@@ -82,6 +82,7 @@ export function spawnReindeer(d: Denver, w: number, h: number) {
 }
 
 function spawnWave(d: Denver, w: number, h: number, tick: number) {
+  if ([31, 44, 61, 75].includes(tick / 60)) add(d, "mortar", w + 48, 0.78, h);
   if ([9, 20, 38, 55, 68, 80].includes(tick / 60)) add(d, "nutcracker", w + 48, 0.74, h);
   const reward = cargo.get(tick / 60);
   if (reward) add(d, "reindeer", w + 46, tick % 180 ? 0.48 : 0.54, h).reward = reward;
@@ -94,13 +95,28 @@ function spawnWave(d: Denver, w: number, h: number, tick: number) {
   }
 }
 
+// Compensate for travel during the warning. Lead a moving player, but leave
+// enough headroom for the snowball to crest below the scoreboard.
+function arc(u: DenverUnit, player: Point, speed: number) {
+  const move = player as Point & { vx?: number; vy?: number };
+  const x = player.x + (move.vx ?? 0) * 24 - (u.x - speed * 38);
+  const y = Math.max(120, player.y + (move.vy ?? 0) * 24) - u.y;
+  const ticks = Math.max(70, Math.min(115, Math.abs(x) / 5));
+  const bound = Math.sqrt(2 * 0.065 * (u.y - 106));
+  return { dx: x / ticks, dy: Math.max(-bound, Math.min(-1, y / ticks - 0.065 * (ticks + 1) / 2)) };
+}
+
 function battery(u: DenverUnit, player: Point, w: number, h: number, volley: Volley) {
-  u.x -= Math.max(1.8, w / 460);
+  const speed = Math.max(1.8, w / 460);
+  u.x -= speed;
   u.y = u.lane * h;
   u.charge = 0;
   if (u.x > w - 42 || u.x < 96) return;
   const time = u.clock++ % 164;
-  if (time === 0) u.aim = direction(u, player);
+  if (time === 0) u.aim = u.kind === "mortar" ? arc(u, player, speed) : direction(u, player);
+  if (u.kind === "mortar" && time === 38) {
+    volley.bombs.push({ x: u.x, y: u.y, ...u.aim, kind: "mortar" });
+  }
   if (time < 38) u.charge = (time + 1) / 38;
   if (u.kind === "nutcracker" && (time === 38 || time === 48 || time === 58)) {
     volley.shots.push({ x: u.x, y: u.y, ...u.aim });
