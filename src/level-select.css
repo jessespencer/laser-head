@@ -1,0 +1,117 @@
+:root {
+  --sun: #ffe083;
+  --stone: #ff836b;
+  --ridge: #a276cc;
+  --pine: #41dabd;
+  --glass: #6ad8ff;
+}
+:root[data-theme="light"] {
+  --sun: #b54c00;
+  --stone: #dd5548;
+  --ridge: #684591;
+  --pine: #006559;
+  --glass: #07779c;
+}
+#choose-level {
+  -webkit-tap-highlight-color: transparent;
+  min-width: 48px;
+  padding: 4px;
+}
+#choose-level [role="tooltip"] {
+  top: auto;
+  bottom: calc(100% + 12px);
+  font-size: 11px;
+}
+#choose-level .landmark {
+  width: 40px;
+  height: 20px;
+}
+#choose-level:hover:not(:active),
+#level-dialog button:hover:not(:active) {
+  transform: none;
+}
+@media (min-width: 741px), (min-width: 481px) and (max-height: 570px) {
+  #choose-level [role="tooltip"] {
+    right: 50%;
+    transform: translateX(50%);
+  }
+}
+#level-dialog {
+  width: min(96vw, 600px);
+}
+#level-title {
+  margin: 0 0 20px;
+}
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.levels button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 0 12px;
+  color: var(--muted);
+  font-size: clamp(11px, 2.25vw, 14px);
+}
+.landmark {
+  width: 96px;
+  shape-rendering: crispEdges;
+}
+.levels [aria-current] {
+  color: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 2px currentColor, 0 3px var(--shadow);
+}
+.level-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 14px;
+  shape-rendering: crispEdges;
+}
+.levels button:not([aria-current]) .level-check {
+  display: none;
+}
+@media (max-width: 520px) {
+  #level-dialog {
+    width: min(92vw, 360px);
+    padding: 16px;
+  }
+  .levels {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .levels button {
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+    padding: 12px;
+    font-size: clamp(11px, 3.5vw, 14px);
+  }
+  .landmark {
+    width: 64px;
+  }
+  .level-check {
+    top: calc(50% - 5px);
+    right: 12px;
+  }
+}
+@media (max-width: 520px) and (max-height: 400px) {
+  #level-dialog {
+    padding-block: 10px;
+  }
+  #level-title {
+    margin-bottom: 12px;
+    font-size: 16px;
+  }
+  .levels button {
+    padding-block: 4px;
+  }
+  #level-dialog form button {
+    margin-top: 12px;
+  }
+}

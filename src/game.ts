@@ -68,7 +68,7 @@ let dpr = 1;
 let onRestart: () => void;
 let onUpload: () => void;
 
-const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
+export const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
 let runEnded = false; // endGame has started for this run
 
 /** A seeded scene to fly on screen with frame timings instead of a player's
@@ -181,7 +181,7 @@ export function startGame(
   } else unseedRandom();
 
   const sector = bench?.name === "sector2" ? 2
-    : bench?.name === "sector3" || (playtest && !bench) ? 3 : initialSector;
+    : bench?.name === "sector3" ? 3 : initialSector;
   sim = createSim(image, sector, image.dataset.pilot === "default");
 
   input.fireRequested = false;
