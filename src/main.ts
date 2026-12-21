@@ -16,7 +16,8 @@ const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
 let loadedImage: HTMLImageElement | null = null;
 let userUploadedImage: HTMLImageElement | null = null;
-let startingLevel: Sim["sector"] = playtest ? 3 : 1;
+const trainPreview = playtest && new URLSearchParams(location.search).get("playtest") === "train";
+let startingLevel: Sim["sector"] = trainPreview ? 4 : playtest ? 3 : 1;
 
 const themeIcons: Record<string, string> = {
   system: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z M6 2v8h2V9h1V8h1V4H9V3H8V2z",

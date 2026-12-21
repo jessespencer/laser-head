@@ -1,6 +1,9 @@
 import { fxRandom } from "./rng";
 
 type Sound =
+  | "whistle"
+  | "steam"
+  | "rail"
   | "start"
   | "laser"
   | "overdrive"
@@ -161,6 +164,22 @@ export function playSound(sound: Sound, combo = 1) {
       tone("triangle", f / 2, f / 2, 0.24, 0.32, i * speed);
     });
   switch (sound) {
+    case "steam":
+      tone("noise", 3200, 820, 0.48, 0.9);
+      break;
+    case "whistle":
+      for (const f of [392, 494, 587]) {
+        tone("triangle", f * 0.93, f, 0.83, 0.38);
+        tone("sine", f * 2, f * 1.95, 0.6, 0.13, 0.09);
+      }
+      tone("noise", 1300, 2900, 0.88, 0.35);
+      break;
+    case "rail":
+      for (const delay of [0, 0.095]) {
+        tone("noise", 900, 185, 0.09, 0.29, delay);
+        tone("triangle", 174, 50, 0.08, 0.18, delay);
+      }
+      break;
     case "laser":
     case "overdrive":
     case "plasma": {
@@ -274,6 +293,16 @@ export function scoreMusic(sector: number, boss: boolean, combo: number, finale 
   while (nextBeat < now + 0.09) {
     const delay = nextBeat - now,
       step = beat % 16;
+    if (sector === 4 && !boss) {
+      const root = [73.42, 98, 87.31, 65.41][Math.floor(beat / 16) % 4];
+      if (!(step % 2)) voice(music, "triangle", root, root, 0.17, 0.7, delay);
+      if (step % 4 === 2) voice(music, "noise", 3000, 620, 0.09, 0.15, delay);
+      const note = root * 4 * 2 ** ([0, 7, 12, 15, 10, 7, 5, 3][step >> 1] / 12);
+      if ([0, 3, 6, 9, 10, 14].includes(step)) voice(music, "square", note, note, 0.17, 0.1, delay);
+      nextBeat += 15 / 136;
+      beat++;
+      continue;
+    }
     if (sector === 3) {
       winterBeat(step, delay, boss && !finale, finale);
       beat++;

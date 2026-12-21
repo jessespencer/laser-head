@@ -1,3 +1,5 @@
+import { drawTrain } from "./train-view";
+import { HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DEPART } from "./train";
 import { drawDenverChapter } from "./denver-chapters-view";
 import { drawDenver, drawSnow } from "./denver-view";
 import { drawHolidayBursts } from "./holiday-burst-view";
@@ -97,11 +99,14 @@ declare global {
 const overlay = document.querySelector<HTMLDialogElement>("#intermission")!;
 const controls = document.getElementById("touch-controls")!;
 const bomb = document.querySelector<HTMLButtonElement>("#bomb")!;
+const jump = document.querySelector<HTMLButtonElement>("#jump")!;
+const whistle = document.querySelector<HTMLButtonElement>("#whistle")!;
 let pointer: number | undefined;
 let originX = 0,
   originY = 0;
 
 function release() {
+  input.jumpRequested = input.whistleRequested = false;
   pointer = undefined;
   input.target = undefined;
 }
@@ -129,6 +134,8 @@ function bindControls() {
   canvas.onlostpointercapture = (e) => {
     if (e.pointerId === pointer) release();
   };
+  jump.onclick = () => { input.jumpRequested = true; jump.blur(); };
+  whistle.onclick = () => { input.whistleRequested = true; whistle.blur(); };
   bomb.onclick = () => {
     input.bombRequested = true;
     bomb.blur();
@@ -181,7 +188,7 @@ export function startGame(
   } else unseedRandom();
 
   const sector = bench?.name === "sector2" ? 2
-    : bench?.name === "sector3" ? 3 : initialSector;
+    : bench?.name === "sector3" ? 3 : bench?.name === "sector4" ? 4 : initialSector;
   sim = createSim(image, sector, image.dataset.pilot === "default");
 
   input.fireRequested = false;
@@ -208,8 +215,12 @@ export function startGame(
 // or earned upgrades can leak into the encounter under test.
 function jumpTo(key: string) {
   const image = sim.player.image;
-  sim = createSim(image, key === "0" ? 1 : 3, image.dataset.pilot === "default");
-  sim.sectorFrame = key === "k" ? KRAMPUS_TICK - 1 : Math.max(0, Number(key) - 1) * 900;
+  const stop = ["t", "f", "c", "v", "u", "b"].indexOf(key);
+  sim = createSim(image, stop >= 0 ? 4 : key === "0" ? 1 : 3, image.dataset.pilot === "default");
+  sim.sectorFrame = stop >= 0 ? [0, HILLS, CLIMB, SLIDE, TUNNEL, CHASE][stop]
+    : key === "k" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
+  sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
+  if (stop > 0) sim.train.distance = sim.sectorFrame * 3;
   release();
   keys.clear();
   input.fireRequested = input.bombRequested = false;
@@ -241,7 +252,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (sim.state.paused) return;
-  if (playtest && !bench && /^[0-6k]$/.test(key)) {
+  if (playtest && !bench && /^[0-6ktfcvub]$/.test(key)) {
     jumpTo(key);
     return;
   }
@@ -251,6 +262,14 @@ function onKeyDown(e: KeyboardEvent) {
   }
   if (e.target instanceof HTMLButtonElement && (key === " " || key === "enter")) return;
   if (key === " " || key.startsWith("arrow")) e.preventDefault();
+  if (sim.sector === 4) {
+    if (key === "w" || key === "arrowup") {
+      input.jumpRequested = sim.sectorFrame - sim.train.tap <= 16;
+      sim.train.tap = input.jumpRequested ? -60 : sim.sectorFrame;
+    }
+    if (key === "h") input.whistleRequested = true;
+    if (key === "j") input.jumpRequested = true;
+  }
   keys.add(key);
   if (key === " ") input.fireRequested = true;
   if (key === "x") input.bombRequested = true;
@@ -269,6 +288,7 @@ function openIntermission(content: string) {
   input.fireRequested = false;
   clock.reset();
   benchLastFrame = 0;
+  overlay.classList.toggle("boarding", sim.waitingForNextLevel && sim.sector === 3);
   overlay.innerHTML = content;
   overlay.oncancel = (e) => {
     e.preventDefault();
@@ -282,8 +302,13 @@ function pauseGame() {
   if (sim.state.gameOver || sim.state.paused || sim.waitingForNextLevel) return;
   sim.state.paused = true;
   openIntermission(`<h2>Paused</h2>
-    <p>Launch a bomb with X or the Bomb button. Tap again to burst early. Eight kills recharge it.</p>
-    ${sim.sector === 3
+    <p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>
+    ${sim.sector === 4
+      ? `<p>Hold fire to lock on. Raise your head to target high enemies. Shoot crates for supplies.</p>
+        <p>Protect the cars for faster bombs, healing and bonus points. Accelerate away from the avalanche.</p>
+        <p class="keys">A/D speed · W/S height<br>Double W or J to jump · H whistle</p>
+        <p class="touch">Drag to steer and fire. Tap Jump for free flight.</p>`
+      : sim.sector === 3
       ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Green gifts give 10s of spread fire.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
     <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
@@ -291,7 +316,8 @@ function pauseGame() {
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
     overlay.insertAdjacentHTML("beforeend", `<p>Playtest · 1–6 skip to landmarks</p>
-      <button data-jump="0">Campaign</button> <button data-jump="1">Denver</button> <button data-jump="k">Krampus</button>`);
+      <button data-jump="0">Campaign</button> <button data-jump="1">Denver</button> <button data-jump="k">Krampus</button>
+      <button data-jump="t">Train</button> <button data-jump="v">Avalanche</button> <button data-jump="b">Phantom</button>`);
     for (const button of overlay.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
       button.onclick = () => {
         jumpTo(button.dataset.jump!);
@@ -305,7 +331,8 @@ function showNextLevel() {
   const hearts = Math.min(2, MAX_HEARTS - sim.state.lives);
   const repair = hearts === 0 ? "Full health" : hearts === 1 ? "+1 heart" : "+2 hearts";
   controls.hidden = true;
-  const destination = sim.sector === 1 ? "Downtown Boulder" : "Denver · Christmas Chaos";
+  const destination = sim.sector === 1 ? "Downtown Boulder"
+    : sim.sector === 2 ? "Denver · Christmas Chaos" : "Union Station · Board the Ski Train";
   openIntermission(`<h2>Sector 0${sim.sector} cleared</h2>
     <strong>${String(sim.state.score).padStart(7, "0")}</strong>
     <p>${destination} · ${repair}</p>
@@ -319,6 +346,7 @@ function showNextLevel() {
 
 function resumeGame() {
   overlay.close();
+  overlay.classList.remove("boarding");
   canvas.focus();
   sim.state.paused = false;
   clock.reset();
@@ -333,6 +361,7 @@ function cleanup() {
   release();
   overlay.close();
   controls.hidden = true;
+  overlay.classList.remove("boarding");
   canvas.onpointerdown = canvas.onpointermove = canvas.onlostpointercapture = null;
   pauseAudio(true);
   cancelAnimationFrame(animId);
@@ -373,8 +402,11 @@ async function endGame() {
   controls.hidden = true;
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
-  const title = stageCleared ? "Denver saved!" : "Game over";
-  const stats = sim.sector === 3
+  const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
+  const title = stageCleared ? "Winter Park!" : collision ? "Collision!" : "Game over";
+  const stats = sim.sector === 4
+    ? `<p>${sim.train.cars.filter(c => c.hp).length}/3 cars ${stageCleared ? "saved" : "remaining"}${stageCleared ? " · +" + sim.train.bonus + " arrival bonus" : ""}</p>`
+    : sim.sector === 3
     ? `<p>${sim.interceptions} bombs stopped · Best volley ${sim.bestVolley}</p>`
     : "";
   const result = `<h2>${title}</h2><strong>${String(state.score).padStart(7, "0")}</strong>
@@ -478,7 +510,13 @@ function loop(now: number) {
   }
   if (running && !bench) {
     const restored = sim.sector === 3 && sim.stageCleared && sim.boss!.deathTicks >= 145;
-    if (!sim.stageCleared || restored) scoreMusic(sim.sector, !!sim.boss, state.multiplier, restored);
+    const train = sim.sector === 4;
+    jump.hidden = whistle.hidden = !train;
+    jump.disabled = sim.sectorFrame < DEPART || !!sim.train.cooldown;
+    if (train && sim.stageCleared) controls.hidden = true;
+    const quiet = train && sim.sectorFrame >= TUNNEL && sim.sectorFrame < CHASE;
+    if ((!sim.stageCleared || restored) && !quiet)
+      scoreMusic(sim.sector, !!sim.boss || !!sim.train.phase, state.multiplier, restored);
     const disabled = !bombReady(sim);
     const label = sim.bomb?.fuse ? "Burst" : "Bomb";
     if (bomb.textContent !== label) bomb.textContent = label;
@@ -545,6 +583,13 @@ function renderGame() {
   ctx.fillStyle = BG_COLOR;
   ctx.fillRect(-10, -10, CANVAS_W + 20, CANVAS_H + 20);
 
+  if (sector === 4) {
+    ctx.translate(shake.x, shake.y);
+    drawTrain(ctx, sim);
+    ctx.restore();
+    drawCRT(ctx);
+    return;
+  }
   const defeat = sector === 1 && boss?.dead ? boss.deathTicks / BOSS_DEATH_TICKS : 0;
   const blast = sim.waitingForNextLevel ? 1 : transition > 0 ? 1 - transition / TRANSITION_TICKS : 0;
   const midnight = sector === 3 && !!boss && krampusPhase(boss) === 3;

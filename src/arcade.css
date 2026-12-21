@@ -480,6 +480,16 @@ progress {
     pointer-events: auto;
     touch-action: none;
   }
+  #touch-controls:has(#jump:not([hidden])) button {
+    font-size: clamp(10px, 2.7vw, 14px);
+    padding-inline: clamp(4px, 1.4vw, 14px);
+  }
+  #jump:disabled {
+    color: var(--muted);
+    cursor: not-allowed;
+    transform: none;
+    background: var(--surface);
+  }
   #bomb {
     background: var(--gold);
     color: var(--ink);
@@ -490,6 +500,12 @@ progress {
     transform: none;
     cursor: default;
   }
+}
+#intermission.boarding {
+  margin-top: 5dvh;
+}
+#intermission.boarding::backdrop {
+  background: color-mix(in srgb, var(--shadow) 45%, transparent);
 }
 #intermission strong,
 #intermission input {

@@ -1,3 +1,4 @@
+import { SLIDE, TUNNEL } from "./train";
 import { particleCount } from "./effects";
 import { summarize, type Summary } from "./frame-stats";
 import { getEnemies, spawnMine, spawnRandomEnemy, spawnWave } from "./enemies";
@@ -22,6 +23,7 @@ export type SceneName =
   /** Sector 02 from its opening flyover through the reactor. */
   | "sector2"
   | "sector3"
+  | "sector4"
   /** Sector 01 plus a constant flood of raiders, formations and mines, with
    * plasma and spread forced on: the most entities the rules can produce. */
   | "swarm";
@@ -53,7 +55,7 @@ export interface SceneResult {
 }
 
 export function isSceneName(value: unknown): value is SceneName {
-  return value === "sector1" || value === "sector2" || value === "sector3" || value === "swarm";
+  return value === "sector1" || value === "sector2" || value === "sector3" || value === "sector4" || value === "swarm";
 }
 
 const HEADLESS_IMAGE = {} as HTMLImageElement;
@@ -102,6 +104,16 @@ function flood(sim: Sim, tick: number) {
  * field, fly the ship. `tick` counts from 0 at the start of the scene. */
 export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: number, immortal = true) {
   if (immortal) sim.state.lives = 8;
+  if (scene === "sector4") {
+    const t = sim.train;
+    input.keys.clear();
+    input.keys.add(" ");
+    if (t.vent && t.duck) input.keys.add("s");
+    else if (t.vent || t.targets.some(u => u.y < sim.player.y - 128)) input.keys.add("w");
+    if (sim.sectorFrame >= SLIDE && sim.sectorFrame < TUNNEL) input.keys.add("d");
+    if (sim.sectorFrame % 400 === 355) input.bombRequested = true;
+    return;
+  }
   if (scene === "swarm") flood(sim, tick);
   pilot(sim, input);
 }
@@ -140,6 +152,16 @@ function sample(hash: number, sim: Sim): number {
     hash = fnv1a(hash, sim.interceptions);
     hash = fnv1a(hash, sim.reserveTicks);
   }
+  if (sim.sector === 4) {
+    const t = sim.train;
+    for (const n of [t.phase, t.distance, t.finish, t.vent, t.bonus, ...t.cars.map(c => c.hp)])
+      hash = fnv1a(hash, n);
+    for (const u of t.targets) {
+      hash = fnv1a(hash, u.x);
+      hash = fnv1a(hash, u.y);
+      hash = fnv1a(hash, u.hp);
+    }
+  }
   hash = fnv1a(hash, getLasers().length + getUltraLasers().length);
   hash = fnv1a(hash, enemyShotCount());
   return hash;
@@ -150,14 +172,14 @@ export function runScene(options: SceneOptions): SceneResult {
   setCanvasSize(width, height);
   seedRandom(seed);
   try {
-    const sim = createSim(HEADLESS_IMAGE, scene === "sector2" ? 2 : scene === "sector3" ? 3 : 1);
+    const sim = createSim(HEADLESS_IMAGE, scene === "sector2" ? 2 : scene === "sector3" ? 3 : scene === "sector4" ? 4 : 1);
     const input: SimInput = { keys: new Set(), fireRequested: false };
     const times = new Float64Array(ticks);
     const peak = { enemies: 0, lasers: 0, enemyShots: 0, particles: 0 };
     let digest = 0x811c9dc5;
     let ticksRun = 0;
 
-    for (let tick = 0; tick < ticks && !sim.state.gameOver; tick++) {
+    for (let tick = 0; tick < ticks && !sim.state.gameOver && !sim.waitingForNextLevel; tick++) {
       driveScene(scene, sim, input, tick, immortal);
 
       const started = performance.now();
@@ -166,8 +188,8 @@ export function runScene(options: SceneOptions): SceneResult {
       ticksRun++;
 
       digest = sample(digest, sim);
-      peak.enemies = Math.max(peak.enemies, getEnemies().length + sim.denver.units.length + sim.ornaments.length);
-      peak.lasers = Math.max(peak.lasers, getLasers().length + getUltraLasers().length);
+      peak.enemies = Math.max(peak.enemies, getEnemies().length + sim.denver.units.length + sim.ornaments.length + sim.train.targets.length);
+      peak.lasers = Math.max(peak.lasers, getLasers().length + getUltraLasers().length + sim.train.beams.length);
       peak.enemyShots = Math.max(peak.enemyShots, enemyShotCount());
       peak.particles = Math.max(peak.particles, particleCount());
       options.onTick?.(sim, tick);

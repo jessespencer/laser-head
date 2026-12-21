@@ -1,3 +1,4 @@
+import { createTrain, stepTrain, DEPART, type Train } from "./train";
 import { createKrampus, stepKrampus } from "./krampus";
 import { advanceOrnaments, intercept, launchOrnament, type Ornament } from "./barrage";
 import { createDenver, spawnReindeer, hitDenverUnit, stepDenver, type Denver, type DenverUnit } from "./denver";
@@ -102,6 +103,8 @@ export interface SimInput {
   /** A fire tap since the last tick, so a quick press between ticks still shoots. */
   fireRequested: boolean;
   bombRequested?: boolean;
+  jumpRequested?: boolean;
+  whistleRequested?: boolean;
   target?: { x: number; y: number };
 }
 
@@ -136,10 +139,11 @@ export interface Detonator {
 }
 
 export function bombReady(sim: Sim) {
-  return !sim.stageCleared && (sim.bomb ? sim.bomb.fuse > 0 : sim.bombCharge === BOMB_CAPACITY);
+  return !sim.stageCleared && (sim.sector !== 4 || sim.sectorFrame >= DEPART) && (sim.bomb ? sim.bomb.fuse > 0 : sim.bombCharge === BOMB_CAPACITY);
 }
 
 export interface Sim {
+  train: Train;
   denver: Denver;
   ornaments: Ornament[];
   interceptions: number;
@@ -157,7 +161,7 @@ export interface Sim {
   boss: Boss | null;
   /** The sector's boss is dead; the player can no longer be hurt. */
   stageCleared: boolean;
-  sector: 1 | 2 | 3;
+  sector: 1 | 2 | 3 | 4;
   sectorFrame: number;
   /** Ticks left in the eruption before the Next level prompt. */
   transition: number;
@@ -180,9 +184,10 @@ export interface Sim {
 
 /** Start a fresh run. Clears every entity list and re-seeds the starfield, so
  * set the canvas size (and any RNG seed) before calling. */
-export function createSim(image: HTMLImageElement, initialSector: 1 | 2 | 3 = 1, defaultHead = true): Sim {
+export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] = 1, defaultHead = true): Sim {
   const sim: Sim = {
     player: createPlayer(image),
+    train: createTrain(),
     denver: createDenver(),
     ornaments: [],
     interceptions: 0,
@@ -293,6 +298,14 @@ export function stepSim(sim: Sim, input: SimInput) {
   if (sim.gifts.length && !sim.stageCleared) updateGifts(sim);
 
   sim.sectorFrame++;
+  if (sim.sector === 4) {
+    sim.chainNotices = sim.chainNotices.filter(n => --n.life > 0);
+    stepTrain(sim, input, !!activate, { stepBomb, damagePlayer, recordKill });
+    updateParticles();
+    updateBlastRings();
+    updateShake();
+    return;
+  }
 
   // --- Update ---
   updateStarfield();
@@ -362,8 +375,7 @@ export function stepSim(sim: Sim, input: SimInput) {
       if (sim.sector === 1) {
         sim.transition = TRANSITION_TICKS;
         playSound("eruption");
-      } else if (sim.sector === 2) sim.waitingForNextLevel = true;
-      else state.gameOver = true;
+      } else sim.waitingForNextLevel = true;
       return;
     }
   }
@@ -874,11 +886,18 @@ function stepBomb(sim: Sim, activate: boolean) {
 }
 
 export function startNextLevel(sim: Sim) {
-  if (!sim.waitingForNextLevel) return;
+  if (!sim.waitingForNextLevel || sim.sector === 4) return;
   sim.waitingForNextLevel = false;
   const { state, player } = sim;
-  sim.sector = sim.sector === 1 ? 2 : 3;
-  if (sim.sector === 3) sim.bombCharge = BOMB_CAPACITY;
+  sim.sector = sim.sector === 1 ? 2 : sim.sector === 2 ? 3 : 4;
+  if (sim.sector >= 3) sim.bombCharge = BOMB_CAPACITY;
+  if (sim.sector === 4) {
+    sim.train = createTrain();
+    sim.denver = createDenver();
+    sim.ornaments = [];
+    sim.gifts = [];
+    sim.reserveTicks = 0;
+  }
   sim.sectorFrame = 0;
   sim.boss = null;
   sim.stageCleared = false;

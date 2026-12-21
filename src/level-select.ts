@@ -36,6 +36,17 @@ const levels = [
       <path fill="var(--pine)" d="M22 16v-1h1v-1h1v-2h1v-1h1V9h3v2h1v1h1v2h-1v1h2v1z"/>
       <path fill="var(--gold)" d="M27 11h1v1h-1zm-2 3h1v1h-1zm3-1h1v1h-1z"/>`,
   },
+  {
+    sector: 4,
+    name: "Ski Train",
+    icon: `
+      <path fill="var(--glass)" d="M0 12 9 1l4 5 3-4 12 10z"/>
+      <path fill="var(--sun)" d="M21 1h6v2h-6zM19 3h4v2h-4z"/>
+      <path fill="var(--stone)" d="M3 4h11v4h5V5h4v3h3v4H3z"/>
+      <path fill="var(--ink)" d="M5 5h6v3H5z"/>
+      <path fill="var(--sun)" d="M1 3h14v1H1zM4 10h23v2H4z"/>
+      <path fill="var(--pine)" d="M3 12h4v3H3zm7 0h4v3h-4zm7 0h4v3h-4zm6 0h4l4 3h-8zM0 15h32v1H0z"/>`,
+  },
 ] as const;
 
 export function levelPicker(selected: Sim["sector"]) {

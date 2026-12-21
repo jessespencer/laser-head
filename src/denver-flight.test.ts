@@ -111,7 +111,8 @@ test("Krampus takes extra damage from an interception, then falls silent for a s
   for (let tick = 0; tick < 419; tick++) stepSim(s, input());
   assert.equal(s.state.gameOver, false);
   stepSim(s, input());
-  assert.equal(s.state.gameOver, true);
+  assert.equal(s.state.gameOver, false);
+  assert.equal(s.waitingForNextLevel, true);
 });
 
 test("the seeded Denver pilot replays the entire route and all three boss phases", async () => {
@@ -124,7 +125,7 @@ test("the seeded Denver pilot replays the entire route and all three boss phases
     ...options,
     onTick(sim) {
       if (sim.boss) seen.add(krampusPhase(sim.boss));
-      rescued = sim.stageCleared && sim.state.gameOver && sim.interceptions > 0;
+      rescued = sim.stageCleared && sim.waitingForNextLevel && sim.interceptions > 0;
     },
   });
   assert.ok(rescued);
