@@ -1,6 +1,6 @@
 import { CANVAS_W as W } from "./types";
 import { drawPlayer } from "./player-view";
-import { rect, glow, type Context } from "./denver-sky-view";
+import { rect, glow, layer, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
 import { scale, track, carriage, phantom, exposed, type Train } from "./train";
 import type { Sim } from "./sim";
@@ -8,13 +8,45 @@ import type { Sim } from "./sim";
 const ink = "#090d23", gold = "#ffba4d", sun = "#fff3ac", red = "#e74043", rust = "#78213e";
 const steel = "#52678c", ice = "#b7e8f9", teal = "#208b99";
 
+// Cache the stepped outlines shared by steam, wheels, lights and obstacles.
+const discs: Path2D[] = [];
 export function disc(c: Context, color: string, x: number, y: number, r: number) {
-  for (let i = -r; i < r; i += 2) {
-    const half = Math.round(Math.sqrt(r * r - (i + 1) ** 2));
-    rect(c, color, x - half, y + i, half * 2, 2);
+  let path = discs[r];
+  if (!path) {
+    path = discs[r] = new Path2D();
+    for (let i = -r; i < r; i += 2) {
+      const half = Math.round(Math.sqrt(r * r - (i + 1) ** 2));
+      path.rect(-half, i, half * 2, 2);
+    }
   }
+  c.save();
+  c.translate(Math.round(x), Math.round(y));
+  c.fillStyle = color;
+  c.fill(path);
+  c.restore();
 }
+// Eight identical spokes repeat every eighth turn. Keep the pixel positions
+// for each wheel style on one small sheet instead of repainting ten wheels.
+const wheelSheets = new Map<string, HTMLCanvasElement>();
+const phases = 16, period = Math.PI / 4;
 function wheel(c: Context, x: number, r: number, angle: number, rim: string) {
+  const size = 2 * r;
+  const key = r + rim;
+  let sheet = wheelSheets.get(key);
+  if (!sheet) {
+    const strip = layer(size * phases, size);
+    for (let i = 0; i < phases; i++) {
+      drawWheel(strip, i * size + r, r, i * period / phases, rim);
+    }
+    sheet = strip.canvas;
+    wheelSheets.set(key, sheet);
+  }
+  const frame = Math.round(angle * phases / period) % phases;
+  c.drawImage(sheet, frame * size, 0, size, size, x - r, -size, size, size);
+}
+function drawWheel(c: Context, x: number, r: number, angle: number, rim: string) {
+  c.save();
+  c.translate(0, 2 * r);
   disc(c, ink, x, -r, r);
   disc(c, rim, x, -r, r - 2);
   disc(c, ink, x, -r, r - 4);
@@ -23,6 +55,7 @@ function wheel(c: Context, x: number, r: number, angle: number, rim: string) {
     for (let j = 2; j < r - 2; j += 2) rect(c, steel, x + j * Math.cos(a) - 1, j * Math.sin(a) - r - 1, 2, 2);
   }
   disc(c, gold, x, -r, 3);
+  c.restore();
 }
 function steam(c: Context, x: number, y: number, frame: number, burst: boolean, phantom: boolean) {
   if (reducedMotion.matches) return;

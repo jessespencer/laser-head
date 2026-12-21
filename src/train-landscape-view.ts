@@ -112,14 +112,17 @@ function landscape(light: boolean) {
   return { light, sky: alpineSky(false, light), dawn: alpineSky(true, light), peaks: range(false),
     crags: range(true), woods: forest(false, false), cabins: forest(true, false), park: forest(true, true) };
 }
-function outdoors(c: Context, t: Train, f: number, d: number) {
+// Compose the scrolling sheets on their native pixel grid. Scale the opaque
+// result once, instead of blending five window-sized layers on every frame.
+let panorama: Context | undefined;
+function outdoors(screen: Context, t: Train, f: number, d: number) {
   const light = document.documentElement.dataset.theme === "light";
   if (!sheets || sheets.light !== light) sheets = landscape(light);
   const a = sheets, dawn = t.finish > 0;
   const unit = H / 320;
-  c.save();
-  c.scale(unit, unit);
   const w = W / unit;
+  if (!panorama || panorama.canvas.width !== Math.ceil(w)) panorama = layer(Math.ceil(w), 320);
+  const c = panorama;
   function tile(sheet: HTMLCanvasElement, speed: number, y = 0) {
     for (let x = -Math.floor(mod(d * speed, sheet.width)); x < w; x += sheet.width) c.drawImage(sheet, x, y);
   }
@@ -150,8 +153,23 @@ function outdoors(c: Context, t: Train, f: number, d: number) {
     }
   }
   tile(dawn ? a.park : a.cabins, 0.21, 5);
+  // On narrow screens Denver uses a finer grid to fit the station sign.
+  // Keep the lettering at that resolution during the opening handoff.
+  const station = f < 345;
+  const narrow = w < 250;
+  if (station && !narrow) departure(c, f, unit);
+  screen.drawImage(c.canvas, 0, 0, c.canvas.width * unit, H);
+  snowfall(screen, f, W, H, f > SLIDE && !dawn, 0);
+  if (station && narrow) departure(screen, f, 1);
+}
+
+function departure(c: Context, f: number, unit: number) {
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.scale(1 / unit, 1 / unit);
+  c.translate(-W * clamp((f - 135) / 210), -H * (W < H ? 0.18 : 0.06));
+  drawDenver(c, 5400 + f, W, H, false, 0);
   c.restore();
-  snowfall(c, f, W, H, f > SLIDE && !dawn, 0);
 }
 
 function tunnel(c: Context, d: number) {
@@ -181,7 +199,14 @@ function tunnel(c: Context, d: number) {
   c.restore();
 }
 
+// All six tumbling trees use the same frosted silhouette.
+let fallenFir: HTMLCanvasElement | undefined;
 function avalanche(c: Context, t: Train, f: number) {
+  if (!fallenFir) {
+    const tree = layer(48, 108);
+    fir(tree, 24, 100, 100, true);
+    fallenFir = tree.canvas;
+  }
   const tail = W * t.cab - t.cars.filter(car => car.hp).length * 80 * scale();
   const edge = (mix(0, tail, t.pressure) + 9 * Math.sin(f / 26)) * clamp((f - SLIDE) / 110);
   for (let i = 0; i < 6; i++) {
@@ -189,7 +214,8 @@ function avalanche(c: Context, t: Train, f: number) {
     c.save();
     c.translate(edge + 45 - age * 126, H * (0.36 + i * 0.081));
     c.rotate(1.48 * age);
-    fir(c, 0, 0, 70 + i * 6, true);
+    const height = 70 + i * 6;
+    c.drawImage(fallenFir, -height * 0.24, -height, height * 0.48, height * 1.08);
     c.restore();
   }
   for (let i = 0; i < 56; i++) {
@@ -259,12 +285,6 @@ export function landscapeView(c: Context, t: Train, f: number) {
   if (inside) tunnel(c, d);
   else {
     outdoors(c, t, f, d);
-    if (f < 345) {
-      c.save();
-      c.translate(-W * clamp((f - 135) / 210), -H * (W < H ? 0.18 : 0.06));
-      drawDenver(c, 5400 + f, W, H, false, 0);
-      c.restore();
-    }
     if (f >= SLIDE && !t.finish) avalanche(c, t, reduced ? SLIDE + 145 : f);
     if (f > TUNNEL - 170 && !t.finish) {
       const x = mix(W, 0, (f - TUNNEL + 170) / 170);
