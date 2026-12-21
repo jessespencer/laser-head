@@ -1,5 +1,7 @@
+import { fireworks } from "./denver-fireworks-view";
+import { traffic } from "./denver-traffic-view";
 import { snowfall } from "./denver-snow-view";
-import { drawClock, twinkle, makeBlock, blockWidth } from "./denver-street-view";
+import { drawClock, steam, twinkle, makeBlock, blockWidth } from "./denver-street-view";
 import { reducedMotion } from "./flatirons-view";
 import { skyline, cashRegister, dark, light, round, winterSky, type Context, type Palette } from "./denver-sky-view";
 
@@ -7,7 +9,7 @@ const blocks = new Map<number, ReturnType<typeof makeBlock>>();
 let towers: HTMLCanvasElement, register: HTMLCanvasElement;
 let sky: { palette: Palette; sheet: HTMLCanvasElement } | undefined;
 
-export function drawDenver(c: Context, tick: number, w: number, h: number, midnight: boolean, _finale: number) {
+export function drawDenver(c: Context, tick: number, w: number, h: number, midnight: boolean, finale: number) {
   const palette = document.documentElement.dataset.theme === "light" ? light : dark;
   const scale = Math.min(4, h / 320, w / 250);
   const width = round(w / scale), height = round(h / scale);
@@ -46,13 +48,40 @@ export function drawDenver(c: Context, tick: number, w: number, h: number, midni
     c.scale(size / blockWidth, scale);
     c.drawImage(block.canvas, 0, 0);
     if (key === 3) drawClock(c, time);
-    if (!reducedMotion.matches) twinkle(c, block.lights, time);
+    if (!reducedMotion.matches) {
+      steam(c, block, time);
+      twinkle(c, block.lights, time);
+    }
     c.restore();
   }
+  traffic(c, tick, w, h, scale);
+  if (midnight || finale > 0) cityLights(c, time, w, h, finale);
+  fireworks(c, w, h, finale);
   c.restore();
 }
 
 /** Near field. A few larger flakes pass the rooftops in the player's plane. */
 export function drawSnow(c: Context, tick: number, w: number, h: number, midnight: boolean) {
   snowfall(c, tick, w, h, midnight, 2);
+}
+
+// Dim the street beneath combat. After the blackout the lights return
+// in a left-to-right wave, taking 43% of the seven-second victory scene.
+function cityLights(c: Context, tick: number, w: number, h: number, finale: number) {
+  const shadow = "#030618";
+  if (finale < 0.22) {
+    c.globalAlpha = 0.24 + 0.05 * Math.sin(tick / 25);
+    c.fillStyle = shadow;
+    c.fillRect(0, 0, w, h);
+  } else if (finale < 0.75) {
+    const progress = reducedMotion.matches ? 0 : Math.max(0, (finale - 0.32) / 0.43);
+    const edge = (1.1 * progress - 0.1) * w;
+    const blackout = c.createLinearGradient(edge, 0, edge + w * 0.1, 0);
+    blackout.addColorStop(0, "#ffc97000");
+    blackout.addColorStop(0.35, "#ffc97031");
+    blackout.addColorStop(1, shadow + "ed");
+    c.fillStyle = blackout;
+    c.fillRect(0, 0, w, h);
+  }
+  c.globalAlpha = 1;
 }
