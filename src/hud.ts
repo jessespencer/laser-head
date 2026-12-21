@@ -38,7 +38,7 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
         ? "BOSS"
         : sector === 1
           ? "FLATIRONS - WAVE " + String(sim.waveNumber || 1).padStart(2, "0")
-          : "HELIOFORGE",
+          : "DOWNTOWN BOULDER",
       mid,
       46,
       "#ccc1eb",

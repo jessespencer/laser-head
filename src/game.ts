@@ -266,7 +266,7 @@ function showNextLevel() {
   controls.hidden = true;
   openIntermission(`<h2>Sector 01 cleared</h2>
     <strong>${String(sim.state.score).padStart(7, "0")}</strong>
-    <p>Helioforge · ${repair}</p>
+    <p>Downtown Boulder · ${repair}</p>
     <button id="next-level" class="primary" autofocus>Next level</button> <button id="menu">Menu</button>`);
   document.getElementById("next-level")!.onclick = () => {
     startNextLevel(sim);
@@ -571,21 +571,20 @@ function renderGame() {
     }
     ctx.restore();
   }
-  if (sector === 2 && sectorFrame < 210) {
+  // Keep the pilot visible during the fly-in. Clear the banner before the
+  // first turret enters the flight corridor.
+  if (sector === 2 && sectorFrame < 120) {
+    const center = Math.max(156, CANVAS_H * 0.28);
     ctx.save();
+    ctx.globalAlpha = Math.min(1, (120 - sectorFrame) / 24);
     ctx.fillStyle = "rgba(5,12,19,0.72)";
-    ctx.fillRect(0, CANVAS_H / 2 - 72, CANVAS_W, 144);
+    ctx.fillRect(0, center - 56, CANVAS_W, 112);
     ctx.textAlign = "center";
     ctx.fillStyle = "#b7f3d7";
     ctx.font = `${Math.min(30, CANVAS_W / 21)}px Circuit,monospace`;
-    ctx.fillText("SECTOR 02 · HELIOFORGE", CANVAS_W / 2, CANVAS_H / 2 - 12);
-    ctx.font = "14px monospace";
-    ctx.fillText(
-      "BREAK THE FUEL NETWORK. SILENCE THE REACTOR.",
-      CANVAS_W / 2,
-      CANVAS_H / 2 + 25,
-      CANVAS_W - 24,
-    );
+    ctx.fillText("SECTOR 02 - DOWNTOWN BOULDER", CANVAS_W / 2, center - 6, CANVAS_W - 32);
+    ctx.font = "16px monospace";
+    ctx.fillText("BLAST ROOFTOP TURRETS. STOP HELIOFORGE.", CANVAS_W / 2, center + 26, CANVAS_W - 24);
     ctx.restore();
   }
   if (waveBanner > 0) {
