@@ -16,7 +16,9 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 ## Features
 
 - **Pixel portraits** — choose the default head or confirm permission to use a photo. Your browser isolates hair and face locally. Drag or use arrow keys to align your eyes, zoom and adjust the chin line and roundness. The small preview is the exact 44×44 sprite. If detection fails, retry or crop manually. This browser saves a thumbnail with local scores, even when you skip initials.
-- **Two sectors** — destroy the Flatiron Titan’s claws and core. After the eruption, select **Next level** to carry your score and recover up to two hearts. Fly over Pearl Street in downtown Boulder at night, blast turrets, detonate fuel tanks and break the Helioforge reactor’s four cooling nodes.
+- **Three sectors** — destroy the Flatiron Titan’s claws and core. After the eruption, select **Next level** to carry your score and recover up to two hearts. Fly over Pearl Street in downtown Boulder at night, blast turrets, detonate fuel tanks and break the Helioforge reactor’s four cooling nodes. Select **Next level** again for a full bomb and up to two more hearts.
+- **Denver · Christmas Chaos** — fly over Coors Field, Union Station, LoDo, the Daniels & Fisher Tower and the Cash Register skyline before fighting Krampus Prime at Civic Center. Shoot incoming bombs to chain explosions. In Denver, intercepted bombs and your own smart bomb scatter candy canes, presents and gold stars. Splitting, freezing, homing and arcing bombs have different fuses. Destroy generators to shut down paired guns. Target both sleigh engines before the exposed core, then dodge the chain and intercept bombs near Krampus for extra damage.
+- **Holiday supplies** — shoot supply reindeer for gold (a bomb refill or a 15-second spare) or ten seconds of spread fire. Repair depots drop a heart.
 - **Spread fire** — destroy a supply ship and collect its drop to repair one missing heart and fire in three directions for 10 seconds. The timer turns gold for the final two seconds. Another pickup refreshes it.
 - **Smart bomb** — start with one bomb. Launch it ahead of you and let it burst automatically, or press X again for a closer blast. Its expanding circle destroys enemies, cancels shots and damages exposed boss parts. Eight kills recharge it. Boss hits also build charge.
 - **Heart drops** — while hurt, destroy five enemies to uncover a heart, then fly into it to recover one of your eight hearts. Regular drops have a ten-second cooldown. Destroying a boss weapon can also reveal a heart. Weapon cores drop independently.
@@ -61,7 +63,7 @@ pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 | M / N | Toggle sound effects / music |
 | Drag on the field | Move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
 | P | Pause / resume (Enter also resumes) |
-| Enter or Space | Confirm Next level after the eruption |
+| Enter or Space | Confirm Next level between sectors |
 | ESC | Quit to menu |
 
 ## Tests and benchmarks
@@ -76,7 +78,8 @@ run replays exactly.
 - `pnpm bench [seed]` flies three seeded scenes headless and prints the cost of a
   simulation tick, peak entity counts, and a digest of the run. A change that
   is meant to be behaviour-neutral should leave the digests unchanged.
-- `?bench=swarm`, `?bench=sector1` or `?bench=sector2` (optionally `&seed=3`) on the dev server
+- On the dev server, `?playtest` starts in Denver and skips score submission. Use **1–6** for landmarks, **K** for Krampus, **0** for the campaign or **P** for the pause menu. Each jump resets the run.
+- `?bench=swarm`, `?bench=sector1`, `?bench=sector2` or `?bench=sector3` (optionally `&seed=3`) on the dev server
   flies the same scene on screen with live frame timings; the full report is
   `window.__laserHeadBench()` in the console. Nothing a bench plays reaches the
   leaderboard.

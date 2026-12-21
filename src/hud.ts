@@ -38,7 +38,7 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
         ? "BOSS"
         : sector === 1
           ? "FLATIRONS - WAVE " + String(sim.waveNumber || 1).padStart(2, "0")
-          : "DOWNTOWN BOULDER",
+          : sector === 2 ? "DOWNTOWN BOULDER" : "DENVER",
       mid,
       46,
       "#ccc1eb",
@@ -59,7 +59,8 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
   const ready = bombCharge === BOMB_CAPACITY;
   const energy = bombCharge;
   const action = (matchMedia("(pointer: coarse)").matches ? "" : "X ") + (bomb?.fuse ? "BURST" : "BOMB");
-  label(ready ? action + " READY" : action, right, 26, ready ? "#ffe26d" : "#faafff", small ? 12 : 14);
+  const stock = sim.reserveTicks ? " X2 " + Math.ceil(sim.reserveTicks / 60) + "S" : " READY";
+  label(ready && !bomb ? action + stock : action, right, 26, ready ? "#ffe26d" : "#faafff", small ? 12 : 14);
   for (let i = 0; i < BOMB_CAPACITY; i++) {
     const x = right - (BOMB_CAPACITY - i) * step;
     c.fillStyle = "#58476f";

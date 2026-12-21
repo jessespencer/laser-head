@@ -1,3 +1,11 @@
+import { drawDenverChapter } from "./denver-chapters-view";
+import { drawDenver, drawSnow } from "./denver-view";
+import { drawHolidayBursts } from "./holiday-burst-view";
+import { drawBarrage } from "./barrage-view";
+import { drawDenverUnits } from "./denver-units-view";
+import { drawKrampus } from "./krampus-view";
+import { krampusPhase } from "./krampus";
+import { drawGifts } from "./gifts-view";
 import { drawDetonator, drawHealthDrop } from "./ordnance-view";
 import { refineryChapter } from "./refinery";
 import { drawRefineryBackground, drawFacilities } from "./refinery-view";
@@ -31,6 +39,8 @@ import {
   stepSim,
   startNextLevel,
   BOSS_DEATH_TICKS,
+  FINALE_TICKS,
+  KRAMPUS_TICK,
   TRANSITION_TICKS,
   bombReady,
   MAX_HEARTS,
@@ -58,6 +68,7 @@ let dpr = 1;
 let onRestart: () => void;
 let onUpload: () => void;
 
+const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
 let runEnded = false; // endGame has started for this run
 
 /** A seeded scene to fly on screen with frame timings instead of a player's
@@ -135,7 +146,7 @@ export function startGame(
   image: HTMLImageElement,
   restartCb: () => void,
   uploadCb: () => void,
-  initialSector: 1 | 2 = 1,
+  initialSector: Sim["sector"] = 1,
   benchScene: BenchScene | null = null,
 ) {
   canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
@@ -169,7 +180,9 @@ export function startGame(
     });
   } else unseedRandom();
 
-  sim = createSim(image, bench?.name === "sector2" ? 2 : initialSector, image.dataset.pilot === "default");
+  const sector = bench?.name === "sector2" ? 2
+    : bench?.name === "sector3" || (playtest && !bench) ? 3 : initialSector;
+  sim = createSim(image, sector, image.dataset.pilot === "default");
 
   input.fireRequested = false;
   clock.reset();
@@ -189,6 +202,18 @@ export function startGame(
   // Start loop
   if (animId) cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
+}
+
+// Local review shortcuts start a fresh run, so no previous wave, shots
+// or earned upgrades can leak into the encounter under test.
+function jumpTo(key: string) {
+  const image = sim.player.image;
+  sim = createSim(image, key === "0" ? 1 : 3, image.dataset.pilot === "default");
+  sim.sectorFrame = key === "k" ? KRAMPUS_TICK - 1 : Math.max(0, Number(key) - 1) * 900;
+  release();
+  keys.clear();
+  input.fireRequested = input.bombRequested = false;
+  clock.reset();
 }
 
 function onKeyDown(e: KeyboardEvent) {
@@ -216,6 +241,10 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (sim.state.paused) return;
+  if (playtest && !bench && /^[0-6k]$/.test(key)) {
+    jumpTo(key);
+    return;
+  }
   if (key === "escape") {
     leave();
     return;
@@ -254,19 +283,32 @@ function pauseGame() {
   sim.state.paused = true;
   openIntermission(`<h2>Paused</h2>
     <p>Launch a bomb with X or the Bomb button. Tap again to burst early. Eight kills recharge it.</p>
-    <p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>
+    ${sim.sector === 3
+      ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Green gifts give 10s of spread fire.</p>"
+      : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
     <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
   document.getElementById("resume")!.onclick = resumeGame;
+  if (playtest && !bench) {
+    overlay.insertAdjacentHTML("beforeend", `<p>Playtest · 1–6 skip to landmarks</p>
+      <button data-jump="0">Campaign</button> <button data-jump="1">Denver</button> <button data-jump="k">Krampus</button>`);
+    for (const button of overlay.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
+      button.onclick = () => {
+        jumpTo(button.dataset.jump!);
+        resumeGame();
+      };
+    }
+  }
 }
 
 function showNextLevel() {
   const hearts = Math.min(2, MAX_HEARTS - sim.state.lives);
   const repair = hearts === 0 ? "Full health" : hearts === 1 ? "+1 heart" : "+2 hearts";
   controls.hidden = true;
-  openIntermission(`<h2>Sector 01 cleared</h2>
+  const destination = sim.sector === 1 ? "Downtown Boulder" : "Denver · Christmas Chaos";
+  openIntermission(`<h2>Sector 0${sim.sector} cleared</h2>
     <strong>${String(sim.state.score).padStart(7, "0")}</strong>
-    <p>Downtown Boulder · ${repair}</p>
+    <p>${destination} · ${repair}</p>
     <button id="next-level" class="primary" autofocus>Next level</button> <button id="menu">Menu</button>`);
   document.getElementById("next-level")!.onclick = () => {
     startNextLevel(sim);
@@ -331,10 +373,19 @@ async function endGame() {
   controls.hidden = true;
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
-  const priorBest = await getPersonalBest();
-  const title = stageCleared ? "Sectors clear" : "Game over";
+  const title = stageCleared ? "Denver saved!" : "Game over";
+  const stats = sim.sector === 3
+    ? `<p>${sim.interceptions} bombs stopped · Best volley ${sim.bestVolley}</p>`
+    : "";
   const result = `<h2>${title}</h2><strong>${String(state.score).padStart(7, "0")}</strong>
-    <p>${state.kills} kills · Best chain ${state.maxCombo}</p>`;
+    <p>${state.kills} kills · Best chain ${state.maxCombo}</p>${stats}`;
+  if (playtest) {
+    openIntermission(result + `<p>Playtest · Score not saved</p>
+      <button id="retry" class="primary">Retry</button> <button id="menu">Menu</button>`);
+    document.getElementById("retry")!.onclick = () => leave(true);
+    return;
+  }
+  const priorBest = await getPersonalBest();
   let name = getPlayerName();
   if (await qualifies(state.score)) {
     overlay.innerHTML =
@@ -412,7 +463,7 @@ function loop(now: number) {
       }),
     );
   if (sim.waitingForNextLevel && !bench) {
-    // Render the final frame once. Redrawing the fireball every frame while
+    // Render the final frame once. Redrawing the backdrop every frame while
     // the player is away would keep running the full cloud renderer.
     if (!overlay.open) {
       renderGame();
@@ -426,7 +477,8 @@ function loop(now: number) {
     return;
   }
   if (running && !bench) {
-    if (!sim.stageCleared) scoreMusic(sim.sector, !!sim.boss, state.multiplier);
+    const restored = sim.sector === 3 && sim.stageCleared && sim.boss!.deathTicks >= 145;
+    if (!sim.stageCleared || restored) scoreMusic(sim.sector, !!sim.boss, state.multiplier, restored);
     const disabled = !bombReady(sim);
     const label = sim.bomb?.fuse ? "Burst" : "Bomb";
     if (bomb.textContent !== label) bomb.textContent = label;
@@ -495,7 +547,12 @@ function renderGame() {
 
   const defeat = sector === 1 && boss?.dead ? boss.deathTicks / BOSS_DEATH_TICKS : 0;
   const blast = sim.waitingForNextLevel ? 1 : transition > 0 ? 1 - transition / TRANSITION_TICKS : 0;
-  if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H);
+  const midnight = sector === 3 && !!boss && krampusPhase(boss) === 3;
+  const finale = sector === 3 && boss?.dead ? boss.deathTicks / FINALE_TICKS : 0;
+  if (sector === 3) {
+    drawDenver(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight, finale);
+    drawSnow(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight);
+  } else if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H);
   else drawFlatirons(ctx, CANVAS_W, CANVAS_H, sectorFrame, defeat, blast);
   if (transition > 0 || sim.waitingForNextLevel) {
     ctx.restore();
@@ -506,13 +563,19 @@ function renderGame() {
   ctx.save();
   ctx.translate(shake.x, shake.y);
   if (!sim.bomb?.fuse) drawDetonator(ctx, sim);
+  if (sector === 3) drawHolidayBursts(ctx);
   ctx.restore();
-  drawHUD(ctx, sim);
+  if (!finale) drawHUD(ctx, sim);
   ctx.translate(shake.x, shake.y);
   if (sector === 2) drawFacilities(ctx, refinery);
-  if (boss) drawBoss(ctx, boss);
+  if (sector === 3) {
+    if (boss) drawKrampus(ctx, boss);
+    drawDenverUnits(ctx, sim.denver);
+    drawBarrage(ctx, sim.ornaments);
+    if (finale) ctx.globalAlpha = Math.max(0, 1 - finale * 5);
+  } else if (boss) drawBoss(ctx, boss);
   drawPlayer(ctx, sim);
-  if (damageImmunity > 0) {
+  if (damageImmunity > 0 && !finale) {
     ctx.save();
     ctx.strokeStyle = "#8ef";
     ctx.globalAlpha = 0.45 + 0.35 * Math.sin(damageImmunity);
@@ -528,9 +591,11 @@ function renderGame() {
   drawEnemies(ctx, state.frame);
   if (sim.bomb?.fuse) drawDetonator(ctx, sim);
   drawPowerUp(ctx, state.frame);
+  if (finale) ctx.globalAlpha = 1;
   drawParticles(ctx);
   drawBlastRings(ctx);
   drawHealthDrop(ctx, sim);
+  if (sim.gifts.length) drawGifts(ctx, sim.gifts, CANVAS_W);
   drawEnemyShots(ctx);
 
   ctx.restore();
@@ -552,6 +617,7 @@ function renderGame() {
     );
   }
   ctx.restore();
+  if (sector === 3 && (!boss || finale)) drawDenverChapter(ctx, sectorFrame, CANVAS_W, CANVAS_H, finale);
   if (sector === 2 && !boss) {
     ctx.save();
     ctx.textAlign = "center";
