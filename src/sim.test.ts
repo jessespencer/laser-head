@@ -428,3 +428,16 @@ test("normal waves no longer spawn hovering mines", () => {
   }
   assert.ok(sim.waveNumber >= 4);
 });
+
+test("a touch target flies at keyboard speed and fires until release", () => {
+  const sim = quietSim();
+  const input = idle();
+  input.target = { x: sim.player.x, y: sim.player.y + 100 };
+  stepSim(sim, input);
+  assert.equal(sim.player.y, 370);
+  assert.equal(getLasers().length, 2);
+  input.target = undefined;
+  steps(sim, FIRE_RATE);
+  assert.equal(sim.player.y, 370);
+  assert.equal(getLasers().length, 2);
+});

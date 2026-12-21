@@ -17,14 +17,23 @@ export function updatePlayer(
   player: Player,
   keys: Set<string>,
   firing: boolean,
+  target?: { x: number; y: number },
 ) {
   rememberPosition(player);
   // Movement
   const dx = Number(keys.has("arrowright") || keys.has("d")) - Number(keys.has("arrowleft") || keys.has("a"));
   const dy = Number(keys.has("arrowdown") || keys.has("s")) - Number(keys.has("arrowup") || keys.has("w"));
-  const scale = dx && dy ? Math.SQRT1_2 : 1;
-  player.x += dx * PLAYER_SPEED * scale;
-  player.y += dy * PLAYER_SPEED * scale;
+  if (target) {
+    const x = target.x - player.x,
+      y = target.y - player.y;
+    const scale = Math.min(1, PLAYER_SPEED / (Math.hypot(x, y) || 1));
+    player.x += x * scale;
+    player.y += y * scale;
+  } else {
+    const scale = dx && dy ? Math.SQRT1_2 : 1;
+    player.x += dx * PLAYER_SPEED * scale;
+    player.y += dy * PLAYER_SPEED * scale;
+  }
 
   // Clamp to bounds
   const hw = player.width / 2;

@@ -274,6 +274,17 @@ kbd {
   color: var(--accent);
   font-size: 13px;
 }
+.touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+  .touch {
+    display: flex;
+  }
+}
 dialog,
 .panel {
   background: var(--surface);
@@ -417,6 +428,32 @@ progress {
     transition: none !important;
   }
 }
+#touch-controls {
+  display: none;
+}
+@media (pointer: coarse) {
+  #touch-controls:not([hidden]) {
+    position: fixed;
+    inset: auto 14px max(12px, env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #touch-controls button {
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #bomb {
+    background: var(--gold);
+    color: var(--ink);
+  }
+  #bomb:disabled {
+    background: var(--surface);
+    color: var(--muted);
+    transform: none;
+    cursor: default;
+  }
+}
 #intermission strong,
 #intermission input {
   font:
@@ -450,8 +487,17 @@ progress {
 .cabinet {
   min-width: 0;
 }
+.touch {
+  text-align: center;
+  text-wrap: balance;
+}
 #align-canvas:focus-visible {
   outline-color: var(--accent);
+}
+@media (pointer: coarse) {
+  #intermission .keys {
+    display: none;
+  }
 }
 #game-canvas {
   cursor: crosshair;
