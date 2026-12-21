@@ -6,6 +6,7 @@ import {
   REFINERY_BOSS_TICK,
   type Refinery,
 } from "./refinery";
+import { collectGifts, FREEZE_TICKS, RESERVE_TICKS, type Gift } from "./gifts";
 import { playSound } from "./audio";
 import {
   createBoss,
@@ -132,6 +133,9 @@ export function bombReady(sim: Sim) {
 }
 
 export interface Sim {
+  gifts: Gift[];
+  reserveTicks: number;
+  freezeTicks: number;
   bombCharge: number;
   bomb: Detonator | null;
   heart: { x: number; y: number; life: number } | null;
@@ -169,6 +173,9 @@ export interface Sim {
 export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1, defaultHead = true): Sim {
   const sim: Sim = {
     player: createPlayer(image),
+    gifts: [],
+    reserveTicks: 0,
+    freezeTicks: 0,
     bombCharge: BOMB_CAPACITY,
     bomb: null,
     heart: null,
@@ -269,6 +276,10 @@ export function stepSim(sim: Sim, input: SimInput) {
     return;
   }
   sim.sectorFrame++;
+  if (sim.spreadTimer > 0) sim.spreadTimer--;
+  if (sim.reserveTicks > 0) sim.reserveTicks--;
+  if (sim.freezeTicks > 0) sim.freezeTicks--;
+  if (sim.gifts.length && !sim.stageCleared) updateGifts(sim);
 
   // --- Update ---
   updateStarfield();
@@ -401,8 +412,6 @@ export function stepSim(sim: Sim, input: SimInput) {
     }
     if (sim.sectorFrame === 35 * 60 || sim.sectorFrame === 55 * 60) spawnAttackTank(1.1);
   }
-  // Count the collection tick as the first full tick of spread fire.
-  if (sim.spreadTimer > 0) sim.spreadTimer--;
   if (sim.sector === 2) {
     const refinery = sim.refinery;
     // Late carrier rewards remain available when the guardian arrives.
@@ -623,6 +632,38 @@ function updateHeart(sim: Sim) {
   } else if (--heart.life <= 0) sim.heart = null;
 }
 
+function updateGifts(sim: Sim) {
+  const { player, state } = sim;
+  for (const kind of collectGifts(sim.gifts, player, CANVAS_W)) {
+    let text: string;
+    switch (kind) {
+      case "gold":
+        if (sim.bombCharge === BOMB_CAPACITY) {
+          sim.reserveTicks = RESERVE_TICKS;
+          text = "EXTRA BOMB 15S";
+        } else {
+          sim.bombCharge = BOMB_CAPACITY;
+          text = "BOMB READY";
+        }
+        break;
+      case "freeze":
+        sim.freezeTicks = FREEZE_TICKS;
+        text = "FREEZE 4S";
+        break;
+      case "spread":
+        sim.spreadTimer = SPREAD_TICKS;
+        text = "SPREAD 10S";
+        break;
+      case "heart":
+        text = state.lives < MAX_HEARTS ? "+1 HEART" : "FULL HEALTH";
+        state.lives = Math.min(MAX_HEARTS, state.lives + 1);
+        break;
+    }
+    playSound(kind === "heart" ? "heart" : "pickup");
+    sim.chainNotices.push({ x: player.x, y: player.y - 60, life: 90, text });
+  }
+}
+
 // The launch locks in the lane. X again during flight shortens the fuse.
 // Damage and the visible front use exactly the same expanding circle.
 function stepBomb(sim: Sim, activate: boolean) {
@@ -630,7 +671,8 @@ function stepBomb(sim: Sim, activate: boolean) {
   if (activate && bombReady(sim)) {
     if (sim.bomb) sim.bomb.fuse = 1;
     else {
-      sim.bombCharge = 0;
+      if (sim.reserveTicks > 0) sim.reserveTicks = 0;
+      else sim.bombCharge = 0;
       sim.bomb = {
         x: player.x + 24,
         y: player.y,

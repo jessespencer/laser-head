@@ -528,3 +528,38 @@ test("a touch target flies at keyboard speed and fires until release", () => {
   assert.equal(sim.player.y, 370);
   assert.equal(getLasers().length, 2);
 });
+
+test("gold tops up a spent bomb and gives a full pilot one temporary spare", () => {
+  const sim = quietSim();
+  sim.bombCharge = 2;
+  const collect = () => {
+    sim.gifts.push({ kind: "gold", x: sim.player.x, y: sim.player.y, life: 10 });
+    stepSim(sim, idle());
+  };
+  collect();
+  assert.equal(sim.bombCharge, BOMB_CAPACITY);
+  assert.equal(sim.reserveTicks, 0);
+  collect();
+  collect();
+  assert.equal(sim.reserveTicks, 900);
+  stepSim(sim, { ...idle(), bombRequested: true });
+  assert.ok(sim.bomb);
+  assert.equal(sim.reserveTicks, 0);
+  assert.equal(sim.bombCharge, BOMB_CAPACITY);
+  steps(sim, FUSE_TICKS + BLAST_TICKS + FADE_TICKS);
+  stepSim(sim, { ...idle(), bombRequested: true });
+  assert.equal(sim.bombCharge, 0);
+});
+
+test("expired spare leaves the regular bomb intact and pauses preserve gifts", () => {
+  const sim = quietSim();
+  sim.gifts.push({ kind: "gold", x: sim.player.x, y: sim.player.y, life: 10 });
+  stepSim(sim, idle());
+  sim.state.paused = true;
+  steps(sim, 901);
+  assert.equal(sim.reserveTicks, 900);
+  sim.state.paused = false;
+  steps(sim, 900);
+  assert.equal(sim.reserveTicks, 0);
+  assert.equal(sim.bombCharge, BOMB_CAPACITY);
+});

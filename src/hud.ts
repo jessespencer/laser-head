@@ -59,13 +59,19 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
   const ready = bombCharge === BOMB_CAPACITY;
   const energy = bombCharge;
   const action = (matchMedia("(pointer: coarse)").matches ? "" : "X ") + (bomb?.fuse ? "BURST" : "BOMB");
-  label(ready ? action + " READY" : action, right, 26, ready ? "#ffe26d" : "#faafff", small ? 12 : 14);
+  const stock = sim.reserveTicks ? " X2 " + Math.ceil(sim.reserveTicks / 60) + "S" : " READY";
+  label(ready && !bomb ? action + stock : action, right, 26, ready ? "#ffe26d" : "#faafff", small ? 12 : 14);
   for (let i = 0; i < BOMB_CAPACITY; i++) {
     const x = right - (BOMB_CAPACITY - i) * step;
     c.fillStyle = "#58476f";
     c.fillRect(x, 40, step - 2, 9);
     c.fillStyle = ready ? "#ffe26d" : "#ed66ff";
     c.fillRect(x, 40, (step - 2) * Math.min(1, Math.max(0, energy - i)), 9);
+  }
+  if (sim.freezeTicks > 0) {
+    c.fillStyle = "#06192e";
+    c.fillRect(right - 106, 98, 112, 24);
+    label("FREEZE " + Math.ceil(sim.freezeTicks / 60) + "S", right, 115, "#adffff", 11);
   }
   if (sim.spreadTimer > 0) {
     // Keep the countdown clear of the center boss bar, even at 520px.

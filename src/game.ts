@@ -1,3 +1,4 @@
+import { drawGifts } from "./gifts-view";
 import { drawDetonator, drawHealthDrop } from "./ordnance-view";
 import { refineryChapter } from "./refinery";
 import { drawRefineryBackground, drawFacilities } from "./refinery-view";
@@ -531,6 +532,7 @@ function renderGame() {
   drawParticles(ctx);
   drawBlastRings(ctx);
   drawHealthDrop(ctx, sim);
+  if (sim.gifts.length) drawGifts(ctx, sim.gifts, CANVAS_W);
   drawEnemyShots(ctx);
 
   ctx.restore();
