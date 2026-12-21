@@ -1,39 +1,261 @@
-type Sound = 'laser'|'plasma'|'hit'|'kill'|'blast'|'damage'|'pickup'|'warning'|'victory';
-let context:AudioContext|null=null;
-let output:GainNode|null=null;
-let muted=false,paused=false,voices=0;
-try { muted=localStorage.getItem('laserhead.muted')==='true'; } catch { /* optional preference */ }
-const last=new Map<string,number>();
-export function soundMuted(){return muted;}
-function volume(){if(context && output) output.gain.setTargetAtTime(muted||paused?0:0.16,context.currentTime,0.015);}
-export function unlockAudio(){
+import { fxRandom } from "./rng";
+
+type Sound =
+  | "start"
+  | "laser"
+  | "overdrive"
+  | "plasma"
+  | "hit"
+  | "kill"
+  | "blast"
+  | "eruption"
+  | "damage"
+  | "pickup"
+  | "warning"
+  | "victory"
+  | "ready"
+  | "launch"
+  | "heart"
+  | "bomb"
+  | "defeat";
+
+function preference(key: string) {
   try {
-    if(!context){context=new AudioContext();output=context.createGain();output.gain.value=muted||paused?0:0.16;output.connect(context.destination);}
-    if(context.state==='suspended')void context.resume().catch(()=>{});
-  }catch{ /* Audio is optional when unavailable. */ }
+    return localStorage.getItem("laserhead." + key) === "true";
+  } catch {
+    return false;
+  }
 }
-export function toggleSound(){muted=!muted;try{localStorage.setItem('laserhead.muted',String(muted));}catch{}volume();}
-export function pauseAudio(value:boolean){paused=value;volume();}
-function tone(frequency:number,end:number,duration:number,type:OscillatorType='square',delay=0,gain=0.22){
-  if(!context||!output||context.state!=='running'||muted||paused||voices>=24)return;
-  const ctx=context,o=ctx.createOscillator(),g=ctx.createGain(),now=ctx.currentTime+delay;
-  o.type=type;o.frequency.setValueAtTime(frequency,now);o.frequency.exponentialRampToValueAtTime(Math.max(20,end),now+duration);
-  g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(gain,now+0.005);g.gain.exponentialRampToValueAtTime(0.001,now+duration);
-  o.connect(g);g.connect(output);voices++;
-  o.onended=()=>{o.disconnect();g.disconnect();voices--;};o.start(now);o.stop(now+duration+0.01);
+function save(key: string, value: boolean) {
+  try {
+    localStorage.setItem("laserhead." + key, String(value));
+  } catch {
+    /* session only */
+  }
 }
-export function playSound(sound:Sound,combo=1){
-  if(!context||muted||paused)return;
-  const now=context.currentTime;
-  const gap=sound==='laser'||sound==='plasma'?0.045:sound==='hit'?0.05:0.075;
-  if(now-(last.get(sound)??-100)<gap)return;last.set(sound,now);
-  if(sound==='laser')tone(900,180,0.075,'sawtooth',0,0.10);
-  if(sound==='plasma')tone(440,90,0.09,'sawtooth',0,0.17);
-  if(sound==='hit')tone(160,70,0.045,'triangle');
-  if(sound==='kill'){tone(100,30,0.15,'sawtooth');tone(450+combo*70,650+combo*70,0.07,'sine',0.03,0.13);}
-  if(sound==='blast'){tone(100,20,0.5,'sawtooth',0,0.4);tone(65,25,0.6,'sine',0,0.5);}
-  if(sound==='damage')tone(180,35,0.28,'sawtooth',0,0.35);
-  if(sound==='pickup')[440,660,880].forEach((f,i)=>tone(f,f,0.14,'sine',i*0.07));
-  if(sound==='warning'){tone(180,180,0.18,'square',0,0.2);tone(140,140,0.22,'square',0.22,0.2);}
-  if(sound==='victory')[330,440,550,660].forEach((f,i)=>tone(f,f,0.35,'triangle',i*0.12,0.3));
+
+let muted = preference("muted");
+let silent = preference("musicOff");
+let paused = false;
+let context: AudioContext | undefined;
+let effects: GainNode, music: GainNode, noise: AudioBuffer;
+let voices = 0,
+  beat = 0,
+  nextBeat = 0;
+const last = new Map<Sound, number>();
+export const soundMuted = () => muted;
+export const musicMuted = () => silent;
+
+function volume() {
+  if (!context) return;
+  effects.gain.setTargetAtTime(muted || paused ? 0 : 0.32, context.currentTime, 0.012);
+  music.gain.setTargetAtTime(silent || paused ? 0 : 0.18, context.currentTime, 0.012);
+}
+
+export function unlockAudio() {
+  try {
+    if (!context) {
+      const ctx = new AudioContext();
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -13;
+      limiter.connect(ctx.destination);
+      effects = ctx.createGain();
+      music = ctx.createGain();
+      for (const bus of [effects, music]) {
+        bus.gain.value = 0;
+        bus.connect(limiter);
+      }
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = fxRandom() * 2 - 1;
+      context = ctx;
+      volume();
+    }
+    if (context.state === "suspended") void context.resume().catch(() => {});
+  } catch {
+    /* Gameplay works without audio. */
+  }
+}
+export function toggleSound() {
+  muted = !muted;
+  save("muted", muted);
+  volume();
+}
+export function toggleMusic() {
+  silent = !silent;
+  save("musicOff", silent);
+  volume();
+}
+export function pauseAudio(value: boolean) {
+  paused = value;
+  volume();
+}
+
+// Noise and pitched voices share a short attack and exponential release.
+// Each voice disconnects itself, even if the game is paused during its tail.
+function voice(
+  bus: GainNode,
+  type: OscillatorType | "noise",
+  from: number,
+  to: number,
+  duration: number,
+  level: number,
+  delay = 0,
+) {
+  const ctx = context;
+  if (!ctx || voices >= 36) return;
+  const start = ctx.currentTime + delay;
+  const gain = ctx.createGain();
+  let source: AudioScheduledSourceNode;
+  let filter: BiquadFilterNode | undefined;
+  let pitch: AudioParam;
+  if (type === "noise") {
+    const buffer = ctx.createBufferSource();
+    buffer.buffer = noise;
+    filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    pitch = filter.frequency;
+    buffer.connect(filter).connect(gain);
+    source = buffer;
+  } else {
+    const oscillator = ctx.createOscillator();
+    oscillator.type = type;
+    pitch = oscillator.frequency;
+    oscillator.connect(gain);
+    source = oscillator;
+  }
+  pitch.setValueAtTime(from, start);
+  pitch.exponentialRampToValueAtTime(to, start + duration);
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(level, start + 0.003);
+  gain.gain.linearRampToValueAtTime(level * 0.65, start + duration * 0.18);
+  gain.gain.exponentialRampToValueAtTime(0.0005, start + duration);
+  gain.connect(bus);
+  voices++;
+  source.onended = () => {
+    source.disconnect();
+    filter?.disconnect();
+    gain.disconnect();
+    voices--;
+  };
+  source.start(start);
+  source.stop(start + duration + 0.01);
+}
+
+export function playSound(sound: Sound, combo = 1) {
+  if (sound === "start") {
+    beat = 0;
+    nextBeat = 0;
+    last.clear();
+  }
+  if (!context || muted || paused) return;
+  const now = context.currentTime;
+  if (now - (last.get(sound) ?? -1) < (sound === "kill" ? 0.075 : 0.042)) return;
+  last.set(sound, now);
+  const tone = (type: OscillatorType | "noise", a: number, b: number, len: number, amp: number, delay = 0) =>
+    voice(effects, type, a, b, len, amp, delay);
+  const chime = (notes: number[], speed: number) =>
+    notes.forEach((f, i) => {
+      tone("square", f, f, 0.18, 0.1, i * speed);
+      tone("triangle", f / 2, f / 2, 0.24, 0.32, i * speed);
+    });
+  switch (sound) {
+    case "laser":
+    case "overdrive":
+    case "plasma": {
+      const pitch = { laser: 880, overdrive: 660, plasma: 1320 }[sound];
+      tone(sound === "plasma" ? "sine" : "square", pitch, pitch / 5, 0.092, 0.095);
+      tone("triangle", pitch / 3, 54, 0.12, 0.36);
+      if (sound !== "laser") tone("sawtooth", pitch / 2, 88, 0.08, 0.1, 0.014);
+      break;
+    }
+    case "hit":
+      tone("noise", 4200, 580, 0.065, 0.46);
+      tone("square", 240, 80, 0.055, 0.16);
+      break;
+    case "kill": {
+      const note = 440 * 2 ** ([0, 0, 3, 5, 7, 10, 12, 15, 19][combo] / 12);
+      tone("noise", 2100, 100, 0.26, 0.82);
+      tone("triangle", 155, 32, 0.25, 0.65);
+      tone("square", note, note, 0.115, 0.115, 0.025);
+      break;
+    }
+    case "launch":
+      tone("triangle", 130, 1580, 0.33, 0.6);
+      tone("square", 240, 980, 0.22, 0.1);
+      tone("noise", 700, 2800, 0.28, 0.36);
+      break;
+    case "heart":
+      chime([523, 659, 784, 1046], 0.065);
+      break;
+    case "bomb":
+      tone("noise", 4000, 85, 0.86, 1.15);
+      tone("sine", 185, 31, 0.95, 0.95);
+      tone("triangle", 480, 42, 0.47, 0.6);
+      tone("noise", 960, 120, 0.74, 0.82, 0.12);
+      break;
+    case "eruption":
+      tone("noise", 3200, 120, 0.85, 1.1);
+      tone("triangle", 125, 32, 1.6, 0.85);
+      tone("noise", 610, 55, 0.96, 1.2, 0.16);
+      tone("sine", 76, 27, 1.85, 0.72, 0.2);
+      tone("noise", 390, 65, 0.98, 0.86, 0.68);
+      break;
+    case "blast":
+      tone("noise", 1300, 55, 0.79, 1.3);
+      tone("sine", 155, 27, 0.65, 0.95);
+      break;
+    case "damage":
+      tone("sawtooth", 270, 32, 0.42, 0.42);
+      tone("noise", 810, 130, 0.5, 0.9);
+      break;
+    case "start":
+      chime([220, 330, 440, 660], 0.055);
+      break;
+    case "ready":
+      chime([880, 1320, 1760], 0.065);
+      break;
+    case "pickup":
+      chime([440, 554, 659, 880], 0.055);
+      break;
+    case "warning":
+      chime([196, 147, 196, 147], 0.175);
+      break;
+    case "victory":
+      chime([330, 440, 554, 660, 880, 1108, 1320], 0.095);
+      break;
+    case "defeat":
+      chime([330, 294, 220, 165, 110], 0.15);
+      break;
+  }
+}
+
+// Schedule sixteenths against the audio clock, never against display FPS.
+// Skip missed beats after suspending the tab instead of playing a backlog.
+export function scoreMusic(sector: number, boss: boolean, combo: number) {
+  if (!context || silent || paused || context.state !== "running") return;
+  const now = context.currentTime;
+  nextBeat = Math.max(now, nextBeat);
+  while (nextBeat < now + 0.09) {
+    const delay = nextBeat - now,
+      step = beat % 16;
+    const bar = Math.floor(beat / 16) % 4;
+    const root = (
+      boss ? [55, 55, 58.27, 49] : sector === 1 ? [55, 43.65, 65.41, 49] : [73.42, 55, 65.41, 49]
+    )[bar];
+    const bass = root * (step === 6 || step === 14 ? 2 : 1);
+    if (step % 2 === 0 || step === 11) voice(music, "triangle", bass, bass, 0.25, 0.64, delay);
+    if (step % 8 === 0 || step === 10 || (boss && step % 4 === 0))
+      voice(music, "sine", 145, 36, 0.2, 0.86, delay);
+    if (step % 8 === 4) voice(music, "noise", 2200, 420, 0.17, 0.64, delay);
+    if (step % 4 === 2 || (boss && step % 2 === 1)) voice(music, "noise", 7800, 5100, 0.07, 0.28, delay);
+    if ([0, 3, 6, 10, 12].includes(step) || ((combo >= 3 || boss) && step % 2 === 1)) {
+      const interval = [0, 7, 12, 15, 12, 7, 10, 7][(beat + bar) % 8];
+      const note = root * 4 * 2 ** (interval / 12);
+      voice(music, "square", note, note, 0.17, 0.105, delay);
+      voice(music, "triangle", note * 2, note * 2, 0.25, 0.1, delay + 0.125);
+    }
+    beat++;
+    nextBeat += 15 / (boss ? 158 : sector === 2 ? 140 : 128);
+  }
 }

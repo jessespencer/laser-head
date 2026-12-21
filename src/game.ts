@@ -1,6 +1,6 @@
 import { refineryChapter } from './refinery';
 import { drawRefineryBackground, drawFacilities } from './refinery-view';
-import { unlockAudio, toggleSound, soundMuted, pauseAudio } from "./audio";
+import { unlockAudio, toggleSound, soundMuted, pauseAudio, toggleMusic, scoreMusic } from "./audio";
 import { drawBoss } from "./boss-view";
 import { drawEnemyShots } from "./enemy-shots";
 import { setRenderBlend, renderX, renderY } from "./motion";
@@ -161,6 +161,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.repeat) return;
   unlockAudio();
   if (e.key.toLowerCase() === "m") { toggleSound(); return; }
+  if (e.key.toLowerCase() === "n") { toggleMusic(); return; }
   // P toggles pause from either state. Esc isn't available for this — it
   // already quits to the upload screen.
   const state = sim.state;
@@ -341,6 +342,7 @@ function loop(now: number) {
   }));
   // A bench that reaches the end of its sector just holds its last frame.
   if (state.gameOver && !bench) { void endGame(); drawGameOver(); return; }
+  if (running && !bench && !sim.stageCleared) scoreMusic(sim.sector, !!sim.boss, state.multiplier);
   const renderStart = bench ? performance.now() : 0;
   renderGame();
   if (bench) {
