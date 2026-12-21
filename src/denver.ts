@@ -35,6 +35,7 @@ export type DenverUnit = Point & {
 
 export interface Denver {
   units: DenverUnit[];
+  previousPilot?: Point;
 }
 
 export function createDenver(): Denver {
@@ -97,23 +98,23 @@ function spawnWave(d: Denver, w: number, h: number, tick: number) {
 
 // Compensate for travel during the warning. Lead a moving player, but leave
 // enough headroom for the snowball to crest below the scoreboard.
-function arc(u: DenverUnit, player: Point, speed: number) {
-  const move = player as Point & { vx?: number; vy?: number };
-  const x = player.x + (move.vx ?? 0) * 24 - (u.x - speed * 38);
-  const y = Math.max(120, player.y + (move.vy ?? 0) * 24) - u.y;
+function arc(u: DenverUnit, player: Point, last: Point, speed: number) {
+  const lead = (delta: number) => Math.max(-100, Math.min(100, delta * 22));
+  const x = player.x + lead(player.x - last.x) - (u.x - speed * 38);
+  const y = Math.max(120, player.y + lead(player.y - last.y)) - u.y;
   const ticks = Math.max(70, Math.min(115, Math.abs(x) / 5));
   const bound = Math.sqrt(2 * 0.065 * (u.y - 106));
   return { dx: x / ticks, dy: Math.max(-bound, Math.min(-1, y / ticks - 0.065 * (ticks + 1) / 2)) };
 }
 
-function battery(u: DenverUnit, player: Point, w: number, h: number, volley: Volley) {
+function battery(u: DenverUnit, player: Point, last: Point, w: number, h: number, volley: Volley) {
   const speed = Math.max(1.8, w / 460);
   u.x -= speed;
   u.y = u.lane * h;
   u.charge = 0;
   if (u.x > w - 42 || u.x < 96) return;
   const time = u.clock++ % 164;
-  if (time === 0) u.aim = u.kind === "mortar" ? arc(u, player, speed) : direction(u, player);
+  if (time === 0) u.aim = u.kind === "mortar" ? arc(u, player, last, speed) : direction(u, player);
   if (u.kind === "mortar" && time === 38) {
     volley.bombs.push({ x: u.x, y: u.y, ...u.aim, kind: "mortar" });
   }
@@ -154,12 +155,13 @@ export function stepDenver(d: Denver, player: Point, w: number, h: number, tick:
       continue;
     }
     if (u.kind !== "bat") {
-      battery(u, player, w, h, volley);
+      battery(u, player, d.previousPilot ?? player, w, h, volley);
       continue;
     }
     u.x -= Math.max(3, w / 300);
     u.y = u.lane * h + 24 * Math.sin(u.age / 26);
   }
+  d.previousPilot = { x: player.x, y: player.y };
   d.units = d.units.filter((u) => u.hp > 0 && u.x > -70);
   return volley;
 }

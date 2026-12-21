@@ -77,3 +77,13 @@ test("snowball mortars lob a shot over the corridor toward the predicted interce
   const ticks = (pilot.x - shot.x) / shot.dx;
   assert(Math.abs(shot.y + ticks * shot.dy + 0.065 * ticks * (ticks + 1) / 2 - pilot.y) < 1);
 });
+
+test("mortars lead vertical movement at lock time even when the player has no velocity field", () => {
+  function lock(dy: number) {
+    const d = createDenver();
+    for (let i = 0; i < 51; i++) stepDenver(d, { x: 75, y: 260 + (i - 50) * dy }, 520, 480, 31 * 60 + i);
+    return d.units[0].aim.dy;
+  }
+  assert(lock(-2) < lock(0));
+  assert(lock(2) > lock(0));
+});
