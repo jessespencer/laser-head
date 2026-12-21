@@ -51,7 +51,7 @@ pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 | Key | Action |
 |-----|--------|
 | Arrow Keys / WASD | Move |
-| Spacebar | Fire lasers |
+| Spacebar | Hold to fire eye lasers |
 | M / N | Toggle sound effects / music |
 | P | Pause / resume (Enter also resumes) |
 | ESC | Quit to menu |

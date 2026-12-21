@@ -14,7 +14,7 @@ import {
   getShakeOffset,
 } from "./effects";
 import { drawFlatirons, nightfall, reducedMotion } from "./flatirons-view";
-import { drawPlayer } from "./player";
+import { drawPlayer } from "./player-view";
 import { drawLasers, drawUltraLasers } from "./laser";
 import { drawEnemies } from "./enemies-view";
 import { drawHUD } from "./hud";
@@ -117,7 +117,7 @@ export function startGame(
     window.__laserHeadBench = () => ({ ...frameStats.report(), scene: name, seed, width: CANVAS_W, height: CANVAS_H, dpr });
   } else unseedRandom();
 
-  sim = createSim(image, initialSector);
+  sim = createSim(image, initialSector, image.dataset.pilot === "default");
 
   input.fireRequested = false;
   clock.reset();
@@ -407,7 +407,7 @@ function renderGame() {
   if (sector===2) drawRefineryBackground(ctx,sectorFrame,CANVAS_W,CANVAS_H);
   else drawFlatirons(ctx, CANVAS_W, CANVAS_H, sectorFrame, 0);
   if (sector===2) drawFacilities(ctx,refinery);
-  drawPlayer(player, ctx, state.powerTier === "plasma");
+  drawPlayer(ctx, sim);
   if (damageImmunity > 0) {
     ctx.save();
     ctx.strokeStyle = "#8ef";

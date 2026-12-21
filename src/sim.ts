@@ -70,6 +70,7 @@ export interface SimInput {
 export interface Notice { x: number; y: number; life: number; text: string }
 
 export interface Sim {
+  flash: number;
   state: GameState;
   player: Player;
   boss: Boss | null;
@@ -96,8 +97,9 @@ export interface Sim {
 
 /** Start a fresh run. Clears every entity list and re-seeds the starfield, so
  * set the canvas size (and any RNG seed) before calling. */
-export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1): Sim {
+export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1, defaultHead = true): Sim {
   const sim: Sim = {
+    flash: 0,
     player: createPlayer(image),
     state: {
       score: 0,
@@ -136,6 +138,7 @@ export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1): Si
     shotCooldown: 0,
   };
 
+  if (defaultHead) sim.player.eyeOffsets = [0.06, 0.23];
   clearLasers();
   clearUltraLasers();
   clearEnemies();
@@ -171,6 +174,7 @@ export function stepSim(sim: Sim, input: SimInput) {
   const keys = input.keys;
   if (sim.damageImmunity > 0) sim.damageImmunity--;
   state.frame++;
+  if (sim.flash > 0) sim.flash--;
   if (sim.transition > 0) {
     updateStarfield(); updateParticles(); updateBlastRings(); updateShake();
     if (--sim.transition === 0) beginRefinery(sim);
@@ -310,10 +314,14 @@ export function stepSim(sim: Sim, input: SimInput) {
     const spawn = plasma
       ? (x: number, y: number, vy = 0) => spawnUltraLaser(x, y, vy)
       : (x: number, y: number, vy = 0) => spawnLaser(x, y, vy, hot);
-    playSound(plasma ? "plasma" : "laser");
-    spawn(leftEye.x, leftEye.y);
-    spawn(rightEye.x, rightEye.y);
-    if (sim.spread) { spawn(leftEye.x,leftEye.y,-5);spawn(rightEye.x,rightEye.y,5); }
+    sim.flash = 3;
+    playSound(state.powerTier ?? "laser");
+    spawn(leftEye.x, leftEye.y - 5);
+    spawn(rightEye.x, rightEye.y + 5);
+    if (sim.spread) {
+      spawn(leftEye.x, leftEye.y, -5);
+      spawn(rightEye.x, rightEye.y, 5);
+    }
     sim.shotCooldown = state.powerTier ? POWER_TIERS[state.powerTier].fireRate : FIRE_RATE;
   }
   input.fireRequested = false;
