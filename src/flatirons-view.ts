@@ -814,12 +814,15 @@ export function drawNightRange(c: Context, width: number, height: number, tick: 
   c.save();
   c.imageSmoothingEnabled = false;
   // Cool the band of sunset glow that usually hides behind the closer peaks.
-  c.drawImage(scene.night, left, 0, span, Math.round(height * 1.28));
+  // Crop a wider section of sky on portrait phones. Stretching a narrow
+  // slice to the full canvas height turns the stars into vertical streaks.
+  const skyWidth = Math.max(span, Math.round(height * 2));
+  c.drawImage(scene.night, Math.round((width - skyWidth) / 2), 0, skyWidth, Math.round(height * 1.28));
   c.drawImage(scene.moon, Math.round(width * 0.24 - moon / 2), Math.round(height * 0.28 - moon / 2), moon, moon);
   c.globalAlpha = 0.18;
-  const cloudX = -Math.round(((time * 0.025 * span) / W) % span);
-  c.drawImage(scene.clouds, cloudX, 0, span, height);
-  c.drawImage(scene.clouds, cloudX + span, 0, span, height);
+  const cloudX = -Math.round(((time * 0.025 * skyWidth) / W) % skyWidth);
+  c.drawImage(scene.clouds, cloudX, 0, skyWidth, height);
+  c.drawImage(scene.clouds, cloudX + skyWidth, 0, skyWidth, height);
   c.globalAlpha = 1;
   c.drawImage(scene.ridge.night, left - extension, height - terrain, span + extension, terrain);
   // Two speeds separate the wooded foothills from the rooftops. Use
