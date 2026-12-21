@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSim, stepSim, BOMB_CAPACITY } from "./sim.ts";
-import { PURSUIT } from "./ski-route.ts";
+import { PURSUIT, project } from "./ski-route.ts";
 import { launch } from "./ski-raiders.ts";
 
 const start = () => createSim({} as HTMLImageElement, 5);
@@ -37,5 +37,23 @@ test("the final jump repeats until the skier fires through the center lane", () 
   assert.equal(sim.state.score, score);
   assert.equal(s.lift, 0);
   assert.equal(s.air, 0);
+  assert.equal(sim.player.firing, false);
+});
+
+test("touch fires from a neutral start and a diagonal drag carves and tucks", () => {
+  const sim = start();
+  const { x, y } = project(sim.ski, 0, 0);
+  const action = { ...input(), target: { x, y } };
+  stepSim(sim, action);
+  assert.equal(sim.ski.x, 0);
+  assert.equal(sim.ski.speed, 1);
+  assert.ok(sim.ski.shots.length);
+  action.target = { x: x + 110, y: y - 140 };
+  for (let i = 0; i < 12; i++) stepSim(sim, action);
+  assert.ok(sim.ski.x > 0.2 && sim.ski.speed > 1.2);
+  action.target.y = y + 140;
+  for (let i = 0; i < 12; i++) stepSim(sim, action);
+  assert.ok(sim.ski.speed < 1);
+  stepSim(sim, input());
   assert.equal(sim.player.firing, false);
 });
