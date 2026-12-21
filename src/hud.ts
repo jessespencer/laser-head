@@ -1,57 +1,77 @@
-import { type GameState, CANVAS_W } from "./types";
+import { drawHeart } from "./ordnance-view";
+import { CANVAS_W, COMBO_WINDOW } from "./types";
+import { BOMB_CAPACITY, MAX_HEARTS, type Sim } from "./sim";
 import { POWER_TIERS } from "./power";
+import { musicMuted, soundMuted } from "./audio";
 
-export function drawHUD(ctx: CanvasRenderingContext2D, state: GameState) {
-  ctx.save();
-
-  // Score — top-left
-  ctx.font = "bold 20px 'Roboto Mono', monospace";
-  ctx.fillStyle = "#fff";
-  ctx.textAlign = "left";
-  ctx.fillText(`SCORE: ${state.score.toString().padStart(6, "0")}`, 16, 32);
-
-  // Lives — red dots below score
-  for (let i = 0; i < state.lives; i++) {
-    ctx.fillStyle = "#f22";
-    ctx.beginPath();
-    ctx.arc(24 + i * 20, 52, 6, 0, Math.PI * 2);
-    ctx.fill();
+export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
+  const { state, sector, sectorFrame, bombCharge, bomb } = sim;
+  const small = CANVAS_W < 940;
+  const mid = CANVAS_W / 2;
+  const pad = small ? 10 : 22;
+  const right = CANVAS_W - pad;
+  c.save();
+  c.fillStyle = "#090822de";
+  c.fillRect(0, 0, CANVAS_W, 65);
+  const label = (text: string, x: number, y: number, color: string, size = 12) => {
+    c.font = size + "px Circuit,monospace";
+    c.fillStyle = color;
+    c.fillText(text, x, y);
+  };
+  c.textAlign = "left";
+  label(String(state.score).padStart(7, "0"), pad, 28, "#fff", small ? 18 : 21);
+  const step = small ? 11 : 16;
+  for (let i = 0; i < MAX_HEARTS; i++) {
+    drawHeart(c, pad + i * (small ? 15 : 18), 38, 2, i < state.lives);
   }
-
-  // Active power-up tier: one bar, coloured and labelled by tier.
-  if (state.powerTier && state.powerTimer > 0) {
+  c.textAlign = "center";
+  if (state.combo > 1) {
+    label(state.multiplier + "X COMBO", mid, 26, "#ffe26d", small ? 12 : 17);
+    c.fillStyle = "#513e61";
+    c.fillRect(mid - 40, 39, 80, 5);
+    c.fillStyle = "#ffe26d";
+    c.fillRect(mid - 40, 39, (80 * state.comboTimer) / COMBO_WINDOW, 5);
+  } else {
+    label("SECTOR 0" + sector, mid, 24, "#9ff5ff", 14);
+    label(
+      sim.boss
+        ? "BOSS"
+        : sector === 1
+          ? "FLATIRONS - WAVE " + String(sim.waveNumber || 1).padStart(2, "0")
+          : "HELIOFORGE",
+      mid,
+      46,
+      "#ccc1eb",
+      12,
+    );
+  }
+  if (!small) {
+    label(Math.floor(sectorFrame / 60) + "S", mid + Math.min(240, CANVAS_W * 0.22), 26, "#ccc1eb", 11);
+    label(
+      "M " + (soundMuted() ? "OFF" : "SFX") + "   N " + (musicMuted() ? "OFF" : "MUSIC"),
+      mid + Math.min(240, CANVAS_W * 0.22),
+      46,
+      "#ccc1eb",
+      10,
+    );
+  }
+  c.textAlign = "right";
+  const ready = bombCharge === BOMB_CAPACITY;
+  const energy = bombCharge;
+  const action = (matchMedia("(pointer: coarse)").matches ? "" : "X ") + (bomb?.fuse ? "BURST" : "BOMB");
+  label(ready ? action + " READY" : action, right, 26, ready ? "#ffe26d" : "#faafff", small ? 12 : 14);
+  for (let i = 0; i < BOMB_CAPACITY; i++) {
+    const x = right - (BOMB_CAPACITY - i) * step;
+    c.fillStyle = "#58476f";
+    c.fillRect(x, 40, step - 2, 9);
+    c.fillStyle = ready ? "#ffe26d" : "#ed66ff";
+    c.fillRect(x, 40, (step - 2) * Math.min(1, Math.max(0, energy - i)), 9);
+  }
+  if (state.powerTier) {
     const def = POWER_TIERS[state.powerTier];
-    const barW = 120;
-    const barH = 8;
-    const barX = 16;
-    const barY = 68;
-    const fill = Math.min(1, state.powerTimer / def.duration);
-
-    ctx.fillStyle = "rgba(255,255,255,0.15)";
-    ctx.fillRect(barX, barY, barW, barH);
-
-    ctx.fillStyle = def.color;
-    ctx.shadowColor = def.color;
-    ctx.shadowBlur = 8;
-    ctx.fillRect(barX, barY, barW * fill, barH);
-    ctx.shadowBlur = 0;
-
-    // Trailing pips (one per rank) make the ladder legible mid-fight.
-    ctx.font = "bold 10px 'Roboto Mono', monospace";
-    ctx.fillStyle = "#fff";
-    ctx.textAlign = "left";
-    ctx.fillText(`${def.label} ${"\u25b8".repeat(def.rank)}`, barX + barW + 6, barY + 8);
+    c.textAlign = "left";
+    label(def.label, pad, 81, def.color, 11);
+    c.fillRect(pad, 87, (82 * state.powerTimer) / def.duration, 4);
   }
-
-  // Combo — top center
-  if (state.multiplier > 1) {
-    ctx.textAlign = "center";
-    ctx.font = "bold 24px 'Roboto Mono', monospace";
-    ctx.fillStyle = `rgba(255,${100 + state.multiplier * 20},0,${0.7 + state.multiplier * 0.04})`;
-    ctx.shadowColor = "rgba(255,60,0,0.8)";
-    ctx.shadowBlur = 10;
-    ctx.fillText(`${state.multiplier}x COMBO`, CANVAS_W / 2, 36);
-  }
-
-  ctx.restore();
+  c.restore();
 }
