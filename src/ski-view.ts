@@ -19,7 +19,10 @@ const ice = "#7aeeff",
 const touch = matchMedia("(pointer: coarse)");
 function actor(c: Context, s: Ski, u: SkiUnit) {
   const p = project(s, u.x, u.z);
-  let h = Math.min(W * 0.24, H * 0.215) * p.scale;
+  // Rescue distant silhouettes before the normal perspective curve takes over.
+  // Lane positions and hitboxes stay in world coordinates.
+  const scale = p.scale + Math.min(p.scale * 1.25, 0.14) * Math.max(0, 1 - p.scale * 1.5);
+  let h = Math.min(W * 0.24, H * 0.215) * scale;
   let bottom = p.y;
   switch (u.kind) {
     case "wall":
@@ -37,8 +40,12 @@ function actor(c: Context, s: Ski, u: SkiUnit) {
       bottom -= Math.max(0, 1 - u.age / 44) * H * 0.18;
       break;
     case "goblin":
-      bottom -= Math.min(H * 0.32, h * 1.55);
-      rect(c, ink, p.x - 1, 0, 2, bottom - h * 0.78);
+      bottom -= Math.min(H * 0.25, h * 1.12);
+      // The goblin hangs from a moving carriage crossing the trail.
+      const cable = bottom - h * 1.18;
+      rect(c, ink, p.x - p.half * 2, cable, p.half * 4, 2);
+      rect(c, ink, p.x - h * 0.13, cable - h * 0.04, h * 0.26, h * 0.12);
+      rect(c, ink, p.x - 1, cable, 2, h * 0.4);
       break;
   }
   rect(c, "#294c8b66", p.x - h * 0.51, p.y - 2, h * 1.02, h * 0.046);
