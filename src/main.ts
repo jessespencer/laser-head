@@ -1,4 +1,5 @@
 import { extractHead } from "./extract-head";
+import { bindPortraitConsent } from "./portrait-consent";
 import { startGame } from "./game";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
@@ -99,8 +100,7 @@ function showUploadScreen() {
         <span><kbd>Esc</kbd> Menu</span>
       </footer>
       <footer class="touch">Drag to move and fire · Tap Bomb to launch</footer>
-      <input type="file" id="file-input" accept="image/*" hidden />
-      <dialog aria-labelledby="board-title">
+      <dialog id="scores-dialog" aria-labelledby="board-title">
         <h2 id="board-title">Top heads</h2>
         <div id="leaderboard">Play a round to set the first score.</div>
         <form method="dialog"><button>Back</button></form>
@@ -160,7 +160,7 @@ function showUploadScreen() {
 
   const scores = document.getElementById("scores")!;
   const board = document.getElementById("leaderboard")!;
-  const dialog = document.querySelector("dialog")!;
+  const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
   scores.onclick = () => dialog.showModal();
   fetchTop().then((entries) => {
     if (!entries.length) return;
@@ -180,22 +180,7 @@ function showUploadScreen() {
         }
       });
   };
-  const file = document.querySelector<HTMLInputElement>("#file-input")!;
-  const drop = document.getElementById("drop-zone")!;
-  drop.onclick = () => file.click();
-  file.onchange = () => {
-    if (file.files?.[0]) handleFile(file.files[0]);
-  };
-  drop.ondragover = (e) => {
-    e.preventDefault();
-    drop.classList.add("drag");
-  };
-  drop.ondragleave = () => drop.classList.remove("drag");
-  drop.ondrop = (e) => {
-    e.preventDefault();
-    drop.classList.remove("drag");
-    if (e.dataTransfer?.files[0]) handleFile(e.dataTransfer.files[0]);
-  };
+  bindPortraitConsent(document.getElementById("drop-zone")!, handleFile);
 }
 
 window.addEventListener("keydown", (e) => {

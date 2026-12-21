@@ -1,0 +1,20 @@
+.portrait-consent h2 {
+  margin: 0;
+}
+.portrait-consent p {
+  text-align: left;
+}
+.portrait-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.portrait-actions button {
+  margin: 0;
+}
+.portrait-actions button.primary {
+  font-size: 15px;
+  padding: 12px 14px 16px;
+}
