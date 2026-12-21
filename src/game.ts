@@ -1,4 +1,4 @@
-import { drawDetonator } from "./ordnance-view";
+import { drawDetonator, drawHealthDrop } from "./ordnance-view";
 import { refineryChapter } from './refinery';
 import { drawRefineryBackground, drawFacilities } from './refinery-view';
 import { unlockAudio, toggleSound, soundMuted, pauseAudio, toggleMusic, scoreMusic } from "./audio";
@@ -437,6 +437,7 @@ function renderGame() {
   drawPowerUp(ctx, state.frame);
   drawParticles(ctx);
   drawBlastRings(ctx);
+  drawHealthDrop(ctx, sim);
   drawEnemyShots(ctx);
   if (boss) drawBoss(ctx, boss);
 

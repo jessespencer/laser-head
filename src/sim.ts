@@ -132,6 +132,9 @@ export function bombReady(sim: Sim) {
 export interface Sim {
   bombCharge: number;
   bomb: Detonator | null;
+  heart: { x: number; y: number; life: number } | null;
+  heartProgress: number;
+  heartCooldown: number;
   flash: number;
   state: GameState;
   player: Player;
@@ -163,6 +166,9 @@ export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1, def
     player: createPlayer(image),
     bombCharge: BOMB_CAPACITY,
     bomb: null,
+    heart: null,
+    heartProgress: 0,
+    heartCooldown: 0,
     flash: 0,
     state: {
       score: 0,
@@ -416,6 +422,7 @@ export function stepSim(sim: Sim, input: SimInput) {
   }
 
   if (!sim.stageCleared) {
+    updateHeart(sim);
     stepBomb(sim, !!activate);
   }
 
@@ -541,6 +548,7 @@ function hitEnemy(sim: Sim, index: number, plasma: boolean, blast?: Detonator) {
     return;
   }
   const def = ENEMY_TYPES[e.type];
+  offerHeart(sim, e);
   spawnExplosion(e.x, e.y, plasma ? "#67efff" : def.color);
   recordKill(sim, def.points, 1);
   const points = def.points * sim.state.multiplier;
@@ -549,6 +557,39 @@ function hitEnemy(sim: Sim, index: number, plasma: boolean, blast?: Detonator) {
   if (sim.chainNotices.length > 8) sim.chainNotices.shift();
   tryDropPowerUp(e.x, e.y, sim.state.difficulty, e.type, sim.state.peakTier);
   removeEnemy(index);
+}
+
+// An independent drop slot keeps a health pickup from replacing a hidden core.
+function offerHeart(sim: Sim, source: { x: number; y: number }, gun = false) {
+  if (sim.heart || sim.state.lives >= MAX_HEARTS) return;
+  if (!gun && (sim.heartCooldown > 0 || ++sim.heartProgress < 5)) return;
+  sim.heartProgress = 0;
+  sim.heartCooldown = 600;
+  sim.heart = {
+    x: Math.max(70, Math.min(CANVAS_W - 28, source.x)),
+    y: Math.max(105, Math.min(CANVAS_H - 65, source.y)),
+    life: 480,
+  };
+}
+
+function updateHeart(sim: Sim) {
+  if (sim.heartCooldown > 0) sim.heartCooldown--;
+  const { heart, player, state } = sim;
+  if (state.lives === MAX_HEARTS) {
+    sim.heart = null;
+    sim.heartProgress = 0;
+    return;
+  }
+  if (!heart) return;
+  rememberPosition(heart);
+  heart.x = Math.max(48, heart.x - Math.max(1.1, CANVAS_W / 470));
+  heart.y += Math.sin(heart.life * 0.08) * 0.48;
+  if (Math.hypot(heart.x - player.x, heart.y - player.y) <= player.width * 0.42 + 20) {
+    state.lives++;
+    sim.heart = null;
+    playSound("heart");
+    sim.chainNotices.push({ x: player.x, y: player.y, life: 72, text: "+1 HEART" });
+  } else if (--heart.life <= 0) sim.heart = null;
 }
 
 // The launch locks in the lane. X again during flight shortens the fuse.
@@ -641,6 +682,9 @@ function beginRefinery(sim: Sim) {
   state.multiplier = 1;
   state.comboTimer = 0;
   sim.bomb = null;
+  sim.heart = null;
+  sim.heartCooldown = 0;
+  sim.heartProgress = 0;
   sim.chainNotices = [];
   sim.damageImmunity = 120;
   sim.shotCooldown = 0;
@@ -695,12 +739,14 @@ function strikeBoss(
   if (result !== "shield") chargeBomb(sim, 1 / 8);
   playSound("hit");
   if (result === "destroyed") {
+    if (part.kind === "gun") offerHeart(sim, part, true);
     spawnBombExplosion(part.x, part.y);
     triggerShake(18);
     playSound("blast");
     recordKill(sim, part.kind === "core" ? 5000 : 1000, 1);
     if (boss.dead) {
       sim.stageCleared = true;
+      sim.heart = null;
       sim.bomb = null;
       clearEnemyShots();
       clearEnemies();
