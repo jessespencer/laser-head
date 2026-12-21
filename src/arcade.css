@@ -268,9 +268,8 @@ dialog :focus-visible,
   width: 85%;
 }
 .actions {
-  display: grid;
-  grid-template-columns: 1fr 56px;
-  gap: 16px 12px;
+  flex-direction: column;
+  gap: 16px;
   width: min(300px, 87vw);
 }
 .actions button {
@@ -373,10 +372,10 @@ progress {
 }
 @media (min-width: 741px) and (min-height: 571px) {
   .actions {
-    grid-template-columns: 1fr 62px 1fr;
+    display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 1.2fr;
-    width: min(90vw, 620px);
+    grid-auto-columns: 1fr;
+    width: 550px;
   }
   .actions:has(#swap) {
     width: min(100%, 860px);
@@ -386,14 +385,6 @@ progress {
   }
 }
 @media (max-width: 740px) {
-  #drop-zone, #swap {
-    grid-column: 1 / -1;
-  }
-  .actions #play-btn {
-    font-size: 16px;
-    padding-inline: 6px;
-    gap: 8px;
-  }
   header button {
     padding: 6px;
     font-size: 10px;
@@ -453,10 +444,10 @@ progress {
     padding-block: 6px;
   }
   .actions {
-    display: flex;
+    flex-direction: row;
     width: auto;
   }
-  .actions button, .actions #play-btn {
+  .actions button {
     width: auto;
     font-size: 13px;
   }

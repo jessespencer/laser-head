@@ -38,55 +38,17 @@ const levels = [
   },
 ] as const;
 
-export function bindLevelPicker(
-  trigger: HTMLElement,
-  selected: Sim["sector"],
-  onChange: (sector: Sim["sector"]) => void,
-) {
-  const dialog = document.createElement("dialog");
-  dialog.id = "level-dialog";
-  dialog.setAttribute("closedby", "any");
-  dialog.setAttribute("aria-labelledby", "level-title");
-  dialog.innerHTML = `
-    <h2 id="level-title">Choose level</h2>
-    <div class="levels"></div>
-    <form method="dialog"><button>Back</button></form>`;
-  trigger.closest(".cabinet")!.append(dialog);
-  const picker = dialog.querySelector(".levels")!;
-  const buttons = levels.map(({ sector, name, icon }, index) => {
-    const button = document.createElement("button");
-    const landmark = `<svg class="landmark" viewBox="0 0 32 16" aria-hidden="true">${icon}</svg>`;
-    button.innerHTML = `
-      ${landmark}
-      <span>0${sector} ${name}</span>
-      <svg class="level-check" viewBox="0 0 7 5" aria-hidden="true">
-        <path fill="currentColor" d="M0 2h2v1h1V2h1V1h1V0h2v2H6v1H5v1H4v1H2V4H1V3H0z"/>
-      </svg>`;
-    function select() {
-      picker.querySelector("[aria-current]")?.removeAttribute("aria-current");
-      button.setAttribute("aria-current", "true");
-      trigger.setAttribute("aria-label", `Choose level, Level 0${sector} ${name}`);
-      trigger.innerHTML = `${landmark}<span role="tooltip">Choose level · 0${sector} ${name}</span>`;
-    }
-    if (sector === selected) select();
-    button.onclick = () => {
-      select();
-      onChange(sector);
-      dialog.close();
-    };
-    button.onkeydown = (event) => {
-      if (!event.key.startsWith("Arrow")) return;
-      event.preventDefault();
-      const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
-      buttons[(index + step + buttons.length) % buttons.length].focus();
-    };
-    picker.append(button);
-    return button;
-  });
-  trigger.onclick = () => {
-    trigger.focus();
-    dialog.showModal();
-    picker.querySelector<HTMLButtonElement>("[aria-current]")!.focus();
-  };
-  dialog.onclose = () => trigger.setAttribute("data-dismissed", "");
+export function levelPicker(selected: Sim["sector"]) {
+  return `
+    <fieldset class="levels" aria-label="Starting level">
+      ${levels.map(({ sector, name, icon }) => `
+        <label>
+          <input type="radio" name="level" value="${sector}" ${sector === selected ? "checked" : ""}>
+          <svg class="landmark" viewBox="0 0 32 16" aria-hidden="true">${icon}</svg>
+          <span><span class="level-number">0${sector}</span> ${name}</span>
+          <svg class="level-check" viewBox="0 0 7 5" aria-hidden="true">
+            <path fill="currentColor" d="M0 2h2v1h1V2h1V1h1V0h2v2H6v1H5v1H4v1H2V4H1V3H0z"/>
+          </svg>
+        </label>`).join("")}
+    </fieldset>`;
 }
