@@ -1,104 +1,244 @@
-import type {Boss} from './boss';
-import {bossPhase} from './boss';
-import {renderX,renderY} from './motion';
-import {CANVAS_W} from './types';
-export function drawBoss(ctx:CanvasRenderingContext2D,b:Boss){
-  if(b.variant==='refinery') { drawReactor(ctx,b); return; }
-  ctx.save();
-  if(b.dead)ctx.globalAlpha=Math.max(0,1-b.deathTicks/90);
-  const s=b.scale,x=renderX(b),y=renderY(b);
-  const phase=bossPhase(b), pulse=0.5+0.5*Math.sin(b.tick*0.075);
-  // Broken cannons reveal a hotter reactor and open armor seams.
-  ctx.save();ctx.globalCompositeOperation='lighter';
-  ctx.globalAlpha=(b.dead?Math.max(0,1-b.deathTicks/90):1)*(phase===0?0.22+pulse*0.12:0.08);
-  ctx.fillStyle=phase===0?'#ff334e':'#9f5aff';
-  ctx.beginPath();ctx.ellipse(x,y,100*s,170*s,0,0,Math.PI*2);ctx.fill();ctx.restore();
-  ctx.fillStyle='#202938';ctx.strokeStyle='#677788';ctx.lineWidth=3;
-  ctx.beginPath();ctx.moveTo(x-75*s,y);ctx.lineTo(x-25*s,y-140*s);ctx.lineTo(x+65*s,y-110*s);ctx.lineTo(x+100*s,y);ctx.lineTo(x+65*s,y+110*s);ctx.lineTo(x-25*s,y+140*s);ctx.closePath();ctx.fill();ctx.stroke();
-  // Forward-swept armor claws and heavy cannon housings.
-  for(const side of [-1,1]) {
-    ctx.fillStyle='#384657';ctx.strokeStyle='#8294a5';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(x+25*s,y+side*70*s);ctx.lineTo(x+45*s,y+side*145*s);
-    ctx.lineTo(x-55*s,y+side*162*s);ctx.lineTo(x-115*s,y+side*110*s);
-    ctx.lineTo(x-62*s,y+side*125*s);ctx.lineTo(x-40*s,y+side*70*s);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.strokeStyle=phase===0?'#ff654f':'#ca7958';ctx.lineWidth=3;
-    ctx.beginPath();ctx.moveTo(x-84*s,y+side*118*s);ctx.lineTo(x-42*s,y+side*142*s);ctx.lineTo(x+16*s,y+side*129*s);ctx.stroke();
-  }
-  // Beveled armor, vents and exhaust give the silhouette a mechanical read.
-  ctx.fillStyle='#1b2639';
-  for(const side of [-1,1]){
-    ctx.beginPath();ctx.moveTo(x-22*s,y+side*125*s);ctx.lineTo(x+50*s,y+side*96*s);ctx.lineTo(x+68*s,y+side*50*s);ctx.lineTo(x-5*s,y+side*62*s);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#7790aa';
-    for(let i=0;i<3;i++)ctx.fillRect(x+18*s,y+side*(70+i*12)*s,28*s,4*s);
-    ctx.fillStyle='#1b2639';
-    ctx.fillRect(x+62*s,y+side*48*s-10*s,25*s,20*s);
-    ctx.fillStyle='#ffa75f';
-    ctx.beginPath();ctx.moveTo(x+87*s,y+side*48*s-6*s);ctx.lineTo(x+(104+Math.sin(b.tick*0.4)*7)*s,y+side*48*s);ctx.lineTo(x+87*s,y+side*48*s+6*s);ctx.fill();
-    ctx.fillStyle='#1b2639';
-  }
-  ctx.strokeStyle='#586e89';ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(x+65*s,y-40*s);ctx.lineTo(x+82*s,y);ctx.lineTo(x+65*s,y+40*s);ctx.stroke();
-  for(const p of b.parts){
-    const px=renderX(p),py=renderY(p);
-    if(p.hp<=0){
-      ctx.fillStyle='#0d111a';ctx.beginPath();ctx.arc(px,py,p.half,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle='#ff773e';ctx.lineWidth=2;ctx.beginPath();
-      for(let i=0;i<6;i++){const a=i*Math.PI/3;ctx.moveTo(px+Math.cos(a)*p.half,py+Math.sin(a)*p.half);ctx.lineTo(px+Math.cos(a+0.3)*p.half*0.4,py+Math.sin(a+0.3)*p.half*0.4);}ctx.stroke();continue;
-    }
-    const shield=p.kind==='core'&&bossPhase(b)>0;
-    ctx.fillStyle=shield?'#254c66':p.kind==='core'?'#ce2946':'#4b586d';
-    ctx.strokeStyle=p.charging?'#ffdf80':'#d3e7ff';
-    ctx.lineWidth=p.charging?4:2;
-    ctx.beginPath();ctx.arc(px,py,p.half,0,Math.PI*2);ctx.fill();ctx.stroke();
-    if(p.kind==='core') {
-      ctx.save();ctx.translate(px,py);ctx.rotate(b.tick*(shield?0.008:-0.03));
-      ctx.strokeStyle=shield?'#68c6e3':'#ff9b5d';ctx.lineWidth=3;
-      for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(0,0,p.half+7*s,i*Math.PI*2/3,i*Math.PI*2/3+1.3);ctx.stroke();}
-      ctx.restore();
-    }
-    ctx.fillStyle='#182439';ctx.fillRect(px-p.half*0.7,py-8*s,p.half*1.4,16*s);
-    ctx.fillStyle=p.charging?'#fff7ad':'#ff975c';ctx.fillRect(px-p.half*0.5,py-3*s,p.half,6*s);
-    if(p.charging){
-      const phase=bossPhase(b),angles=phase===2?[0]:phase===1?[-0.18,0,0.18]:[-0.34,-0.17,0,0.17,0.34];
-      ctx.strokeStyle='#ffbc62';ctx.beginPath();
-      for(const a of angles){ctx.moveTo(px,py);ctx.lineTo(px+(p.aimX*Math.cos(a)-p.aimY*Math.sin(a))*100,py+(p.aimX*Math.sin(a)+p.aimY*Math.cos(a))*100);}
-      ctx.stroke();
-    }
-    ctx.fillStyle='#151c29';ctx.fillRect(px-p.half,py+p.half+7,p.half*2,4);
-    ctx.fillStyle='#f8bb79';ctx.fillRect(px-p.half,py+p.half+7,p.half*2*p.hp/p.maxHp,4);
-  }
-  ctx.restore();
-  const width=Math.min(340,CANVAS_W*0.45),left=(CANVAS_W-width)/2;
-  ctx.save();ctx.textAlign='center';ctx.fillStyle='#efcfff';ctx.font='bold 14px monospace';
-  ctx.fillText(b.dead?'DREADNOUGHT DESTROYED':bossPhase(b)>0?'DREADNOUGHT — BREAK THE CANNONS':'DREADNOUGHT — CORE EXPOSED',CANVAS_W/2,88);
-  ctx.fillStyle='#252334';ctx.fillRect(left,98,width,6);
-  ctx.fillStyle='#cf8cff';ctx.fillRect(left,98,width*b.parts.reduce((n,p)=>n+p.hp,0)/150,6);ctx.restore();
+import { mirror, pixelSprite, sandstone, geode } from "./guardians-view";
+import { bossPhase, type Boss, type BossPart } from "./boss";
+import { renderX, renderY } from "./motion";
+import { CANVAS_W } from "./types";
+
+// The hulls are drawn on a six-unit grid. Keep the gun sprites anchored to
+// the actual moving targets so the tell and the projectile always line up.
+const deep = "#0c0b27",
+  steel = "#373464",
+  amber = "#ffb547";
+type Brush = (x: number, y: number, w: number, h: number, ink: string) => void;
+
+// A living sandstone shell, with two floating claws tracking the gun hitboxes.
+const crown = [
+  "...............##",
+  ".....##.......#LM",
+  ".....#L#....##LLM",
+  ".....#LM#..#LMMM#",
+  "......#LM##LMBB#O",
+  "..##..#LMM#MMB#OB",
+  "..#L#.#MLMBBBSBBB",
+  "..#LM##BMLMBBBSBM",
+  "...#LM#SBMLMMBBMM",
+  "...#LMBBSBMLLMMLL",
+  "#...#LMBSBBBMMMLM",
+  "##..#LMMBSBBBBMBB",
+  "#L###MLMMBBS#BBS#",
+  "#MLLMBBLLMMBSS###",
+  ".#MMLLMBLLMMB####",
+  ".#BMMMMLMBBBB####",
+  "..#BBMBBMMBS#####",
+  "..#SBBSBMBS##OOO#",
+  ".#MBSS#BBS##OYYY#",
+  ".#LMBBS#BS##OYWY#",
+  ".#LMBBSS#B##OYYY#",
+  "..#MBSS#BS##OOOO#",
+  "..#MB#LMBBS######",
+  "...###MLLMBB#####",
+  "...#LB#MLLMMBB###",
+  "...#MB#BBBMMBBBBB",
+  "....#B#SS#BBMMLLM",
+  "....#S#BY##SBBBBB",
+  ".....##BY#O###SBS",
+  ".....#SB#OROO####",
+  "......##SRRROYOOO",
+  ".......#BSSRRROYO",
+  ".......#MBSS#RROO",
+  "........#MB#S####",
+  "........#BS#MBSSB",
+  ".........##.xMBBS",
+  "............#MBSS",
+  ".............#BS#",
+  "..............##.",
+].map(mirror);
+
+const claw = [
+  "...........#####......",
+  ".......####LLLMM##....",
+  ".....##LLMMMBBMMMM#...",
+  "...##LLMBBSBBBMBBBS#..",
+  "..#LMBBS#######BBSS#..",
+  ".#LMB###BBBBBMM#SSS##.",
+  "#LMB#..#MLLLMMMB#BSMB#",
+  "#MB#..#LMBBSSBBBM#BMB#",
+  "#B#...#MBS####SBM#SB#.",
+  "##...#LMB#BBBB#BBS#S#.",
+  ".....#MBS#BBBB#BBS##..",
+  "##...#BSS#BBBB#BSS#...",
+  "#B#...#BS######SS#....",
+  "#MB#..#SSSBBBBSSS##...",
+  "#LMB#..#BBSSSSSS#MB#..",
+  ".#LMB###SBBBBBB#MMB#..",
+  "..#LMMBB#######MMBB#..",
+  "...##LLMMBSSBBMMBS#...",
+  ".....##MMLMMMBBSS#....",
+  ".......###BBBB###.....",
+  "..........####........",
+];
+const titan = pixelSprite(crown, { ...sandstone, x: sandstone.S });
+const moltenTitan = pixelSprite(crown, {
+  ...sandstone,
+  S: "#ae2641",
+  B: "#de4227",
+  O: "#ffcf40",
+  R: "#ff5818",
+  x: "#ffe576",
+});
+const stoneClaw = pixelSprite(claw, sandstone);
+
+function drawTitan(c: CanvasRenderingContext2D, exposed: boolean) {
+  c.imageSmoothingEnabled = false;
+  c.drawImage(exposed ? moltenTitan : titan, -17, -19);
 }
 
-function drawReactor(c:CanvasRenderingContext2D,b:Boss) {
-  const x=renderX(b),y=renderY(b),s=b.scale,locked=bossPhase(b)>0;
-  c.save();c.globalAlpha=b.dead?Math.max(0,1-b.deathTicks/90):1;
-  c.translate(x,y);
-  c.fillStyle='#142d34';c.strokeStyle='#548078';c.lineWidth=4;
-  c.beginPath();c.ellipse(0,0,140*s,220*s,0,0,Math.PI*2);c.fill();c.stroke();
-  c.strokeStyle='#304c4d';c.lineWidth=14*s;
-  c.beginPath();c.ellipse(0,0,105*s,175*s,0,0,Math.PI*2);c.stroke();
-  for(let i=0;i<12;i++) {const a=i*Math.PI/6;c.save();c.translate(Math.cos(a)*125*s,Math.sin(a)*201*s);c.rotate(a);c.fillStyle=i%2?'#9b7847':'#4b6966';c.fillRect(-8*s,-4*s,16*s,8*s);c.restore();}
-  c.restore();
-  c.save();c.globalAlpha=b.dead?Math.max(0,1-b.deathTicks/90):1;
-  for(const p of b.parts) {
-    const px=renderX(p),py=renderY(p);
-    c.strokeStyle=p.hp<=0?'#263e3d':p.charging?'#ffedac':'#95c7b6';c.lineWidth=3;
-    c.fillStyle=p.hp<=0?'#0b171c':p.kind==='core'?(locked?'#245568':'#e05e34'):'#35594f';
-    c.beginPath();c.arc(px,py,p.half,0,Math.PI*2);c.fill();c.stroke();
-    if(p.hp<=0)continue;
-    c.fillStyle=p.charging?'#fff4b2':p.kind==='core'?'#9dffe8':'#d7e9a1';
-    c.beginPath();c.arc(px,py,p.half*0.4,0,Math.PI*2);c.fill();
-    if(p.charging){c.strokeStyle='#f2bc78';c.lineWidth=1;
-      for(const a of (locked?[-0.12,0,0.12]:[-0.48,-0.24,0,0.24,0.48])){c.beginPath();c.moveTo(px,py);c.lineTo(px+(p.aimX*Math.cos(a)-p.aimY*Math.sin(a))*135,py+(p.aimX*Math.sin(a)+p.aimY*Math.cos(a))*135);c.stroke();}}
-    c.fillStyle='#c4e9b4';c.fillRect(px-p.half,py+p.half+8,p.half*2*p.hp/p.maxHp,3);
+function reactor(rect: Brush, tick: number, exposed: boolean) {
+  const edge = exposed ? "#ff754d" : "#64eccb";
+  // A hollow torus with copper clamps and a rotating turbine.
+  for (let y = -36; y <= 36; y++) {
+    const width = Math.round(24 * Math.sqrt(1 - (y / 37) ** 2));
+    const gap = Math.abs(y) < 27 ? Math.round(15 * Math.sqrt(1 - (y / 27) ** 2)) : 0;
+    for (const side of [-1, 1]) {
+      const x = side === 1 ? gap : -width;
+      rect(x, y, width - gap, 1, deep);
+      rect(x + 1, y, width - gap - 2, 1, geode.B);
+      rect(x + 2, y, 2, 1, geode.M);
+      rect(side === 1 ? width - 2 : -width + 1, y, 1, 1, edge);
+    }
   }
-  c.restore();c.save();c.textAlign='center';c.font='bold 14px monospace';c.fillStyle='#b5ebd6';
-  c.fillText(b.dead?'HELIOFORGE — REACTOR SILENCED':locked?'HELIOFORGE — BREAK THE FOUR COOLING NODES':'HELIOFORGE — REACTOR EXPOSED',CANVAS_W/2,88);
-  const w=Math.min(360,CANVAS_W*0.5);c.fillStyle='#263c37';c.fillRect((CANVAS_W-w)/2,98,w,5);c.fillStyle='#a5dfab';c.fillRect((CANVAS_W-w)/2,98,w*b.parts.reduce((n,p)=>n+p.hp,0)/216,5);c.restore();
+  for (let j = 0; j < 16; j++) {
+    const a = (j * Math.PI) / 8;
+    const x = Math.round(Math.cos(a) * 20),
+      y = Math.round(Math.sin(a) * 32);
+    // Copper clamps alternate with faceted shards along the rim.
+    const copper = j % 2 !== 0;
+    rect(x - 2, y - 4, 5, 9, deep);
+    rect(x - 3, y - 2, 7, 5, deep);
+    rect(x - 1, y - 3, 3, 7, copper ? sandstone.B : geode.T);
+    rect(x - 2, y - 2, 5, 5, copper ? sandstone.M : edge);
+    rect(x, y - 2, 3, 4, copper ? sandstone.B : geode.T);
+    rect(x - 1, y - 3, 1, 4, copper ? sandstone.L : geode.W);
+    for (let r = 8; r <= 14; r++) {
+      const angle = a + tick * 0.012 + r * 0.07;
+      rect(
+        Math.round(Math.cos(angle) * r),
+        Math.round(Math.sin(angle) * r * 1.6),
+        2,
+        2,
+        r === 14 ? edge : geode.B,
+      );
+    }
+  }
+}
+
+function drawPart(c: CanvasRenderingContext2D, p: BossPart, b: Boss, locked: boolean) {
+  if (p.hp <= 0 && b.variant !== "refinery") return;
+  const x = renderX(p),
+    y = renderY(p);
+  const core = p.kind === "core";
+  const shield = core && locked;
+  const glow = p.charging ? "#fff297" : shield ? "#71ecff" : core ? "#ff435d" : amber;
+  c.save();
+  c.translate(Math.round(x), Math.round(y));
+  c.scale(p.half / 6, p.half / 6);
+  const rect: Brush = (x, y, w, h, color) => {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  };
+  function octagon(size: number, color: string) {
+    rect(-size, -size + 2, 2 * size, 2 * size - 4, color);
+    rect(-size + 2, -size, 2 * size - 4, 2 * size, color);
+    rect(-size + 1, -size + 1, 2 * size - 2, 2 * size - 2, color);
+  }
+  if (!core && b.variant !== "refinery") {
+    c.imageSmoothingEnabled = false;
+    c.drawImage(stoneClaw, -17, -13, 27, 26);
+  }
+  octagon(7, deep);
+  if (p.hp <= 0) {
+    rect(-3, -3, 2, 2, "#bd493e");
+    rect(1, 2, 3, 1, amber);
+    c.restore();
+    return;
+  }
+  octagon(6, glow);
+  octagon(5, shield ? "#164785" : b.variant === "refinery" ? geode.B : sandstone.S);
+  rect(-3, -6, 6, 1, "#fffce0");
+  rect(-5, -4, 2, 1, glow);
+  rect(3, 3, 2, 1, glow);
+  if (shield) {
+    rect(-3, -1, 6, 5, glow);
+    rect(-2, -4, 4, 1, glow);
+    rect(-3, -3, 1, 2, glow);
+    rect(2, -3, 1, 2, glow);
+    rect(-1, 0, 2, 2, deep);
+  } else {
+    octagon(4, deep);
+    const r = p.charging ? 4 : 3;
+    rect(-r, -r + 1, r * 2, r * 2 - 2, glow);
+    rect(-r + 1, -r, r * 2 - 2, r * 2, glow);
+    rect(-2, -2, 4, 4, "#fff7d4");
+    if (!p.charging) rect(-1, -2, 2, 4, deep);
+    rect(-2, -2, 1, 1, "#ffffff");
+  }
+  rect(-6, 7, 12, 1, deep);
+  rect(-6, 7, (12 * p.hp) / p.maxHp, 1, glow);
+  c.restore();
+  if (!p.charging) return;
+  const angles =
+    b.variant === "refinery"
+      ? locked
+        ? [-0.12, 0, 0.12]
+        : [-0.48, -0.24, 0, 0.24, 0.48]
+      : core
+        ? [-0.34, -0.17, 0, 0.17, 0.34]
+        : bossPhase(b) === 1
+          ? [-0.18, 0, 0.18]
+          : [0];
+  c.fillStyle = glow;
+  for (const a of angles) {
+    const dx = p.aimX * Math.cos(a) - p.aimY * Math.sin(a);
+    const dy = p.aimX * Math.sin(a) + p.aimY * Math.cos(a);
+    for (let d = p.half + 6; d < 145; d += 10) c.fillRect(x + dx * d - 2, y + dy * d - 2, 4, 4);
+  }
+}
+
+export function drawBoss(c: CanvasRenderingContext2D, b: Boss) {
+  const locked = bossPhase(b) > 0,
+    second = b.variant === "refinery";
+  c.save();
+  if (b.dead) c.globalAlpha = Math.max(0, 1 - b.deathTicks / 90);
+  c.save();
+  c.translate(Math.round(renderX(b)), Math.round(renderY(b)));
+  c.scale(6 * b.scale, 6 * b.scale);
+  if (second)
+    reactor(
+      (x, y, w, h, color) => {
+        c.fillStyle = color;
+        c.fillRect(x, y, w, h);
+      },
+      b.tick,
+      !locked,
+    );
+  else drawTitan(c, !locked);
+  c.restore();
+  for (const p of b.parts) drawPart(c, p, b, locked);
+  c.restore();
+
+  const w = Math.min(380, CANVAS_W * 0.6),
+    left = (CANVAS_W - w) / 2;
+  const total = b.parts.reduce((sum, p) => sum + p.maxHp, 0);
+  const hp = b.parts.reduce((sum, p) => sum + p.hp, 0);
+  const target = locked ? (second ? "BREAK THE NODES" : "BREAK THE CLAWS") : "CORE EXPOSED";
+  const name = second ? "HELIOFORGE" : "FLATIRON TITAN";
+  c.save();
+  c.textAlign = "center";
+  c.font = "13px Circuit,monospace";
+  c.fillStyle = "#fff9d8";
+  c.fillText(name + " - " + (b.dead ? "DESTROYED" : target), CANVAS_W / 2, 87, w);
+  c.fillStyle = steel;
+  c.fillRect(left, 96, w, 6);
+  c.fillStyle = second ? "#64eccb" : "#dc91ff";
+  c.fillRect(left, 96, (w * hp) / total, 6);
+  c.restore();
 }
