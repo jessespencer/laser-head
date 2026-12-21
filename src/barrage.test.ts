@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { launchOrnament, advanceOrnaments, ICE_RELEASE, type Launch, type Ornament } from "./barrage.ts";
+import { intercept, launchOrnament, advanceOrnaments, ICE_RELEASE, type Launch, type Ornament } from "./barrage.ts";
 
 const launch = (kind: Launch["kind"], x = 850) => ({ x, kind, y: 300, dx: -4, dy: 0 });
 function fly(kind: Launch["kind"], ticks: number) {
@@ -29,4 +29,19 @@ test("missile presents unwrap and turn toward the pilot, then commit", () => {
   assert.equal(b.kind, "homing");
   assert.ok(b.dy > 0);
   assert.equal(fly("homing", 160)[0].dy, fly("homing", 170)[0].dy);
+});
+
+test("a laser can chain four bombs and leave a distant one flying", () => {
+  const flight: Ornament[] = [];
+  for (const x of [100, 300, 500, 700, 970]) launchOrnament(flight, launch("red", x));
+  const blasts = intercept(flight, b => b.x === 100);
+  assert.deepEqual(blasts.map(b => b.x), [100, 300, 500, 700]);
+  assert.equal(flight.length, 1);
+  assert.equal(flight[0].x, 970);
+});
+
+test("overlapping smart bomb and chain radii pay out once per shell", () => {
+  const flight = fly("split", 71);
+  assert.equal(intercept(flight, () => true).length, 3);
+  assert.equal(intercept(flight, () => true).length, 0);
 });

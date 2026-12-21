@@ -64,3 +64,26 @@ export function advanceOrnaments(
     }
   }
 }
+
+export interface CounterBlast {
+  x: number;
+  y: number;
+  radius: number;
+}
+
+// A shot, friendly smart bomb or ruptured fuel cell can start a chain. Remove
+// each intercepted shell before expanding the frontier so cycles score once.
+export function intercept(flight: Ornament[], reaches: (b: Ornament) => boolean): CounterBlast[] {
+  const blasts: CounterBlast[] = [];
+  for (let i = -1; i < blasts.length; i++) {
+    const blast = blasts[i];
+    for (let j = flight.length - 1; j >= 0; j--) {
+      const b = flight[j];
+      const hit = blast ? Math.hypot(blast.x - b.x, blast.y - b.y) <= blast.radius : reaches(b);
+      if (!hit) continue;
+      flight.splice(j, 1);
+      blasts.push({ x: b.x, y: b.y, radius: b.small ? 138 : 210 });
+    }
+  }
+  return blasts;
+}
