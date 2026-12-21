@@ -143,3 +143,20 @@ test("armored depots provide late repairs before the final boss", () => {
   assert.equal(d.units[0].reward, "heart");
   assert(d.units[0].hp > 1);
 });
+
+test("rooftop batteries stay separated even if the pilot leaves every building standing", () => {
+  for (const w of [520, 830, 1280]) {
+    const d = createDenver();
+    for (let t = 1; t <= 5400; t++) {
+      stepDenver(d, pilot, w, 480, t);
+      const roofs = d.units.filter((u) => !["bat", "sleigh", "reindeer"].includes(u.kind));
+      for (const [i, u] of roofs.entries()) {
+        if (u.x < 0 || u.x > w) continue;
+        for (const other of roofs.slice(i + 1)) {
+          assert(Math.abs(u.x - other.x) >= 66 || Math.abs(u.y - other.y) >= 56,
+            `${u.kind} overlaps ${other.kind} at tick ${t}, width ${w}`);
+        }
+      }
+    }
+  }
+});
