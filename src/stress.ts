@@ -19,6 +19,8 @@ import { setCanvasSize } from "./types";
 export type SceneName =
   /** Sector 01 exactly as shipped, flown by the pilot. */
   | "sector1"
+  /** Sector 02 from its opening flyover through the reactor. */
+  | "sector2"
   /** Sector 01 plus a constant flood of raiders, formations and mines, with
    * plasma and spread forced on: the most entities the rules can produce. */
   | "swarm";
@@ -50,7 +52,7 @@ export interface SceneResult {
 }
 
 export function isSceneName(value: unknown): value is SceneName {
-  return value === "sector1" || value === "swarm";
+  return value === "sector1" || value === "sector2" || value === "swarm";
 }
 
 const HEADLESS_IMAGE = {} as HTMLImageElement;
@@ -79,7 +81,7 @@ function pilot(sim: Sim, input: SimInput) {
 function flood(sim: Sim, tick: number) {
   sim.state.powerTier = "plasma";
   sim.state.powerTimer = 2;
-  sim.spread = true;
+  sim.spreadTimer = 2;
   if (sim.boss) return;
   if (tick % 2 === 0) spawnRandomEnemy(6, 1.5);
   if (tick % 90 === 0) spawnWave(6 + Math.floor(tick / 90), 1.5);
@@ -129,7 +131,7 @@ export function runScene(options: SceneOptions): SceneResult {
   setCanvasSize(width, height);
   seedRandom(seed);
   try {
-    const sim = createSim(HEADLESS_IMAGE);
+    const sim = createSim(HEADLESS_IMAGE, scene === "sector2" ? 2 : 1);
     const input: SimInput = { keys: new Set(), fireRequested: false };
     const times = new Float64Array(ticks);
     const peak = { enemies: 0, lasers: 0, enemyShots: 0, particles: 0 };

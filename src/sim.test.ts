@@ -2,22 +2,26 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BOMB_CAPACITY,
+  SPREAD_TICKS,
+  BOSS_DEATH_TICKS,
+  TRANSITION_TICKS,
   FUSE_TICKS,
   BLAST_TICKS,
   FADE_TICKS,
   createSim,
   stepSim,
+  startNextLevel,
   type Sim,
   type SimInput,
 } from "./sim.ts";
 import { runScene } from "./stress.ts";
 import { seedRandom } from "./rng.ts";
 import { getEnemies, detonateBomb } from "./enemies.ts";
-import { getLasers, spawnLaser } from "./laser.ts";
+import { getLasers, getUltraLasers, spawnLaser } from "./laser.ts";
 import { getPowerUp, tryDropPowerUp } from "./powerup.ts";
 import { spawnExplosion } from "./effects.ts";
 import { enemyShotCount, spawnEnemyShot } from "./enemy-shots.ts";
-import { REFINERY_BOSS_TICK } from "./refinery.ts";
+import { addFacility, REFINERY_BOSS_TICK } from "./refinery.ts";
 import { BOSS_ARRIVAL_TICK } from "./boss.ts";
 import { POWER_TIERS } from "./power.ts";
 import {
@@ -93,6 +97,23 @@ test("cosmetic randomness cannot change how a run plays out", () => {
   assert.equal(sparkly.score, plain.score);
 });
 
+test("the second sector benchmark starts among facilities and reaches the reactor", () => {
+  let sawTurret = false;
+  let sawReactor = false;
+  runScene({
+    scene: "sector2",
+    seed: 1,
+    ticks: REFINERY_BOSS_TICK,
+    immortal: true,
+    onTick(sim) {
+      sawTurret ||= sim.refinery.units.some((unit) => unit.kind === "turret");
+      sawReactor ||= sim.boss?.variant === "refinery";
+    },
+  });
+  assert.ok(sawTurret);
+  assert.ok(sawReactor);
+});
+
 test("the swarm scene crowds the field without breaking the entity caps", () => {
   const result = runScene({ scene: "swarm", seed: 3, ticks: 900 });
   assert.equal(result.ticksRun, 900);
@@ -149,11 +170,22 @@ test("destroying the Flatiron Titan protects the pilot and carries the score int
 
   place("scout", sim.player.x, sim.player.y); // a straggler cannot hurt a cleared run
   sim.state.lives = 5;
-  steps(sim, 90);
-  assert.equal(sim.transition, 150);
+  steps(sim, BOSS_DEATH_TICKS);
+  assert.equal(sim.transition, TRANSITION_TICKS);
   assert.equal(sim.state.lives, 5);
+  startNextLevel(sim);
+  assert.equal(sim.sector, 1, "the eruption cannot be skipped");
   steps(sim, sim.transition);
+  assert.equal(sim.waitingForNextLevel, true);
+  const frozen = structuredClone(sim);
+  steps(sim, 3600, { keys: new Set([" ", "p"]), fireRequested: true, bombRequested: true });
+  assert.deepEqual(sim, frozen, "waiting does not count as survival time or consume inputs");
+
+  startNextLevel(sim);
+  startNextLevel(sim);
+  assert.equal(sim.waitingForNextLevel, false);
   assert.equal(sim.sector, 2);
+  assert.equal(sim.sectorFrame, 0);
   assert.equal(sim.state.lives, 7);
   assert.equal(sim.state.score, 5000);
   assert.equal(sim.stageCleared, false);
@@ -176,9 +208,64 @@ test("only the last reactor ends a victorious run", () => {
   stepSim(sim, idle());
   spawnLaser(core.x, core.y);
   stepSim(sim, idle());
-  steps(sim, 90);
+  steps(sim, BOSS_DEATH_TICKS - 1);
+  assert.equal(sim.state.gameOver, false);
+  stepSim(sim, idle());
   assert.equal(sim.stageCleared, true);
   assert.equal(sim.state.gameOver, true);
+  assert.equal(sim.waitingForNextLevel, false);
+});
+
+// --- Supply ships ---
+
+test("laser destruction awards each facility once and leaves the carrier reward intact", () => {
+  const sim = quietSim();
+  sim.sector = 2;
+  const turret = addFacility(sim.refinery, "turret", 700, 300);
+  const carrier = addFacility(sim.refinery, "carrier", 780, 300);
+  turret.hp = carrier.hp = 1;
+  spawnLaser(turret.x, turret.y);
+  spawnLaser(carrier.x, carrier.y);
+  steps(sim, 3);
+  assert.equal(sim.state.kills, 2);
+  assert.equal(sim.refinery.units.length, 0);
+  assert.ok(sim.refinery.pickup);
+  assert.equal(sim.spreadTimer, 0);
+});
+
+test("spread fires for ten seconds, then the pilot returns to straight shots", () => {
+  const sim = quietSim();
+  sim.sector = 2;
+  sim.sectorFrame = REFINERY_BOSS_TICK - 1;
+  sim.damageImmunity = 1000;
+  sim.refinery.pickup = { x: sim.player.x, y: sim.player.y, life: 90 };
+  const tap = () => stepSim(sim, { ...idle(), fireRequested: true });
+  tap();
+  sim.state.paused = true;
+  steps(sim, 100);
+  sim.state.paused = false;
+  assert.equal(sim.spreadTimer, 600, "the pickup survives both boss arrival and a pause");
+  assert.deepEqual(getLasers().map((shot) => shot.vy), [0, 0, -5, 5]);
+  steps(sim, SPREAD_TICKS - 1);
+  assert.equal(sim.spreadTimer, 1);
+  tap();
+  assert.equal(sim.spreadTimer, 0);
+  assert.deepEqual(getLasers().map((shot) => shot.vy), [0, 0]);
+});
+
+test("a second supply tops up spread, repairs one heart and keeps plasma", () => {
+  const sim = quietSim();
+  sim.sector = 2;
+  sim.state.lives = 6;
+  sim.state.powerTier = "plasma";
+  sim.state.powerTimer = 100;
+  sim.spreadTimer = 40;
+  sim.refinery.pickup = { x: sim.player.x, y: sim.player.y, life: 90 };
+  stepSim(sim, { ...idle(), fireRequested: true });
+  assert.equal(sim.state.lives, 7);
+  assert.equal(sim.spreadTimer, SPREAD_TICKS);
+  assert.equal(sim.state.powerTimer, 99);
+  assert.deepEqual(getUltraLasers().map((shot) => shot.vy), [0, 0, -5, 5]);
 });
 
 // --- Mines ---

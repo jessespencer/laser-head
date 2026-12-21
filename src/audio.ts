@@ -200,6 +200,8 @@ export function playSound(sound: Sound, combo = 1) {
       tone("noise", 610, 55, 0.96, 1.2, 0.16);
       tone("sine", 76, 27, 1.85, 0.72, 0.2);
       tone("noise", 390, 65, 0.98, 0.86, 0.68);
+      tone("noise", 740, 75, 0.96, 0.68, 1.52);
+      tone("sine", 86, 28, 1.72, 0.65, 1.55);
       break;
     case "blast":
       tone("noise", 1300, 55, 0.79, 1.3);

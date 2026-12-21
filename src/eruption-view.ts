@@ -56,7 +56,9 @@ const sparks = Array.from({ length: 60 }, () => ({
 function drawCloud(t: number) {
   const expansion = 1 - Math.exp(-t * 7);
   const y = 154 - 92 * expansion - 19 * t;
-  const heat = 5.8 - 4.3 * t;
+  // A second pulse travels up the column before the plume cools to ash.
+  const aftershock = Math.max(0, 1 - Math.abs(t - 0.46) * 5);
+  const heat = 5.8 - 4.3 * t + aftershock * 1.65;
   buffer.fill(0);
   for (let i = 0; i < 12; i++) {
     const f = i / 12;
