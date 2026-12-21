@@ -20,6 +20,6 @@
     ]
   },
   "dependencies": {
-    "@imgly/background-removal": "^1.7.0"
+    "@mediapipe/tasks-vision": "0.10.35"
   }
 }
