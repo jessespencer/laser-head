@@ -442,7 +442,6 @@ function renderGame() {
     sector,
     sectorFrame,
     refinery,
-    spreadTimer,
     transition,
     chainNotices,
     waveBanner,
@@ -527,14 +526,16 @@ function renderGame() {
     ctx.font = "12px Circuit,monospace";
     ctx.fillStyle = "#b2e8dc";
     ctx.fillText(refineryChapter(sectorFrame), CANVAS_W / 2, 86);
-    ctx.textAlign = "left";
-    ctx.fillStyle = spreadTimer ? "#b4ffcd" : "#c1dadb";
-    ctx.fillText(
-      spreadTimer ? "SPREAD ONLINE" : "DESTROY SUPPLY SHIPS FOR SPREAD + REPAIR",
-      16,
-      CANVAS_H - (matchMedia("(pointer:coarse)").matches ? 90 : 22),
-      CANVAS_W - 32,
-    );
+    if (!sim.spreadTimer) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#c1dadb";
+      ctx.fillText(
+        "DESTROY SUPPLY SHIPS FOR SPREAD + REPAIR",
+        16,
+        CANVAS_H - (matchMedia("(pointer:coarse)").matches ? 90 : 22),
+        CANVAS_W - 32,
+      );
+    }
     ctx.restore();
   }
   if (sector === 2 && sectorFrame < 210) {
