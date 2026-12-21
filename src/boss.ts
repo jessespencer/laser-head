@@ -7,10 +7,10 @@ export function createBoss(width:number,height:number):Boss {
     parts:([['core',90,36],['gun',30,28],['gun',30,28]] as const).map(([kind,hp,half])=>({kind,x:width+180,y:height/2,hp,maxHp:hp,half:half*scale,aimX:-1,aimY:0,charging:false}))};
 }
 export function bossPhase(b:Boss){return b.parts.filter(p=>p.kind==='gun'&&p.hp>0).length;}
-export function damageBossPart(b:Boss,p:BossPart){
+export function damageBossPart(b:Boss,p:BossPart,damage=1){
   if(b.dead||p.hp<=0)return 'none';
   if(p.kind==='core'&&bossPhase(b)>0)return 'shield';
-  p.hp--;if(p.hp>0)return 'hit';
+  p.hp=Math.max(0,p.hp-damage);if(p.hp>0)return 'hit';
   if(p.kind==='core'){b.dead=true;b.deathTicks=0;}
   return 'destroyed';
 }

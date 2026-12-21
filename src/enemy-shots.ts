@@ -2,6 +2,12 @@ import { rememberPosition, renderX, renderY, shotHits } from './motion';
 import { CANVAS_W, CANVAS_H, ENEMY_SHOT_SPEED, MAX_ENEMY_SHOTS, PLAYER_HURT_FRACTION } from './types';
 const shots: {x:number; y:number; vx:number; vy:number; life:number}[] = [];
 export function clearEnemyShots() { shots.length = 0; }
+export function clearShotsInRadius(x:number,y:number,radius:number) {
+  for(let i=shots.length-1;i>=0;i--){
+    const s=shots[i];
+    if(Math.hypot(x-s.x,y-s.y)<=radius+5)shots.splice(i,1);
+  }
+}
 export function enemyShotCount() { return shots.length; }
 export function spawnEnemyShot(x:number, y:number, dx:number, dy:number, speed = ENEMY_SHOT_SPEED) {
   if (shots.length >= MAX_ENEMY_SHOTS) return;

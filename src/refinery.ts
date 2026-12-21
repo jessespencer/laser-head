@@ -9,9 +9,9 @@ export function addFacility(r: Refinery, kind: Facility['kind'], x:number, y:num
   const u: Facility = {kind,x,y,hp,maxHp:hp,tick:0,aimX:-1,aimY:0,charging:false,fuse:0,dead:false};
   r.units.push(u); return u;
 }
-export function hitFacility(u: Facility) {
+export function hitFacility(u: Facility, damage=1) {
   if(u.dead || u.fuse > 0) return false;
-  u.hp--;
+  u.hp=Math.max(0,u.hp-damage);
   if(u.hp <= 0) { if(u.kind === 'fuel') u.fuse=12; else u.dead=true; }
   return true;
 }
