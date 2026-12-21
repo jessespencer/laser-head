@@ -6,7 +6,7 @@ import { showBoard } from "./board-view";
 import { fetchTop } from "./leaderboard";
 import { drawTitleSky } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
-import { portrait, spriteImage } from "./avatar-view";
+import { portrait, spriteImage, spriteSize } from "./avatar-view";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic } from "./audio";
 
 const uploadScreen = document.getElementById("upload-screen")!;
@@ -259,7 +259,10 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
 
   uploadScreen.innerHTML = `
     <section class="panel portrait-editor">
-      <h2>Shape your pilot</h2>
+      <div class="portrait-heading">
+        <h2>Shape your pilot</h2>
+        <canvas id="pilot-preview" width="${spriteSize}" height="${spriteSize}" aria-label="Pilot preview"></canvas>
+      </div>
       <p>Drag your eyes onto the targets. ${manual ? "Use roundness to trim all sides." : "Trim the shoulders below."}</p>
       <canvas id="align-canvas" width="300" height="300"></canvas>
       <label>Zoom <input id="zoom" type="range" min="-100" max="200" value="0"></label>
@@ -267,6 +270,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
       <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
       <div class="portrait-actions">
         <button id="lock-in-btn" class="primary">Lock in</button>
+        <button id="reset-crop">Reset</button>
         <button id="back">Back</button>
       </div>
     </section>`;
@@ -276,56 +280,36 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
   chin.oninput = roundness.oninput = draw;
   const alignCanvas = document.getElementById("align-canvas") as HTMLCanvasElement;
   const alignCtx = alignCanvas.getContext("2d")!;
+  const pilot = uploadScreen.querySelector<HTMLCanvasElement>("#pilot-preview")!;
+  const pilotCtx = pilot.getContext("2d")!;
+  const style = getComputedStyle(alignCanvas);
 
   // ── Drawing ──
 
   function draw() {
     alignCtx.clearRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
 
-    // Dark background
-    alignCtx.fillStyle = "#05060f";
-    alignCtx.fillRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
-
+    const sprite = preview();
+    pilotCtx.clearRect(0, 0, spriteSize, spriteSize);
+    pilotCtx.drawImage(sprite, 0, 0);
     alignCtx.imageSmoothingEnabled = false;
-    alignCtx.drawImage(preview(), 0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
-
-    // ── Template overlay ──
-
-    // Red eye-zone band (40–59% of preview height)
-    const bandTop = PREVIEW_SIZE * 0.4;
-    const bandBottom = PREVIEW_SIZE * 0.59;
-    alignCtx.fillStyle = "rgba(255, 30, 0, 0.18)";
-    alignCtx.fillRect(0, bandTop, PREVIEW_SIZE, bandBottom - bandTop);
-
-    // Band border lines
-    alignCtx.strokeStyle = "rgba(255, 50, 20, 0.4)";
-    alignCtx.lineWidth = 1;
-    alignCtx.beginPath();
-    alignCtx.moveTo(0, bandTop);
-    alignCtx.lineTo(PREVIEW_SIZE, bandTop);
-    alignCtx.moveTo(0, bandBottom);
-    alignCtx.lineTo(PREVIEW_SIZE, bandBottom);
-    alignCtx.stroke();
+    alignCtx.drawImage(sprite, 0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
 
     // Eye crosshair dots
     const eyeY = PREVIEW_SIZE / 2;
     const leftEyeX = PREVIEW_SIZE * 0.38;
     const rightEyeX = PREVIEW_SIZE * 0.62;
-    alignCtx.fillStyle = "#fffbc4";
     for (const ex of [leftEyeX, rightEyeX]) {
       alignCtx.beginPath();
-      alignCtx.arc(ex, eyeY, 4, 0, Math.PI * 2);
-      alignCtx.fill();
-
-      // Crosshair lines
-      alignCtx.strokeStyle = "#fffaaf";
+      alignCtx.moveTo(ex - 11, eyeY);
+      alignCtx.lineTo(ex + 11, eyeY);
+      alignCtx.moveTo(ex, eyeY - 11);
+      alignCtx.lineTo(ex, eyeY + 11);
+      alignCtx.strokeStyle = style.getPropertyValue("--shadow");
+      alignCtx.lineWidth = 5;
+      alignCtx.stroke();
+      alignCtx.strokeStyle = style.getPropertyValue("--gold");
       alignCtx.lineWidth = 2;
-      alignCtx.lineWidth = 1;
-      alignCtx.beginPath();
-      alignCtx.moveTo(ex - 10, eyeY);
-      alignCtx.lineTo(ex + 10, eyeY);
-      alignCtx.moveTo(ex, eyeY - 10);
-      alignCtx.lineTo(ex, eyeY + 10);
       alignCtx.stroke();
     }
   }
@@ -398,12 +382,19 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
       { chin: chin.valueAsNumber, roundness: roundness.valueAsNumber, manual },
     );
   }
+  document.getElementById("reset-crop")!.onclick = () => {
+    for (const range of [slider, chin, roundness]) range.value = range.defaultValue;
+    scale = PREVIEW_SIZE / minDim;
+    offsetX = (PREVIEW_SIZE - img.width * scale) / 2;
+    offsetY = (PREVIEW_SIZE - img.height * scale) / 2;
+    draw();
+  };
   document.getElementById("back")!.onclick = () => {
     showUploadScreen();
     document.getElementById("drop-zone")!.focus();
   };
   document.getElementById("lock-in-btn")!.onclick = () => {
-    userUploadedImage = loadedImage = spriteImage(preview());
+    userUploadedImage = loadedImage = spriteImage(pilot);
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
   };
