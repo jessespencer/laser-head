@@ -127,14 +127,14 @@ export function makeBlock(index: number) {
   }
   if (index === 2) rect(c, ink, blockWidth - 2, 55, 2, 75);
   if (index === 0) coors(c, lights);
-  if (index === 1) union(c, lights);
+  if (index === 5) union(c, lights);
   if (index === 3) {
     for (let i = lights.length - 1; i >= 0; i--) {
       if (lights[i].x >= 210 && lights[i].x < 270) lights.splice(i, 1);
     }
     tower(c, lights);
   }
-  if (index === 5) civicCenter(c, lights);
+  if (index === 1) civicCenter(c, lights);
   rect(c, ice, 0, ground, blockWidth, 5);
   rect(c, frost, 0, ground, blockWidth);
   rect(c, ink, 0, ground + 5, blockWidth, 18);
