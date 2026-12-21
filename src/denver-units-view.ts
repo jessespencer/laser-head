@@ -76,21 +76,35 @@ const plant = sprite([
   "SSSSSSSSSSSSSSSS",
 ]);
 
+// A low hull on four bright road wheels. Keep the turret separate so
+// the barrel can follow its actual aim without covering the tracks.
 const tread = sprite([
-  "......WWWIIIIIL.....",
-  ".....IILMIIICBBL....",
-  "....ILMBMBCDDBDBB...",
-  "....SBBSSSSSSDDSS...",
-  "...MMMSLBBCILLLLS...",
-  "..WILMMMBCWYYOGBS...",
-  ".WCCDDSSDBGYMMBDBB..",
-  "ICBSSGLMSMSMMSSSSBBW",
-  "BBDDDSBSMDDBDGGDDSBC",
-  "SSBBSBSBBBSSSSSBBBSS",
-  ".MLLLMLLLMLLLMLLLM..",
-  ".LBSLSBMLSBMLSBMLS..",
-  "..MSMSDDMSMSDDSMS...",
-  "...SSSSSSSSSSSSS....",
+  "........WWWWWWW.........",
+  "......WWIIIIIIIL........",
+  ".....ITTTTTPPTTTL.......",
+  "....ITTTGTTTTTTTD.......",
+  "....TTTGGGTTTDDDD.......",
+  "....DDDDDDDDDDDDD.......",
+  "..WWWWIIIIIIIIIIIIIIWW..",
+  ".IPPPPTTTTTTTTTTTTTTTTL.",
+  "WYYTTDDDDDDDDDDDDDDTRRAA",
+  "TTTTTTTTTTTTTTTTTTTTTTTD",
+  ".DDDDDDDDDDDDDDDDDDDDDD.",
+  ".LLLLMLLLLMLLLLMLLLLMLL.",
+  "MS####################SM",
+  "S##LLL##LLL##LLL##LLL##S",
+  "M##LGM##LGM##LGM##LGM##M",
+  ".S#MMM##MMM##MMM##MMM#S.",
+  "..S##################S..",
+  "...MLMLMLMLMLMLMLMLML...",
+]);
+
+const barrel = sprite([
+  ".............IIIIL",
+  "WWWWWWWWWWWWWLLYLL",
+  "CCCCCCCCCCCCCBBGBB",
+  "DDDDDDDDDDDDDSSGSS",
+  ".............SSSSS",
 ]);
 
 const launcher = sprite([
@@ -100,23 +114,33 @@ const launcher = sprite([
   "WWIIIIIIIIILML", "ILSSSSDDSSMMSM", "MLMGGMSDGGMLLS", "SSSSSSSSSSSSSS",
 ]);
 
+// An exposed snowball, flared muzzle and splayed legs give the mortar a
+// different profile from the flat trajectory of the tank cannon.
 const mortar = sprite([
-  ".WWWWIII........",
-  "WIICBBBBI.......",
-  "ICBBBBDBB.......",
-  "CBBDLLMSB.......",
-  "IBMLMMLLLS......",
-  ".DMMYYYYLLS.....",
-  "...SGGMMMLMS....",
-  "....SBDSSMSMS...",
-  ".....SDLIIILMS..",
-  "...LLMLSCCBSSL..",
-  "..MLSDICWICBDMI.",
-  ".MLSSDICICBBLSL.",
-  "LLSMMMSDDDDSMLLI",
-  "MSDDBDSSSSSDSDSM",
-  "SMMYGSMSMSMSGYMS",
-  "SSSSSSSSSSSSSSSS",
+  "....WWW...............",
+  "...WWWWI..............",
+  "..WWWWWWI.............",
+  "..WWWWIIIL............",
+  "..IWWIIILLW...........",
+  "...IILL#WWC#..........",
+  ".....##WWCBBD.........",
+  "....#WWCBBBDDI........",
+  "...#WWCBBBDDILB.......",
+  "..#WWCBBBDDILBBG......",
+  "...CCBBBDDILBBGGY.....",
+  "....BBBDDILBBGGYCB....",
+  ".....DDDILBBGGYCBB#...",
+  "........LBBGGYCBBDS...",
+  ".........BGGYCBBDS....",
+  "..........GGCCBDS.....",
+  ".........###BBDSS.....",
+  "........LLMM#SSLL.....",
+  ".......LSYYGMS.SLL....",
+  "......LSYGGOOS..SLL...",
+  ".....LSO#MS#OO...SLL..",
+  "....LSO..MS..OO...SLL.",
+  "...LSO...MS...OO...SLL",
+  "..LLL...LLMM..LLM..LLL",
 ]);
 
 const soldier = sprite([
@@ -130,7 +154,7 @@ const base = sprite([
 ]);
 
 function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
-  if (u.kind !== "tank") c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind !== "tank" && u.kind !== "mortar") c.drawImage(base, -40, 24, 80, 32);
   if (u.kind === "depot") c.drawImage(depot, -36, -36, 72, 72);
   if (u.kind === "generator") c.drawImage(dynamo, -32, -32, 64, 64);
   if (u.kind === "fuel") c.drawImage(fuel, -22, -28, 44, 60);
@@ -144,22 +168,20 @@ function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
     }
   }
   if (u.kind === "tank") {
-    c.drawImage(tread, -44, -32, 88, 64);
     c.save();
+    c.translate(0, -10);
     c.rotate(Math.atan2(u.aim.dy, u.aim.dx));
-    c.fillStyle = "#100921";
-    c.fillRect(-8, -10, 62, 20);
-    c.fillStyle = paint.B;
-    c.fillRect(-5, -7, 56, 14);
-    c.fillStyle = paint.I;
-    c.fillRect(0, -5, 42, 4);
-    c.fillStyle = u.charge ? paint.Y : paint.G;
-    c.fillRect(38, -7, 5, 14);
-    c.fillRect(47, -7, 5, 14);
+    c.drawImage(barrel, 0, -10, 60, 21);
+    if (u.charge) {
+      c.fillStyle = paint.Y;
+      c.fillRect(56, -6, 4, 12);
+    }
     c.restore();
+    c.drawImage(tread, -39, -24, 78, 60);
   }
+
   if (u.kind === "launcher") c.drawImage(launcher, -32, -36, 64, 68);
-  if (u.kind === "mortar") c.drawImage(mortar, -36, -36, 72, 72);
+  if (u.kind === "mortar") c.drawImage(mortar, -36, -42, 72, 78);
   if (u.kind === "nutcracker") {
     c.drawImage(soldier, -24, -39, 48, 66);
     c.save();
