@@ -1,6 +1,6 @@
 import { traffic } from "./denver-traffic-view";
 import { snowfall } from "./denver-snow-view";
-import { drawClock, twinkle, makeBlock, blockWidth } from "./denver-street-view";
+import { drawClock, steam, twinkle, makeBlock, blockWidth } from "./denver-street-view";
 import { reducedMotion } from "./flatirons-view";
 import { skyline, cashRegister, dark, light, round, winterSky, type Context, type Palette } from "./denver-sky-view";
 
@@ -47,7 +47,10 @@ export function drawDenver(c: Context, tick: number, w: number, h: number, midni
     c.scale(size / blockWidth, scale);
     c.drawImage(block.canvas, 0, 0);
     if (key === 3) drawClock(c, time);
-    if (!reducedMotion.matches) twinkle(c, block.lights, time);
+    if (!reducedMotion.matches) {
+      steam(c, block, time);
+      twinkle(c, block.lights, time);
+    }
     c.restore();
   }
   traffic(c, tick, w, h, scale);

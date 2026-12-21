@@ -88,10 +88,11 @@ function fir(c: Context, lights: Light[], x: number, base: number, height: numbe
     rect(c, "#092433", x - radius, row, radius * 2 + 1);
     rect(c, "#176057", x - radius, row, radius + round(fxRandom() * 3));
     if (y % 9 < 2) rect(c, "#78b8b5", x - radius, row, radius + 1);
-    if (y % 6 === 2) {
-      for (let j = -radius; j < radius; j += 6) {
-        bulb(c, lights, x + j, row + round((j + radius) * 0.12), y + j + height);
-      }
+  }
+  for (let y = 5; y < height - 6; y += 7) {
+    const radius = Math.floor(y * 0.23 + y % 9 * 0.55);
+    for (let j = -radius; j <= radius; j += 6) {
+      bulb(c, lights, x + j, base - height + y + round((j + radius) * 0.09), y + j + height);
     }
   }
   const top = base - height;
@@ -111,10 +112,17 @@ export function twinkle(c: Context, lights: Light[], tick: number) {
 export function makeBlock(index: number) {
   const c = layer(blockWidth, 186);
   const lights: Light[] = [];
+  const chimneys: { x: number; y: number }[] = [];
   for (let j = 0; j < 6; j++) {
     if ((index <= 1 || index === 5) && j > 0 && j < 5) continue;
     const floors = 1 + ((j + index * 2) % 3);
     warehouse(c, j * 80, 80, floors, j + index);
+    if (index !== 3 || j !== 3) chimneys.push({ x: j * 80 + 16, y: ground - 42 - floors * 18 });
+    if (index === 2) {
+      rect(c, ink, j * 80, 55, 2, 75);
+      rect(c, frost, j * 80, 55, 2, 2);
+      garland(c, lights, j * 80, 58, 80, 15);
+    }
     garland(c, lights, j * 80, ground - 29 - floors * 18, 79, 6);
   }
   if (index === 0) coors(c, lights);
@@ -138,7 +146,20 @@ export function makeBlock(index: number) {
     fir(c, lights, 25 + j * 160, ground + 2, 30 + j * 6);
     fir(c, lights, 76 + j * 160, ground + 2, 34 - j * 3);
   }
-  return { canvas: c.canvas, lights };
+  return { canvas: c.canvas, lights, chimneys };
+}
+
+export function steam(c: Context, block: ReturnType<typeof makeBlock>, tick: number) {
+  for (const { x, y } of block.chimneys) {
+    for (let i = 0; i < 6; i++) {
+      const age = (tick + i * 18 + x) % 108 / 108;
+      const radius = 2 + round(age * 5);
+      const drift = age * (18 + 9 * Math.sin(tick * 0.04 + x + i));
+      c.globalAlpha = (1 - age) * 0.22;
+      rect(c, "#dbcdf4", x - drift - radius, y - 4 - age * 28, radius * 2, radius + 1);
+    }
+  }
+  c.globalAlpha = 1;
 }
 
 // Pixel sign lettering at architectural scale, independent of font loading.
