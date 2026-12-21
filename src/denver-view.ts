@@ -1,4 +1,4 @@
-import { twinkle, makeBlock, blockWidth } from "./denver-street-view";
+import { drawClock, twinkle, makeBlock, blockWidth } from "./denver-street-view";
 import { reducedMotion } from "./flatirons-view";
 import { skyline, cashRegister, dark, light, round, winterSky, type Context, type Palette } from "./denver-sky-view";
 
@@ -42,6 +42,7 @@ export function drawDenver(c: Context, tick: number, w: number, h: number, _midn
     c.translate(left + i * size, h - round(block.canvas.height * scale));
     c.scale(size / blockWidth, scale);
     c.drawImage(block.canvas, 0, 0);
+    if (key === 3) drawClock(c, time);
     if (!reducedMotion.matches) twinkle(c, block.lights, time);
     c.restore();
   }

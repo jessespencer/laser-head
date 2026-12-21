@@ -119,6 +119,7 @@ export function makeBlock(index: number) {
   }
   if (index === 0) coors(c, lights);
   if (index === 1) union(c, lights);
+  if (index === 3) tower(c, lights);
   rect(c, ice, 0, ground, blockWidth, 5);
   rect(c, frost, 0, ground, blockWidth);
   rect(c, ink, 0, ground + 5, blockWidth, 18);
@@ -127,7 +128,7 @@ export function makeBlock(index: number) {
     rect(c, ice, x, ground + 21 - fxRandom() * 2, 24, 4);
   }
   for (let j = 0; j < 3; j++) {
-    if (index <= 1 && j === 1) continue;
+    if ((index <= 1 || index === 3) && j === 1) continue;
     fir(c, lights, 25 + j * 160, ground + 2, 30 + j * 6);
     fir(c, lights, 76 + j * 160, ground + 2, 34 - j * 3);
   }
@@ -256,4 +257,45 @@ function clock(c: Context, x: number, y: number, radius: number, minute: number)
   const angle = minute * Math.PI / 30;
   for (let i = 0; i < radius - 1; i++) rect(c, ink, x + i * Math.sin(angle), y - i * Math.cos(angle), 2);
   rect(c, ink, x - 1, y - round(radius * 0.55), 2, round(radius * 0.55) + 1);
+}
+
+// The Daniels & Fisher tower with open belfry, arched setbacks and
+// pyramidal copper roof. The hands move only while passing 16th Street.
+function tower(c: Context, lights: Light[]) {
+  const copper = "#469191";
+  rect(c, ink, 210, 51, 60, 112);
+  rect(c, "#af655d", 212, 52, 56, 111);
+  rect(c, "#703553", 254, 52, 14, 111);
+  for (let x = 216; x <= 256; x += 10) {
+    rect(c, "#e6936e", x - 3, 94, 2, 69);
+    for (let y = 97; y < 158; y += 14) {
+      rect(c, night, x, y, 6, 12);
+      rect(c, "#df7b50", x + 1, y + 3, 4, 8);
+    }
+  }
+  for (let i = 0; i < 5; i++) rect(c, "#54304b", 212, 61 + i * 6, 55);
+  for (const y of [53, 88]) {
+    rect(c, ink, 207, y, 66, 4);
+    snow(c, 206, y, 68);
+    garland(c, lights, 208, y + 2, 65, 3);
+  }
+  rect(c, ink, 218, 34, 44, 19);
+  for (let x = 219; x < 259; x += 10) {
+    rect(c, "#e18a6b", x, 34, 4, 19);
+    rect(c, warm, x + 4, 40, 5, 13);
+  }
+  rect(c, "#b97054", 214, 31, 52, 5);
+  snow(c, 213, 30, 54);
+  for (let i = 0; i < 23; i++) {
+    rect(c, copper, 240 - i, 8 + i, i * 2 + 1);
+    rect(c, "#265571", 240 + round(i * 0.27), 8 + i, round(i * 0.73));
+    rect(c, frost, 240 - i, 8 + i, 2);
+  }
+  rect(c, warm, 240, 2, 1, 7);
+  glow(c, "#ffc86cd6", 240, 5, 10);
+}
+
+export function drawClock(c: Context, tick: number) {
+  const progress = Math.max(0, Math.min(1, (tick - 2780) / 660));
+  clock(c, 239, 73, 13, 45 + round(progress * 15));
 }
