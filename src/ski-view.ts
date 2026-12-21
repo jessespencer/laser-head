@@ -179,7 +179,11 @@ function hud(c: Context, sim: Sim) {
   else if (next && !hint) hint = "HIT THE RAMP";
   else if (s.frame < 154) hint = touch.matches ? "DRAG TO CARVE + FIRE" : "A/D CARVE    W TUCK    S BRAKE";
   else if (s.frame < 280) hint = touch.matches ? "UP TO TUCK   DOWN TO BRAKE" : "SPACE FIRE    X SNOWBOMB";
-  if (hint) board(c, hint, mid, touch.matches ? 139 : H - 23, size, gold);
+  // In landscape the upper hint would cover the Yeti's face. Leave the
+  // bottom corners free for the two touch buttons.
+  const landscape = touch.matches && W > H && H < 720;
+  if (hint && landscape) board(c, hint, mid, H - 30, size, gold, W * 0.54);
+  else if (hint) board(c, hint, mid, touch.matches ? 139 : H - 23, size, gold);
 }
 
 export function drawSki(c: Context, sim: Sim) {
