@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flightPosition, planWave, shouldOfferMine } from './formations.ts';
+import { flightPosition, planWave } from './formations.ts';
 
 test('waves cycle attack patterns, stage entries, and cap squadron size', () => {
   assert.deepEqual([1, 2, 3, 4].map(n => planWave(n)[0].flight.pattern), ['swoop', 'split', 'dive', 'swoop']);
@@ -31,13 +31,6 @@ test('dive wing pauses to assemble before accelerating left', () => {
   f.age = 95; assert.equal(flightPosition(f, 1280, 720, 28).x, a.x);
   f.age = 120; assert.ok(flightPosition(f, 1280, 720, 28).x < a.x);
 });
-test('mines are restricted to occasional waves with a twenty-second minimum gap', () => {
-  assert.equal(shouldOfferMine(3, 2000, 0, 0), false);
-  assert.equal(shouldOfferMine(4, 1199, 0, 0), false);
-  assert.equal(shouldOfferMine(4, 1200, 0, 0.49), true);
-  assert.equal(shouldOfferMine(4, 1200, 0, 0.5), false);
-});
-
 test('formations and random raids alternate while pace increases with survival time', async () => {
   const {combatPace, encounterKind} = await import('./formations.ts');
   assert.deepEqual([1,2,3,4].map(encounterKind), ['formation','random','formation','random']);
@@ -46,9 +39,4 @@ test('formations and random raids alternate while pace increases with survival t
   assert.ok(combatPace(7200, 0) > combatPace(3600, 0));
   assert.ok(combatPace(3600, 5) > combatPace(3600, 0));
   assert.equal(combatPace(1e9, 100), 2.25);
-});
-
-test('mine opportunities include singles, pairs and rare triples',async()=>{
-  const {mineCount}=await import('./formations.ts');
-  assert.deepEqual([0,0.49,0.5,0.84,0.85,0.99].map(mineCount),[1,1,2,2,3,3]);
 });

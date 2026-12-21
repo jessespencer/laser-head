@@ -54,15 +54,8 @@ export function planWave(wave: number, random: () => number = Math.random) {
   }));
 }
 
-/** A mine is a wave reward opportunity, never a replacement for an alien. */
-export function shouldOfferMine(wave: number, elapsed: number, lastMine: number, roll: number) {
-  return wave % 4 === 0 && elapsed - lastMine >= 1200 && roll < 0.5;
-}
-
 /** Survival time drives pace even when the player is missing shots. */
 export function combatPace(ticks: number, difficulty: number) {
   return Math.min(2.25, 1 + Math.max(0, ticks) / 3600 * 0.35 + Math.min(0.2, Math.max(0, difficulty) * 0.02));
 }
 export function encounterKind(stage: number) { return stage % 2 === 0 ? 'random' : 'formation'; }
-
-export function mineCount(roll:number) { return roll < 0.5 ? 1 : roll < 0.85 ? 2 : 3; }

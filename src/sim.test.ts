@@ -224,3 +224,14 @@ test('an active power fires at its own, faster cadence', () => {
   assert.equal(getLasers().length, 4);
   assert.ok(getLasers().every(l => l.hot), 'overdrive bolts are the hot variant');
 });
+
+test("normal waves no longer spawn hovering mines", () => {
+  const sim = quietSim();
+  sim.waveRest = 1;
+  for (let i = 0; i < BOSS_ARRIVAL_TICK - 1; i++) {
+    stepSim(sim, idle());
+    assert.ok(getEnemies().every((e) => e.type !== "bomb"));
+    sim.state.lives = 8;
+  }
+  assert.ok(sim.waveNumber >= 4);
+});

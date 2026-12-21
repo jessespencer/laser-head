@@ -3,7 +3,7 @@ import { playSound } from "./audio";
 import { createBoss, stepBoss, createRefineryBoss, stepRefineryBoss, damageBossPart, BOSS_ARRIVAL_TICK, type Boss } from "./boss";
 import { resolveBlast } from "./blast";
 import { spawnEnemyShot, clearEnemyShots, updateEnemyShots, enemyShotHits } from "./enemy-shots";
-import { combatPace, encounterKind, mineCount, shouldOfferMine, WAVE_NAMES } from "./formations";
+import { combatPace, encounterKind, WAVE_NAMES } from "./formations";
 import { shotHits, rememberPosition } from "./motion";
 import { random, fxRandom } from "./rng";
 import {
@@ -39,7 +39,6 @@ import {
   spawnWave,
   spawnAttackTank,
   spawnRandomEnemy,
-  spawnMine,
   updateEnemies,
   getEnemies,
   removeEnemy,
@@ -90,7 +89,6 @@ export interface Sim {
   waveRest: number;
   waveBanner: number;
   chainNotices: Notice[];
-  lastMine: number;
   damageImmunity: number;
   shotCooldown: number;
 }
@@ -133,7 +131,6 @@ export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1, def
     waveRest: 30,
     waveBanner: 0,
     chainNotices: [],
-    lastMine: -1200,
     damageImmunity: 0,
     shotCooldown: 0,
   };
@@ -246,11 +243,6 @@ export function stepSim(sim: Sim, input: SimInput) {
       }
       sim.waveRest = 45;
       sim.waveBanner = 100;
-      if (shouldOfferMine(sim.waveNumber, state.frame, sim.lastMine, random()) &&
-          !getEnemies().some(e => e.type === "bomb")) {
-        spawnMine(mineCount(random()));
-        sim.lastMine = state.frame;
-      }
     }
   }
   if (sim.sector === 2 && !boss) {
