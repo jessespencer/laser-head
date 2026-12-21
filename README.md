@@ -31,7 +31,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 
 - TypeScript + Vite
 - HTML5 Canvas for rendering
-- @imgly/background-removal for ML-powered image processing
+- MediaPipe Tasks Vision and Selfie Multiclass for on-device head extraction. The first photo downloads the [16 MB model](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) from Google. See the [model comparison](docs/segmentation-audit.md) and [Apache 2.0 license](public/apache-2.0.txt).
 - Laser Circuit pixel font bundled locally, Web Audio synthesis, GitHub Pages hosting
 
 ## Setup
