@@ -112,14 +112,20 @@ export function makeBlock(index: number) {
   const c = layer(blockWidth, 186);
   const lights: Light[] = [];
   for (let j = 0; j < 6; j++) {
-    if (index <= 1 && j > 0 && j < 5) continue;
+    if ((index <= 1 || index === 5) && j > 0 && j < 5) continue;
     const floors = 1 + ((j + index * 2) % 3);
     warehouse(c, j * 80, 80, floors, j + index);
     garland(c, lights, j * 80, ground - 29 - floors * 18, 79, 6);
   }
   if (index === 0) coors(c, lights);
   if (index === 1) union(c, lights);
-  if (index === 3) tower(c, lights);
+  if (index === 3) {
+    for (let i = lights.length - 1; i >= 0; i--) {
+      if (lights[i].x >= 210 && lights[i].x < 270) lights.splice(i, 1);
+    }
+    tower(c, lights);
+  }
+  if (index === 5) civicCenter(c, lights);
   rect(c, ice, 0, ground, blockWidth, 5);
   rect(c, frost, 0, ground, blockWidth);
   rect(c, ink, 0, ground + 5, blockWidth, 18);
@@ -128,7 +134,7 @@ export function makeBlock(index: number) {
     rect(c, ice, x, ground + 21 - fxRandom() * 2, 24, 4);
   }
   for (let j = 0; j < 3; j++) {
-    if ((index <= 1 || index === 3) && j === 1) continue;
+    if ((index <= 1 || index === 3 || index === 5) && j === 1) continue;
     fir(c, lights, 25 + j * 160, ground + 2, 30 + j * 6);
     fir(c, lights, 76 + j * 160, ground + 2, 34 - j * 3);
   }
@@ -295,7 +301,80 @@ function tower(c: Context, lights: Light[]) {
   glow(c, "#ffc86cd6", 240, 5, 10);
 }
 
+const faces = new Map<number, HTMLCanvasElement>();
 export function drawClock(c: Context, tick: number) {
   const progress = Math.max(0, Math.min(1, (tick - 2780) / 660));
-  clock(c, 239, 73, 13, 45 + round(progress * 15));
+  const minute = 45 + round(progress * 15);
+  let face = faces.get(minute);
+  if (!face) {
+    const ctx = layer(32, 32);
+    clock(ctx, 16, 16, 13, minute);
+    face = ctx.canvas;
+    faces.set(minute, face);
+  }
+  c.drawImage(face, 223, 57);
+}
+
+function dome(c: Context, x: number, y: number, radius: number, gold: boolean) {
+  const lit = gold ? "#ffe79e" : "#b2c8db", side = gold ? "#cb7544" : "#6572a2";
+  rect(c, lit, x - 1, y - radius - 18, 2, 18);
+  rect(c, side, x - 4, y - radius - 10, 9, 11);
+  rect(c, lit, x - 3, y - radius - 9, 5, 8);
+  for (let k = 0; k <= radius; k++) {
+    const half = round(Math.sqrt(radius ** 2 - k ** 2));
+    rect(c, side, x - half, y - k, half * 2 + 1);
+    rect(c, gold ? "#edac47" : "#8ca5c7", x - half, y - k, half);
+    for (const facet of [-0.84, -0.53, -0.16, 0.31, 0.74]) rect(c, lit, x + facet * half, y - k, 2);
+  }
+  rect(c, lit, x - radius - 2, y + 1, radius * 2 + 5, 2);
+  glow(c, gold ? "#ffa34350" : "#a6cdff50", x, y, radius * 2);
+}
+
+function civicCenter(c: Context, lights: Light[]) {
+  // Colorado State Capitol behind the east side of the plaza.
+  rect(c, "#60537b", 278, 89, 101, 74);
+  rect(c, "#453967", 296, 61, 65, 30);
+  for (let i = 299; i <= 360; i += 6) {
+    rect(c, "#b79089", i, 65, 3, 26);
+    rect(c, "#ffb879", i + 3, 68, 2, 14);
+  }
+  snow(c, 273, 89, 110);
+  dome(c, 328, 61, 29, true);
+  // Rows of holiday-lit limestone columns radiate from City Hall.
+  for (let i = 0; i < 31; i++) {
+    const x = 85 + i * 10;
+    const shade = ["#d74669", "#23b79f", "#7762ce", "#dc6f60"][Math.floor(i / 4) % 4];
+    const y = 109 - round(10 * Math.cos(i / 15 * Math.PI));
+    rect(c, "#47334e", x, y, 11, ground - y);
+    rect(c, shade, x, y + 6, 4, ground - y - 7);
+    rect(c, "#ffedcc", x, y + 6, 1, ground - y - 7);
+    rect(c, warm, x + 5, y + 8, 4, 12);
+    rect(c, warm, x + 5, y + 25, 4, 10);
+    snow(c, x, y, 11);
+    bulb(c, lights, x + 4, y + 3, i);
+  }
+  rect(c, "#d37c61", 215, 76, 50, 42);
+  rect(c, night, 220, 78, 40, 22);
+  for (let i = 0; i < 5; i++) {
+    rect(c, "#f3b787", 220 + i * 9, 79, 4, 22);
+    rect(c, "#fd625e", 224 + i * 9, 80, 3, 18);
+  }
+  dome(c, 240, 75, 21, false);
+  rect(c, ink, 185, 115, 110, 48);
+  for (let j = 0; j <= 18; j++) {
+    rect(c, "#ce6469", 240 - j * 3, 98 + j, j * 6 + 1);
+    rect(c, frost, 240 - j * 3, 98 + j, 4);
+    rect(c, frost, 237 + j * 3, 98 + j, 4);
+  }
+  snow(c, 181, 117, 118);
+  for (let j = 0; j < 9; j++) {
+    const x = 189 + j * 12;
+    rect(c, "#c7a38e", x, 121, 6, 33);
+    rect(c, j % 2 ? "#ff566b" : "#00d6ae", x, 121, 3, 33);
+    rect(c, "#f3cb99", x - 2, 120, 10, 3);
+    if (j < 8) rect(c, warm, x + 7, 135, 4, 18);
+  }
+  for (let i = 0; i < 5; i++) rect(c, ice, 187 - i * 2, 154 + 2 * i, 107 + 4 * i);
+  fir(c, lights, 163, 163, 63);
+  fir(c, lights, 342, 163, 52);
 }
