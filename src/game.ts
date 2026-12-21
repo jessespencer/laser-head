@@ -1,5 +1,6 @@
 import { drawDenverChapter } from "./denver-chapters-view";
 import { drawDenver, drawSnow } from "./denver-view";
+import { drawHolidayBursts } from "./holiday-burst-view";
 import { drawBarrage } from "./barrage-view";
 import { drawDenverUnits } from "./denver-units-view";
 import { drawKrampus } from "./krampus-view";
@@ -562,6 +563,7 @@ function renderGame() {
   ctx.save();
   ctx.translate(shake.x, shake.y);
   if (!sim.bomb?.fuse) drawDetonator(ctx, sim);
+  if (sector === 3) drawHolidayBursts(ctx);
   ctx.restore();
   if (!finale) drawHUD(ctx, sim);
   ctx.translate(shake.x, shake.y);

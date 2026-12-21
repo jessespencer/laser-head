@@ -51,6 +51,7 @@ import {
   updateStarfield,
   spawnExplosion,
   spawnBombExplosion,
+  spawnHolidayBurst,
   spawnBlastRing,
   updateParticles,
   clearParticles,
@@ -675,7 +676,10 @@ function counterFire(sim: Sim, reaches: (b: Ornament) => boolean) {
   sim.chainNotices.push({
     x, y, life: 64, text: blasts.length > 1 ? "CHAIN X" + blasts.length : "INTERCEPT",
   });
-  for (const blast of blasts) winterBlast(sim, blast.x, blast.y, blast.radius);
+  for (const blast of blasts) {
+    spawnHolidayBurst(blast.x, blast.y, blast === blasts[0] ? "intercept" : "chain");
+    winterBlast(sim, blast.x, blast.y, blast.radius);
+  }
   return true;
 }
 
@@ -823,6 +827,7 @@ function stepBomb(sim: Sim, activate: boolean) {
     if (--bomb.fuse > 0 && bomb.x < limit) return;
     bomb.fuse = 0;
     spawnBombExplosion(bomb.x, bomb.y);
+    if (sim.sector === 3) spawnHolidayBurst(bomb.x, bomb.y, "smart");
     triggerShake(13);
     playSound("bomb");
   }

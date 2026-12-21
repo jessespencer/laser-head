@@ -103,7 +103,29 @@ export function spawnExplosion(x: number, y: number, color: string) {
   });
 }
 
+// Record the origin once. The renderer derives each tumbling piece from age,
+// so even a long chain reaction needs only a handful of effect records.
+export const HOLIDAY_TICKS = 52;
+const bursts: { x: number; y: number; age: number; phase: number; count: number }[] = [];
+
+export function holidayBursts() {
+  return bursts;
+}
+
+export function spawnHolidayBurst(x: number, y: number, kind: "smart" | "intercept" | "chain") {
+  const count = kind === "smart" ? 24 : kind === "intercept" ? 12 : 6;
+  if (bursts.length >= 5) {
+    const oldest = bursts.findIndex(b => b.count <= count);
+    if (oldest < 0) return;
+    bursts.splice(oldest, 1);
+  }
+  bursts.push({ x, y, age: 0, phase: fxRandom() * Math.PI * 2, count });
+}
+
 export function updateParticles() {
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    if (++bursts[i].age >= HOLIDAY_TICKS) bursts.splice(i, 1);
+  }
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     rememberPosition(p);
@@ -152,6 +174,7 @@ export function particleCount(): number {
 }
 
 export function clearParticles() {
+  bursts.length = 0;
   particles = [];
 }
 

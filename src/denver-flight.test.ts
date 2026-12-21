@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BOMB_CAPACITY, createSim, stepSim } from "./sim.ts";
+import { holidayBursts, HOLIDAY_TICKS } from "./effects.ts";
+import { BOMB_CAPACITY, FUSE_TICKS, createSim, stepSim } from "./sim.ts";
 import { dropGift } from "./gifts.ts";
 import { launchOrnament } from "./barrage.ts";
 import { getLasers, spawnLaser } from "./laser.ts";
@@ -26,6 +27,7 @@ test("a laser can chain across incoming bombs and destroy a supply reindeer once
   stepSim(s, input());
   assert.equal(s.interceptions, 2);
   assert.equal(s.bestVolley, 2);
+  assert.deepEqual(holidayBursts().map(b => b.count), [12, 6]);
   assert.equal(s.state.kills, 3);
   assert.equal(s.gifts[0].kind, "gold");
   assert.equal(s.denver.units.length, 0);
@@ -43,7 +45,30 @@ test("a full bomb rack takes a spare first and a launched blast catches enemy bo
   stepSim(s, { ...input(), bombRequested: true });
   for (let i = 0; i < 14; i++) stepSim(s, input());
   assert.equal(s.interceptions, 1);
+  assert.deepEqual(holidayBursts().map(b => b.count), [24, 12]);
   assert.equal(s.state.lives, 8);
+});
+
+test("only Denver smart bombs scatter holiday debris, once at detonation", () => {
+  for (const sector of [1, 2, 3] as const) {
+    const s = createSim({} as HTMLImageElement, sector);
+    stepSim(s, { ...input(), bombRequested: true });
+    for (let i = 1; i < FUSE_TICKS; i++) stepSim(s, input());
+    assert.equal(holidayBursts().length, 0);
+    stepSim(s, input());
+    assert.equal(holidayBursts().length, sector === 3 ? 1 : 0);
+    if (sector !== 3) continue;
+    const [burst] = holidayBursts();
+    assert.equal(burst.x, s.bomb!.x);
+    assert.equal(burst.y, s.bomb!.y);
+    assert.deepEqual(s.gifts, []);
+    s.state.paused = true;
+    stepSim(s, input());
+    assert.equal(burst.age, 1);
+    s.state.paused = false;
+    for (let i = 1; i < HOLIDAY_TICKS; i++) stepSim(s, input());
+    assert.equal(holidayBursts().length, 0);
+  }
 });
 
 test("spread pickups keep waves, enemy shots and the player moving together", () => {
