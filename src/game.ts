@@ -39,6 +39,7 @@ import {
   startNextLevel,
   BOSS_DEATH_TICKS,
   FINALE_TICKS,
+  KRAMPUS_TICK,
   TRANSITION_TICKS,
   bombReady,
   MAX_HEARTS,
@@ -66,6 +67,7 @@ let dpr = 1;
 let onRestart: () => void;
 let onUpload: () => void;
 
+const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
 let runEnded = false; // endGame has started for this run
 
 /** A seeded scene to fly on screen with frame timings instead of a player's
@@ -177,7 +179,8 @@ export function startGame(
     });
   } else unseedRandom();
 
-  sim = createSim(image, bench?.name === "sector2" ? 2 : initialSector, image.dataset.pilot === "default");
+  const sector = bench?.name === "sector2" ? 2 : playtest && !bench ? 3 : initialSector;
+  sim = createSim(image, sector, image.dataset.pilot === "default");
 
   input.fireRequested = false;
   clock.reset();
@@ -197,6 +200,18 @@ export function startGame(
   // Start loop
   if (animId) cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
+}
+
+// Local review shortcuts start a fresh run, so no previous wave, shots
+// or earned upgrades can leak into the encounter under test.
+function jumpTo(key: string) {
+  const image = sim.player.image;
+  sim = createSim(image, key === "0" ? 1 : 3, image.dataset.pilot === "default");
+  sim.sectorFrame = key === "k" ? KRAMPUS_TICK - 1 : Math.max(0, Number(key) - 1) * 900;
+  release();
+  keys.clear();
+  input.fireRequested = input.bombRequested = false;
+  clock.reset();
 }
 
 function onKeyDown(e: KeyboardEvent) {
@@ -224,6 +239,10 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (sim.state.paused) return;
+  if (playtest && !bench && /^[0-6k]$/.test(key)) {
+    jumpTo(key);
+    return;
+  }
   if (key === "escape") {
     leave();
     return;
@@ -268,6 +287,16 @@ function pauseGame() {
     <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
   document.getElementById("resume")!.onclick = resumeGame;
+  if (playtest && !bench) {
+    overlay.insertAdjacentHTML("beforeend", `<p>Playtest · 1–6 skip to landmarks</p>
+      <button data-jump="0">Campaign</button> <button data-jump="1">Denver</button> <button data-jump="k">Krampus</button>`);
+    for (const button of overlay.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
+      button.onclick = () => {
+        jumpTo(button.dataset.jump!);
+        resumeGame();
+      };
+    }
+  }
 }
 
 function showNextLevel() {
@@ -342,13 +371,19 @@ async function endGame() {
   controls.hidden = true;
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
-  const priorBest = await getPersonalBest();
   const title = stageCleared ? "Denver saved!" : "Game over";
   const stats = sim.sector === 3
     ? `<p>${sim.interceptions} bombs stopped · Best volley ${sim.bestVolley}</p>`
     : "";
   const result = `<h2>${title}</h2><strong>${String(state.score).padStart(7, "0")}</strong>
     <p>${state.kills} kills · Best chain ${state.maxCombo}</p>${stats}`;
+  if (playtest) {
+    openIntermission(result + `<p>Playtest · Score not saved</p>
+      <button id="retry" class="primary">Retry</button> <button id="menu">Menu</button>`);
+    document.getElementById("retry")!.onclick = () => leave(true);
+    return;
+  }
+  const priorBest = await getPersonalBest();
   let name = getPlayerName();
   if (await qualifies(state.score)) {
     overlay.innerHTML =
