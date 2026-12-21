@@ -1,3 +1,8 @@
+import { drawDenver, drawSnow } from "./denver-view";
+import { drawBarrage } from "./barrage-view";
+import { drawDenverUnits } from "./denver-units-view";
+import { drawKrampus } from "./krampus-view";
+import { krampusPhase } from "./krampus";
 import { drawGifts } from "./gifts-view";
 import { drawDetonator, drawHealthDrop } from "./ordnance-view";
 import { refineryChapter } from "./refinery";
@@ -32,6 +37,7 @@ import {
   stepSim,
   startNextLevel,
   BOSS_DEATH_TICKS,
+  FINALE_TICKS,
   TRANSITION_TICKS,
   bombReady,
   MAX_HEARTS,
@@ -136,7 +142,7 @@ export function startGame(
   image: HTMLImageElement,
   restartCb: () => void,
   uploadCb: () => void,
-  initialSector: 1 | 2 = 1,
+  initialSector: Sim["sector"] = 1,
   benchScene: BenchScene | null = null,
 ) {
   canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
@@ -427,7 +433,8 @@ function loop(now: number) {
     return;
   }
   if (running && !bench) {
-    if (!sim.stageCleared) scoreMusic(sim.sector, !!sim.boss, state.multiplier);
+    const restored = sim.sector === 3 && sim.stageCleared && sim.boss!.deathTicks >= 145;
+    if (!sim.stageCleared || restored) scoreMusic(sim.sector, !!sim.boss, state.multiplier, restored);
     const disabled = !bombReady(sim);
     const label = sim.bomb?.fuse ? "Burst" : "Bomb";
     if (bomb.textContent !== label) bomb.textContent = label;
@@ -496,7 +503,16 @@ function renderGame() {
 
   const defeat = sector === 1 && boss?.dead ? boss.deathTicks / BOSS_DEATH_TICKS : 0;
   const blast = sim.waitingForNextLevel ? 1 : transition > 0 ? 1 - transition / TRANSITION_TICKS : 0;
-  if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H);
+  const midnight = sector === 3 && !!boss && krampusPhase(boss) === 3;
+  const finale = sector === 3 && boss?.dead ? boss.deathTicks / FINALE_TICKS : 0;
+  if (sector === 3) {
+    drawDenver(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight, finale);
+    drawSnow(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight);
+    if (sim.freezeTicks) {
+      ctx.fillStyle = "#53eaff29";
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+  } else if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H);
   else drawFlatirons(ctx, CANVAS_W, CANVAS_H, sectorFrame, defeat, blast);
   if (transition > 0 || sim.waitingForNextLevel) {
     ctx.restore();
@@ -508,10 +524,15 @@ function renderGame() {
   ctx.translate(shake.x, shake.y);
   if (!sim.bomb?.fuse) drawDetonator(ctx, sim);
   ctx.restore();
-  drawHUD(ctx, sim);
+  if (!finale) drawHUD(ctx, sim);
   ctx.translate(shake.x, shake.y);
   if (sector === 2) drawFacilities(ctx, refinery);
-  if (boss) drawBoss(ctx, boss);
+  if (sector === 3) {
+    if (boss) drawKrampus(ctx, boss);
+    drawDenverUnits(ctx, sim.denver);
+    drawBarrage(ctx, sim.ornaments, sim.freezeTicks > 0);
+    if (finale) ctx.globalAlpha = Math.max(0, 1 - finale * 5);
+  } else if (boss) drawBoss(ctx, boss);
   drawPlayer(ctx, sim);
   if (damageImmunity > 0) {
     ctx.save();
@@ -529,6 +550,7 @@ function renderGame() {
   drawEnemies(ctx, state.frame);
   if (sim.bomb?.fuse) drawDetonator(ctx, sim);
   drawPowerUp(ctx, state.frame);
+  if (finale) ctx.globalAlpha = 1;
   drawParticles(ctx);
   drawBlastRings(ctx);
   drawHealthDrop(ctx, sim);
