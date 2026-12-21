@@ -47,7 +47,9 @@ export function stepRefinery(r:Refinery, player:{x:number;y:number}, w:number,h:
         }
       }
     }
-    if(u.kind!=='turret' || u.dead || u.x>w-40 || u.x<90) continue;
+    // A bank enters at w + 70. At lock time (tick 60) its center is
+    // w - 38, enough to show the full 63px turret and its warning.
+    if(u.kind!=='turret' || u.dead || u.x>w-32 || u.x<90) continue;
     const t=u.tick%150;
     if(t===60) {const dx=player.x-u.x,dy=player.y-u.y,len=Math.hypot(dx,dy)||1;u.aimX=dx/len;u.aimY=dy/len;}
     u.charging=t>=60&&t<96;
