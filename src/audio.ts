@@ -232,15 +232,49 @@ export function playSound(sound: Sound, combo = 1) {
   }
 }
 
+// An eight-bar call and answer over an alternating octave bass. Two slightly
+// detuned partials and a short noise burst give each sleigh bell its jingle.
+const carol = [
+  [4, 7, 12, 11, 7], [9, 7, 4, 2, 0], [5, 9, 12, 9, 5], [7, 11, 14, 12, 11],
+  [12, 7, 4, 7, 12], [16, 14, 12, 9, 7], [5, 4, 2, 7, 11], [12, 7, 4, 2, 0],
+];
+function winterBeat(step: number, delay: number, boss: boolean, finale: boolean) {
+  const bar = Math.floor(beat / 16) % 8;
+  const pitch = (n: number) => 65.41 * 2 ** (n / 12);
+  const root = (boss ? [-3, -3, -4, -5] : [0, -3, 5, 7, 0, -3, 5, 0])[bar % (boss ? 4 : 8)];
+  if (step % 4 === 0 || (boss && step % 2 === 0)) {
+    const bass = pitch(root + (step % 8 ? 12 : 0));
+    voice(music, "triangle", bass, bass, 0.31, 0.7, delay);
+    voice(music, "square", bass, bass, 0.15, 0.08, delay);
+    if (boss || step % 8 === 0) voice(music, "sine", 140, 38, 0.19, 0.65, delay);
+  }
+  if (step % 4 === 2) {
+    voice(music, "noise", 8500, 5800, 0.105, 0.31, delay);
+    for (const f of [2460, 3320]) voice(music, "sine", f, f * 0.99, 0.13, 0.05, delay);
+  }
+  const note = [0, 3, 6, 10, 12].indexOf(step);
+  if (note < 0) return;
+  const f = pitch(boss ? root + [0, 7, 12, 15, 7][note] : carol[bar][note]) * (boss ? 2 : 4);
+  voice(music, "square", f, f, 0.22, 0.105, delay);
+  voice(music, "triangle", f * 2, f * 2, 0.41, 0.19, delay);
+  if (finale) voice(music, "sine", f * 3, f * 3, 0.45, 0.2, delay);
+}
+
 // Schedule sixteenths against the audio clock, never against display FPS.
 // Skip missed beats after suspending the tab instead of playing a backlog.
-export function scoreMusic(sector: number, boss: boolean, combo: number) {
+export function scoreMusic(sector: number, boss: boolean, combo: number, finale = false) {
   if (!context || silent || paused || context.state !== "running") return;
   const now = context.currentTime;
   nextBeat = Math.max(now, nextBeat);
   while (nextBeat < now + 0.09) {
     const delay = nextBeat - now,
       step = beat % 16;
+    if (sector === 3) {
+      winterBeat(step, delay, boss && !finale, finale);
+      beat++;
+      nextBeat += 15 / (finale ? 128 : boss ? 166 : 144);
+      continue;
+    }
     const bar = Math.floor(beat / 16) % 4;
     const root = (
       boss ? [55, 55, 58.27, 49] : sector === 1 ? [55, 43.65, 65.41, 49] : [73.42, 55, 65.41, 49]
