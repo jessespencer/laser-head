@@ -68,6 +68,10 @@ export interface SimInput {
 
 export interface Notice { x: number; y: number; life: number; text: string }
 
+export const BOSS_DEATH_TICKS = 90;
+export const TRANSITION_TICKS = 150;
+export const MAX_HEARTS = 8;
+
 export interface Sim {
   flash: number;
   state: GameState;
@@ -173,6 +177,7 @@ export function stepSim(sim: Sim, input: SimInput) {
   state.frame++;
   if (sim.flash > 0) sim.flash--;
   if (sim.transition > 0) {
+    input.fireRequested = false;
     updateStarfield(); updateParticles(); updateBlastRings(); updateShake();
     if (--sim.transition === 0) beginRefinery(sim);
     return;
@@ -211,12 +216,16 @@ export function stepSim(sim: Sim, input: SimInput) {
     rememberPosition(boss);
     for (const part of boss.parts) rememberPosition(part);
     for (const shot of (sim.sector === 1 ? stepBoss : stepRefineryBoss)(boss, player, CANVAS_W, CANVAS_H)) spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy);
-    if (boss.dead && boss.deathTicks % 15 === 0 && boss.deathTicks < 90) {
-      spawnBombExplosion(boss.x + (fxRandom()-0.5)*100, boss.y + (fxRandom()-0.5)*170);
-      playSound("blast"); triggerShake(12);
+    if (boss.dead && boss.deathTicks % 15 === 0 && boss.deathTicks < BOSS_DEATH_TICKS) {
+      spawnBombExplosion(boss.x + (fxRandom() - 0.5) * 100, boss.y + (fxRandom() - 0.5) * 170);
+      playSound("blast");
+      triggerShake(12);
     }
-    if (boss.dead && boss.deathTicks >= 90) {
-      state.gameOver = true;
+    if (boss.dead && boss.deathTicks >= BOSS_DEATH_TICKS) {
+      if (sim.sector === 1) {
+        sim.transition = TRANSITION_TICKS;
+        playSound("eruption");
+      } else state.gameOver = true;
       return;
     }
   }
@@ -298,7 +307,7 @@ export function stepSim(sim: Sim, input: SimInput) {
 
   // Immediate first shot, then a steady stream while held. Ultra doubles cadence.
   if (sim.shotCooldown > 0) sim.shotCooldown--;
-  if ((firing || input.fireRequested) && sim.shotCooldown === 0) {
+  if (!sim.stageCleared && (firing || input.fireRequested) && sim.shotCooldown === 0) {
     const [leftEye, rightEye] = getEyePositions(player);
     // Only plasma swaps the projectile; overdrive fires a hotter normal beam.
     const plasma = state.powerTier === "plasma";
