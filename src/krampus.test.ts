@@ -78,3 +78,29 @@ test("the chain warns for 54 ticks, locks direction and strikes only once per sw
     assert.equal(chainSwing(b), null);
   }
 });
+
+test("midnight interrupts an active chain and alternates split and ice barrages", () => {
+  const b = exposed();
+  for (let i = 0; i <= 249; i++) step(b);
+  assert.equal(chainSwing(b)?.warning, false);
+  damageBossPart(b, b.parts[0], 77);
+  assert.equal(krampusPhase(b), 3);
+  const sequence = Array.from({ length: 360 }, () => step(b));
+  assert.equal(chainSwing(b), null);
+  assert.ok(sequence.every(a => !a.chainHit && !a.reindeer));
+  assert.equal(sequence[54].shots.length, 3);
+  for (const { dx, dy } of sequence.flatMap(a => a.shots)) {
+    assert.ok(Math.abs(Math.hypot(dx, dy) - 1) < 0.0001);
+  }
+  assert.deepEqual(sequence.flatMap(a => a.bombs.map(p => p.kind)), ["split", "red", "red", "ice", "red", "red"]);
+});
+
+test("destroyed Krampus stops attacking for all seven seconds of the city finale", () => {
+  const b = exposed();
+  damageBossPart(b, b.parts[0], 132);
+  assert.ok(b.dead);
+  for (let i = 0; i < 420; i++) {
+    assert.deepEqual(step(b), { shots: [], bombs: [], reindeer: false, chainHit: false });
+  }
+  assert.equal(b.deathTicks, 420);
+});

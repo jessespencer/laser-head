@@ -110,6 +110,39 @@ function freeFlight(b: Boss, player: Point, w: number, h: number, attacks: Attac
   }
 }
 
+export const fanAngles = [-0.24, 0, 0.24];
+
+function meltdown(b: Boss, player: Point, attacks: Attacks) {
+  b.midnight ??= b.tick;
+  b.chain = undefined;
+  const age = b.tick - b.midnight;
+  const core = b.parts[0];
+  const t = age % 180;
+  const round = Math.floor(age / 180);
+  if (t === 24) {
+    const { dx, dy } = aim(core, player);
+    core.aimX = dx;
+    core.aimY = dy;
+  }
+  core.charging = t >= 24 && t < 54;
+  if (t === 54) {
+    for (const a of fanAngles) {
+      attacks.shots.push({
+        x: b.x, y: b.y,
+        dx: core.aimX * Math.cos(a) - core.aimY * Math.sin(a),
+        dy: core.aimX * Math.sin(a) + core.aimY * Math.cos(a),
+      });
+    }
+  }
+  // Leave an opening between fans. Intercepting close to the reactor
+  // can chain through the next parcel while it's still in the rack.
+  if (t === 90 || t === 110 || t === 130) {
+    const { dx, dy } = aim(core, player);
+    const kind = t === 90 ? (round % 2 ? "ice" : "split") : "red";
+    attacks.bombs.push({ x: b.x, y: b.y, dx: dx * 3.7, dy: dy * 3.7, kind });
+  }
+}
+
 export function stepKrampus(b: Boss, player: Point, w: number, h: number): Attacks {
   const attacks: Attacks = { shots: [], bombs: [], reindeer: false, chainHit: false };
   if (b.dead) {
@@ -132,6 +165,7 @@ export function stepKrampus(b: Boss, player: Point, w: number, h: number): Attac
   });
   if (b.tick < 120) return attacks;
   if (phase === 1) sleigh(b, player, attacks);
-  else freeFlight(b, player, w, h, attacks);
+  else if (phase === 2) freeFlight(b, player, w, h, attacks);
+  else meltdown(b, player, attacks);
   return attacks;
 }
