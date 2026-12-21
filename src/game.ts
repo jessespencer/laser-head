@@ -1,5 +1,5 @@
 import { drawTrain } from "./train-view";
-import { HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DEPART } from "./train";
+import { HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DEPART, DETACH_DELAY, detach } from "./train";
 import { drawDenverChapter } from "./denver-chapters-view";
 import { drawDenver, drawSnow } from "./denver-view";
 import { drawHolidayBursts } from "./holiday-burst-view";
@@ -107,6 +107,10 @@ let originX = 0,
 
 function release() {
   input.jumpRequested = input.whistleRequested = false;
+  input.jumpHeld = input.whistleHeld = false;
+  releaseSteering();
+}
+function releaseSteering() {
   pointer = undefined;
   input.target = undefined;
 }
@@ -128,14 +132,27 @@ function bindControls() {
     originX = sim.player.x - (e.clientX * CANVAS_W) / innerWidth;
     originY = sim.player.y - (e.clientY * CANVAS_H) / innerHeight;
     steer(e);
-    input.fireRequested = true;
+    if (sim.sector !== 4 || sim.train.detached) input.fireRequested = true;
   };
   canvas.onpointermove = steer;
   canvas.onlostpointercapture = (e) => {
-    if (e.pointerId === pointer) release();
+    if (e.pointerId === pointer) releaseSteering();
   };
-  jump.onclick = () => { input.jumpRequested = true; jump.blur(); };
-  whistle.onclick = () => { input.whistleRequested = true; whistle.blur(); };
+  for (const button of [jump, whistle]) {
+    const held = button === jump ? "jumpHeld" : "whistleHeld";
+    const press = button === jump ? "jumpRequested" : "whistleRequested";
+    button.onpointerdown = e => {
+      if (button.disabled || e.button !== 0) return;
+      button.setPointerCapture(e.pointerId);
+      input[press] = input[held] = true;
+      e.preventDefault();
+    };
+    button.onlostpointercapture = () => { input[held] = false; };
+    button.onclick = e => {
+      if (!e.detail) input[press] = true;
+      button.blur();
+    };
+  }
   bomb.onclick = () => {
     input.bombRequested = true;
     bomb.blur();
@@ -220,7 +237,12 @@ function jumpTo(key: string) {
   sim.sectorFrame = stop >= 0 ? [0, HILLS, CLIMB, SLIDE, TUNNEL, CHASE][stop]
     : key === "k" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
-  if (stop > 0) sim.train.distance = sim.sectorFrame * 3;
+  if (stop > 0) {
+    sim.train.route = sim.sectorFrame;
+    sim.train.distance = sim.sectorFrame * 3;
+    sim.train.speed = 3;
+    if (key === "b") detach(sim);
+  }
   release();
   keys.clear();
   input.fireRequested = input.bombRequested = false;
@@ -262,14 +284,7 @@ function onKeyDown(e: KeyboardEvent) {
   }
   if (e.target instanceof HTMLButtonElement && (key === " " || key === "enter")) return;
   if (key === " " || key.startsWith("arrow")) e.preventDefault();
-  if (sim.sector === 4) {
-    if (key === "w" || key === "arrowup") {
-      input.jumpRequested = sim.sectorFrame - sim.train.tap <= 16;
-      sim.train.tap = input.jumpRequested ? -60 : sim.sectorFrame;
-    }
-    if (key === "h") input.whistleRequested = true;
-    if (key === "j") input.jumpRequested = true;
-  }
+  if (sim.sector === 4 && key === "h") input.whistleRequested = true;
   keys.add(key);
   if (key === " ") input.fireRequested = true;
   if (key === "x") input.bombRequested = true;
@@ -303,15 +318,15 @@ function pauseGame() {
   sim.state.paused = true;
   openIntermission(`<h2>Paused</h2>
     <p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>
-    ${sim.sector === 4
-      ? `<p>Hold fire to lock on. Raise your head to target high enemies. Shoot crates for supplies.</p>
-        <p>Protect the cars for faster bombs, healing and bonus points. Accelerate away from the avalanche.</p>
-        <p class="keys">A/D speed · W/S height<br>Double W or J to jump · H whistle</p>
-        <p class="touch">Drag to steer and fire. Tap Jump for free flight.</p>`
+    ${sim.sector === 4 && !sim.train.detached
+      ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Speed restores steam.</p>
+        <p class="keys">A/D brake or accelerate · S duck<br>Space jump · H whistle</p>
+        <p class="touch">Drag sideways to change speed or down to duck.</p>
+        <p>Detach inside Moffat Tunnel to fly and fire.</p>`
       : sim.sector === 3
       ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Green gifts give 10s of spread fire.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
-    <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
+    <p class="keys">${sim.sector !== 4 || sim.train.detached ? "WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>" : ""}M · Effects &nbsp; N · Music</p>
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
@@ -511,10 +526,14 @@ function loop(now: number) {
   if (running && !bench) {
     const restored = sim.sector === 3 && sim.stageCleared && sim.boss!.deathTicks >= 145;
     const train = sim.sector === 4;
-    jump.hidden = whistle.hidden = !train;
-    jump.disabled = sim.sectorFrame < DEPART || !!sim.train.cooldown;
-    if (train && sim.stageCleared) controls.hidden = true;
-    const quiet = train && sim.sectorFrame >= TUNNEL && sim.sectorFrame < CHASE;
+    const quiet = train && sim.train.route >= TUNNEL && !sim.train.detached;
+    jump.hidden = !train || sim.train.detached;
+    whistle.hidden = jump.hidden || quiet;
+    if (quiet && pointer !== undefined) releaseSteering();
+    const labelJump = quiet ? "Detach" : "Jump";
+    if (jump.textContent !== labelJump) jump.textContent = labelJump;
+    jump.disabled = sim.train.route < DEPART || (quiet && sim.train.wait < DETACH_DELAY);
+    if (train) controls.hidden = sim.stageCleared;
     if ((!sim.stageCleared || restored) && !quiet)
       scoreMusic(sim.sector, !!sim.boss || !!sim.train.phase, state.multiplier, restored);
     const disabled = !bombReady(sim);

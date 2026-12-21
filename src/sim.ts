@@ -1,4 +1,4 @@
-import { createTrain, stepTrain, DEPART, type Train } from "./train";
+import { createTrain, stepTrain, DEPART, TUNNEL, type Train } from "./train";
 import { createKrampus, stepKrampus } from "./krampus";
 import { advanceOrnaments, intercept, launchOrnament, type Ornament } from "./barrage";
 import { createDenver, spawnReindeer, hitDenverUnit, stepDenver, type Denver, type DenverUnit } from "./denver";
@@ -103,6 +103,8 @@ export interface SimInput {
   /** A fire tap since the last tick, so a quick press between ticks still shoots. */
   fireRequested: boolean;
   bombRequested?: boolean;
+  jumpHeld?: boolean;
+  whistleHeld?: boolean;
   jumpRequested?: boolean;
   whistleRequested?: boolean;
   target?: { x: number; y: number };
@@ -139,7 +141,7 @@ export interface Detonator {
 }
 
 export function bombReady(sim: Sim) {
-  return !sim.stageCleared && (sim.sector !== 4 || sim.sectorFrame >= DEPART) && (sim.bomb ? sim.bomb.fuse > 0 : sim.bombCharge === BOMB_CAPACITY);
+  return !sim.stageCleared && (sim.sector !== 4 || sim.train.detached || (sim.train.route >= DEPART && sim.train.route < TUNNEL)) && (sim.bomb ? sim.bomb.fuse > 0 : sim.bombCharge === BOMB_CAPACITY);
 }
 
 export interface Sim {
@@ -300,7 +302,7 @@ export function stepSim(sim: Sim, input: SimInput) {
   sim.sectorFrame++;
   if (sim.sector === 4) {
     sim.chainNotices = sim.chainNotices.filter(n => --n.life > 0);
-    stepTrain(sim, input, !!activate, { stepBomb, damagePlayer, recordKill });
+    stepTrain(sim, input, !!activate, { stepWeapons, stepBomb, damagePlayer, recordKill, chargeBomb, offerHeart });
     updateParticles();
     updateBlastRings();
     updateShake();
@@ -480,69 +482,7 @@ export function stepSim(sim: Sim, input: SimInput) {
   }
   updateEnemyShots();
 
-  // Power-up. Cores are dropped by dying enemies; this only carries the one on
-  // the field and checks whether the player reached it.
-  updatePowerUp(state.frame);
-  const collected = checkPowerUpCollision(player);
-  if (collected) {
-    const next = applyPickup(state.powerTier, state.powerTimer, collected);
-    state.powerTier = next.tier;
-    state.powerTimer = next.timer;
-    // High-water mark for the run: the next core offers the rung above this,
-    // whether or not this power is still running when that core drops.
-    if (tierRank(collected) > tierRank(state.peakTier)) state.peakTier = collected;
-    playSound("pickup");
-    sim.chainNotices.push({
-      x: player.x,
-      y: player.y,
-      life: 90,
-      text: `${POWER_TIERS[next.tier].label} ONLINE`,
-    });
-  }
-  if (state.powerTimer > 0) {
-    state.powerTimer--;
-    player.firing = true;
-    if (state.powerTimer === 0) state.powerTier = null;
-  }
-
-  if (!sim.stageCleared) {
-    updateHeart(sim);
-    stepBomb(sim, !!activate);
-  }
-
-  // Immediate first shot, then a steady stream while held.
-  if (sim.shotCooldown > 0) sim.shotCooldown--;
-  if (!sim.stageCleared && (firing || input.fireRequested) && sim.shotCooldown === 0) {
-    const [leftEye, rightEye] = getEyePositions(player);
-    // Only plasma swaps the projectile; overdrive fires a hotter normal beam.
-    const plasma = state.powerTier === "plasma";
-    const hot = state.powerTier === "overdrive";
-    const spawn = plasma
-      ? (x: number, y: number, vy = 0) => spawnUltraLaser(x, y, vy)
-      : (x: number, y: number, vy = 0) => spawnLaser(x, y, vy, hot);
-    sim.flash = 3;
-    playSound(state.powerTier ?? "laser");
-    spawn(leftEye.x, leftEye.y - 5);
-    spawn(rightEye.x, rightEye.y + 5);
-    if (sim.spreadTimer > 0) {
-      spawn(leftEye.x, leftEye.y, -5);
-      spawn(rightEye.x, rightEye.y, 5);
-    }
-    sim.shotCooldown = state.powerTier ? POWER_TIERS[state.powerTier].fireRate : FIRE_RATE;
-  }
-  input.fireRequested = false;
-  updateLasers();
-  updateUltraLasers();
-
-  // Combo timer
-  if (state.comboTimer > 0) {
-    state.comboTimer--;
-    if (state.comboTimer <= 0) {
-      state.combo = 0;
-      state.multiplier = 1;
-    }
-  }
-
+  stepWeapons(sim, input, firing, !!activate);
   const enemies = getEnemies();
   resolveShots(sim, getLasers(), false);
   resolveShots(sim, getUltraLasers(), true);
@@ -1007,4 +947,71 @@ function damagePlayer(sim: Sim) {
   triggerShake(15);
   spawnExplosion(player.x, player.y, "#ff7038");
   if (state.lives <= 0) state.gameOver = true;
+}
+
+// Both open skies and Moffat Tunnel use the same flight weapons.
+function stepWeapons(sim: Sim, input: SimInput, firing: boolean, activate: boolean) {
+  const { state, player } = sim;
+  // Power-up. Cores are dropped by dying enemies; this only carries the one on
+  // the field and checks whether the player reached it.
+  updatePowerUp(state.frame);
+  const collected = checkPowerUpCollision(player);
+  if (collected) {
+    const next = applyPickup(state.powerTier, state.powerTimer, collected);
+    state.powerTier = next.tier;
+    state.powerTimer = next.timer;
+    // High-water mark for the run: the next core offers the rung above this,
+    // whether or not this power is still running when that core drops.
+    if (tierRank(collected) > tierRank(state.peakTier)) state.peakTier = collected;
+    playSound("pickup");
+    sim.chainNotices.push({
+      x: player.x,
+      y: player.y,
+      life: 90,
+      text: `${POWER_TIERS[next.tier].label} ONLINE`,
+    });
+  }
+  if (state.powerTimer > 0) {
+    state.powerTimer--;
+    player.firing = true;
+    if (state.powerTimer === 0) state.powerTier = null;
+  }
+
+  if (!sim.stageCleared) {
+    updateHeart(sim);
+    stepBomb(sim, !!activate);
+  }
+
+  // Immediate first shot, then a steady stream while held.
+  if (sim.shotCooldown > 0) sim.shotCooldown--;
+  if (!sim.stageCleared && (firing || input.fireRequested) && sim.shotCooldown === 0) {
+    const [leftEye, rightEye] = getEyePositions(player);
+    // Only plasma swaps the projectile; overdrive fires a hotter normal beam.
+    const plasma = state.powerTier === "plasma";
+    const hot = state.powerTier === "overdrive";
+    const spawn = plasma
+      ? (x: number, y: number, vy = 0) => spawnUltraLaser(x, y, vy)
+      : (x: number, y: number, vy = 0) => spawnLaser(x, y, vy, hot);
+    sim.flash = 3;
+    playSound(state.powerTier ?? "laser");
+    spawn(leftEye.x, leftEye.y - 5);
+    spawn(rightEye.x, rightEye.y + 5);
+    if (sim.spreadTimer > 0) {
+      spawn(leftEye.x, leftEye.y, -5);
+      spawn(rightEye.x, rightEye.y, 5);
+    }
+    sim.shotCooldown = state.powerTier ? POWER_TIERS[state.powerTier].fireRate : FIRE_RATE;
+  }
+  input.fireRequested = false;
+  updateLasers();
+  updateUltraLasers();
+
+  // Combo timer
+  if (state.comboTimer > 0) {
+    state.comboTimer--;
+    if (state.comboTimer <= 0) {
+      state.combo = 0;
+      state.multiplier = 1;
+    }
+  }
 }

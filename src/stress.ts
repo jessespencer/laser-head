@@ -1,4 +1,4 @@
-import { SLIDE, TUNNEL } from "./train";
+import { TUNNEL, DETACH_DELAY, railDistance, bossPart } from "./train";
 import { particleCount } from "./effects";
 import { summarize, type Summary } from "./frame-stats";
 import { getEnemies, spawnMine, spawnRandomEnemy, spawnWave } from "./enemies";
@@ -107,11 +107,26 @@ export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: nu
   if (scene === "sector4") {
     const t = sim.train;
     input.keys.clear();
-    input.keys.add(" ");
-    if (t.vent && t.duck) input.keys.add("s");
-    else if (t.vent || t.targets.some(u => u.y < sim.player.y - 128)) input.keys.add("w");
-    if (sim.sectorFrame >= SLIDE && sim.sectorFrame < TUNNEL) input.keys.add("d");
-    if (sim.sectorFrame % 400 === 355) input.bombRequested = true;
+    if (t.detached) {
+      input.keys.add(" ");
+      const goal = t.targets.find(bossPart) ?? t.targets.find((u) => u.x > sim.player.x);
+      if (goal && Math.abs(goal.y - sim.player.y) > 5) input.keys.add(goal.y < sim.player.y ? "w" : "s");
+      if (t.phaseAge % 360 === 140) input.bombRequested = true;
+    } else if (t.route >= TUNNEL) {
+      input.jumpRequested = t.wait >= DETACH_DELAY;
+    } else {
+      const next = t.hazards.find((h) => !h.cleared && railDistance(t, h) > -100);
+      if (next) {
+        const d = railDistance(t, next);
+        if (d < 420 || t.slide) input.keys.add("d");
+        if (["eagle", "icicle"].includes(next.kind)) input.keys.add("s");
+        else if (["goat", "boarder"].includes(next.kind)) input.whistleRequested = d < 175 && !t.whistle;
+        else if (d < (next.kind === "leap" ? 144 : 93)) {
+          input.jumpRequested = !t.jump && d > 0;
+          input.keys.add(" ");
+        }
+      }
+    }
     return;
   }
   if (scene === "swarm") flood(sim, tick);
@@ -154,7 +169,7 @@ function sample(hash: number, sim: Sim): number {
   }
   if (sim.sector === 4) {
     const t = sim.train;
-    for (const n of [t.phase, t.distance, t.finish, t.vent, t.bonus, ...t.cars.map(c => c.hp)])
+    for (const n of [t.phase, t.distance, t.finish, t.height, t.route, t.steam, t.bonus, ...t.cars.map(c => c.hp)])
       hash = fnv1a(hash, n);
     for (const u of t.targets) {
       hash = fnv1a(hash, u.x);
@@ -189,7 +204,7 @@ export function runScene(options: SceneOptions): SceneResult {
 
       digest = sample(digest, sim);
       peak.enemies = Math.max(peak.enemies, getEnemies().length + sim.denver.units.length + sim.ornaments.length + sim.train.targets.length);
-      peak.lasers = Math.max(peak.lasers, getLasers().length + getUltraLasers().length + sim.train.beams.length);
+      peak.lasers = Math.max(peak.lasers, getLasers().length + getUltraLasers().length);
       peak.enemyShots = Math.max(peak.enemyShots, enemyShotCount());
       peak.particles = Math.max(peak.particles, particleCount());
       options.onTick?.(sim, tick);

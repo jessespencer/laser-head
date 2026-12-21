@@ -4,7 +4,7 @@ import { snowfall } from "./denver-snow-view";
 import { glow, rect, layer, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
 import { mulberry32 } from "./rng";
-import { scale, platformY, track, clamp, mix, HILLS, CLIMB, SLIDE, TUNNEL, type Train } from "./train";
+import { scale, platformY, track, gapWidth, railDistance, clamp, mix, HILLS, CLIMB, SLIDE, TUNNEL, type Train } from "./train";
 
 const ink = "#0a1029", frost = "#cff7ff", gold = "#ffcf78";
 const mod = (n: number, p: number) => ((n % p) + p) % p;
@@ -182,7 +182,8 @@ function tunnel(c: Context, d: number) {
 }
 
 function avalanche(c: Context, t: Train, f: number) {
-  const edge = W * (0.103 + t.pressure * 0.21 + 0.018 * Math.sin(f / 26)) * clamp((f - SLIDE) / 110);
+  const tail = W * t.cab - t.cars.filter(car => car.hp).length * 80 * scale();
+  const edge = (mix(0, tail, t.pressure) + 9 * Math.sin(f / 26)) * clamp((f - SLIDE) / 110);
   for (let i = 0; i < 6; i++) {
     const age = mod(f + i * 40, 210) / 210;
     c.save();
@@ -207,6 +208,16 @@ function rails(c: Context, t: Train, d: number, bridge: boolean) {
   c.save();
   c.scale(s, s);
   const w = W / s, h = H / s;
+  c.beginPath();
+  c.rect(0, 0, w, h);
+  for (const hazard of t.hazards) {
+    const span = gapWidth(hazard.kind);
+    const x = w * t.cab + railDistance(t, hazard);
+    if (!span || x < -span || x > w + span) continue;
+    bridge = true;
+    c.rect(x - span / 2, 0, span, h);
+  }
+  c.clip("evenodd");
   const rail = (x: number) => track(t, x * s) / s;
   for (let x = -mod(d, 120); x < w + 1; x += 120) {
     const y = rail(x);

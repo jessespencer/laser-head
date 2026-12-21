@@ -90,11 +90,11 @@ function showUploadScreen() {
         </div>
       </div>
       <footer class="keys">
-        <span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Fire</span>
+        <span id="move-keys"></span><span id="action-keys"></span>
         <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> Pause</span>
         <span><kbd>Esc</kbd> Menu</span>
       </footer>
-      <footer class="touch">Drag to move and fire · Tap Bomb to launch</footer>
+      <footer class="touch" id="touch-help"></footer>
       <dialog id="scores-dialog" aria-labelledby="board-title">
         <h2 id="board-title">Top heads</h2>
         <div id="leaderboard">Play a round to set the first score.</div>
@@ -180,9 +180,21 @@ function showUploadScreen() {
   });
 
   const start = document.getElementById("play-btn")!;
+  function showControls() {
+    const train = startingLevel === 4;
+    document.getElementById("move-keys")!.innerHTML = train
+      ? "<kbd>A/D</kbd> Speed <kbd>S</kbd> Duck" : "<kbd>WASD</kbd> Move";
+    document.getElementById("action-keys")!.innerHTML = train
+      ? "<kbd>Space</kbd> Jump <kbd>H</kbd> Whistle" : "<kbd>Space</kbd> Fire";
+    document.getElementById("touch-help")!.textContent = train
+      ? "Drag sideways for speed or down to duck · Hold Jump to leap"
+      : "Drag to move and fire · Tap Bomb to launch";
+  }
+  showControls();
   for (const option of uploadScreen.querySelectorAll<HTMLInputElement>('input[name="level"]')) {
     option.onchange = () => {
       startingLevel = Number(option.value) as Sim["sector"];
+      showControls();
     };
     option.onkeydown = (event) => {
       if (event.key === "Enter" && !event.repeat) start.click();

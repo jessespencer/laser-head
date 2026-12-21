@@ -1,4 +1,4 @@
-import { CANVAS_W as W, CANVAS_H as H } from "./types";
+import { CANVAS_W as W } from "./types";
 import { drawPlayer } from "./player-view";
 import { rect, glow, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
@@ -40,12 +40,11 @@ function steam(c: Context, x: number, y: number, frame: number, burst: boolean, 
 function car(c: Context, t: Train, i: number, f: number) {
   const at = carriage(t, i), car = t.cars[i];
   if (at.x < -90) return;
-  const s = scale(), y = track(t, at.x);
+  const s = scale(), y = track(t, at.x) - car.height * s;
   c.save();
   c.translate(at.x, y);
-  c.rotate(Math.atan2(track(t, at.x + 24) - y, 24));
+  c.rotate(Math.atan2(track(t, at.x + 24) - track(t, at.x), 24));
   c.scale(s, s);
-  rect(c, steel, 33, -15, 19, 5);
   rect(c, ink, -39, -50, 78, 40);
   rect(c, [teal, rust, "#465684"][i], -37, -47, 74, 33);
   rect(c, ice, -37, -51, 74, 4);
@@ -74,8 +73,8 @@ function car(c: Context, t: Train, i: number, f: number) {
   c.restore();
 }
 
-function engine(c: Context, t: Train, f: number, ghost = false, ally = false) {
-  const paint = ghost ? "#30243f" : ally ? teal : red;
+function engine(c: Context, t: Train, f: number, ghost = false) {
+  const paint = ghost ? "#30243f" : red;
   const trim = ghost ? "#ff5535" : gold;
   steam(c, 59, -76, f, !!t.whistle && !ghost, ghost);
   if (t.whistle && !ghost) steam(c, 23, -65, f * 2, true, false);
@@ -107,7 +106,7 @@ function engine(c: Context, t: Train, f: number, ghost = false, ally = false) {
   for (let i = -34; i < 84; i += 9) rect(c, sun, i, -23, 2, 2);
   for (let i = 0; i < 7; i++) {
     rect(c, ink, 77, -23 + i * 3, 13 + i * 2, 4);
-    rect(c, t.plow && !ghost ? ice : paint, 80 + i * 2, -22 + i * 3, 8, 3);
+    rect(c, t.speed >= 3.8 && !ghost ? ice : paint, 80 + i * 2, -22 + i * 3, 8, 3);
     if (ghost) rect(c, "#ffdfba", 81 + i * 2, -22 + i * 3, 7 - i % 3 * 2, 2);
   }
   const angle = t.distance / 14;
@@ -146,7 +145,9 @@ function engine(c: Context, t: Train, f: number, ghost = false, ally = false) {
 }
 export function drawEngines(c: Context, sim: Sim) {
   const { train: t, sectorFrame: f, player: p } = sim;
-  const s = scale(), x = W * t.cab, y = track(t, x);
+  const s = scale(),
+    x = W * t.cab,
+    y = track(t, x) - t.height * s;
   if (t.phase && t.finish < 105) {
     const b = phantom(t);
     c.save();
@@ -171,30 +172,46 @@ export function drawEngines(c: Context, sim: Sim) {
       }
     }
   }
-  if (t.escort) {
-    c.save(); c.translate(W * 0.18, H * 0.54); c.scale(s * 0.8, s * 0.8);
-    engine(c, t, f, false, true);
-    c.restore();
+  // Articulated couplers stretch between the changing heights of the coaches.
+  let frontX = x - 34 * s,
+    frontY = y - 19 * s;
+  for (const [i, coach] of t.cars.entries()) {
+    if (!coach.hp) continue;
+    const pos = carriage(t, i);
+    const tailX = pos.x + 34 * s,
+      tailY = pos.y + 21 * s;
+    const count = Math.ceil(Math.hypot(tailX - frontX, tailY - frontY) / (5 * s));
+    for (let j = 0; j < count; j++) {
+      const px = frontX + ((tailX - frontX) * j) / count;
+      const py = frontY + ((tailY - frontY) * j) / count;
+      rect(c, ink, px - 4 * s, py - 4 * s, 8 * s, 8 * s);
+      rect(c, j % 2 ? gold : steel, px - 2 * s, py - 2 * s, 4 * s, 4 * s);
+    }
+    frontX = pos.x - 34 * s;
+    frontY = tailY;
+  }
+  if (t.sparks && !reducedMotion.matches) {
+    for (let i = 0; i < 15; i++) {
+      const age = (14 - t.sparks) / 14;
+      const sx = x + (i * 7 - age * (80 + ((i * 23) % 75))) * s;
+      const sy = track(t, sx) - Math.sin(age * Math.PI) * (6 + i * 2) * s;
+      rect(c, i % 2 ? sun : gold, sx, sy, 6 * s, 2 * s);
+    }
   }
   for (let i = 2; i >= 0; i--) car(c, t, i, f);
   c.save();
   c.translate(x, y);
-  c.rotate(Math.atan2(track(t, x + 42) - y, 42));
+  c.rotate(Math.atan2(track(t, x + 42) - track(t, x), 42));
   c.scale(s, s);
   engine(c, t, f);
   c.restore();
   if (sim.damageImmunity && f > 130 && f % 8 < 4) glow(c, "#75ebffaa", p.x, p.y, p.width);
-  if (t.lift > 0.25 && !t.jump && !t.finish) {
-    const top = p.y + 17 * s, height = Math.max(0, y - 56 * s - top);
-    rect(c, ink, x - 8 * s, top, 16 * s, height + 4);
-    rect(c, steel, x - 5 * s, top, 10 * s, height);
-    for (let j = 2; j < height; j += 6 * s) rect(c, gold, x - 6 * s, top + j, 12 * s, 2 * s);
-    rect(c, red, x - 16 * s, top, 32 * s, 4 * s);
-  }
   drawPlayer(c, sim);
   if (t.finish > 292) {
     const u = p.width / 30;
-    c.save(); c.translate(p.x, p.y); c.scale(u, u);
+    c.save();
+    c.translate(p.x, p.y);
+    c.scale(u, u);
     rect(c, ink, -14, -4, 28, 8);
     for (const a of [-11, 1]) {
       rect(c, "#f58c31", a, -3, 10, 7);

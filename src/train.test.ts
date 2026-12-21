@@ -1,9 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSim, startNextLevel, stepSim, BOMB_CAPACITY, FUSE_TICKS, type Sim, type SimInput } from "./sim.ts";
+import {
+  createSim,
+  startNextLevel,
+  stepSim,
+  BOMB_CAPACITY,
+  FUSE_TICKS,
+  type Sim,
+  type SimInput,
+} from "./sim.ts";
+import { getLasers, getUltraLasers } from "./laser.ts";
 import { setCanvasSize } from "./types.ts";
 import { runScene } from "./stress.ts";
-import { ARRIVAL, CAR_BONUS, CHASE, DEPART, SLIDE, TUNNEL, scale, track } from "./train.ts";
+import { ARRIVAL, CAR_BONUS, CHASE, DEPART, SLIDE, TUNNEL, DETACH_DELAY, detach } from "./train.ts";
 
 const input = (...keys: string[]): SimInput => ({ keys: new Set(keys), fireRequested: false });
 
@@ -11,6 +20,8 @@ function ride(frame = 0) {
   setCanvasSize(1280, 720);
   const sim = createSim({} as HTMLImageElement, 4);
   sim.sectorFrame = frame;
+  sim.train.route = frame;
+  if (frame >= DEPART) sim.train.speed = 3;
   return sim;
 }
 
@@ -49,27 +60,40 @@ test("boarding consumes one-shot inputs and pausing stops movement and attacks",
   advance(s, DEPART + 1, controls);
   assert.equal(s.train.jump, 0);
   assert.equal(s.bomb, null);
-  assert.equal(s.train.targets[0].kind, "bandit");
+  assert.equal(getLasers().length, 0);
   s.state.paused = true;
   const frozen = structuredClone(s);
   advance(s, 90, input("d", " "));
   assert.deepEqual(s, frozen);
 });
 
-test("jumping allows free flight before the head returns to the cab on a cooldown", () => {
-  const s = ride();
-  advance(s, DEPART);
-  stepSim(s, { ...input("w"), jumpRequested: true });
-  advance(s, 38, input("w", "d"));
-  assert.ok(s.player.y < 300);
-  assert.ok(s.player.x > 600);
-  advance(s, 110);
-  assert.equal(s.train.jump, 0);
-  assert.equal(s.player.x, s.train.cab * 1280);
-  const seat = track(s.train, s.player.x) - 64 * scale();
-  assert.ok(Math.abs(s.player.y - seat) < 0.01);
+test("Space jumps the engine, then each coach, without shooting", () => {
+  const s = ride(DEPART);
+  const controls = { ...input(" "), fireRequested: true };
+  advance(s, 24, controls);
+  assert.ok(s.train.height > 90);
+  assert.equal(s.train.cars[0].height, 0);
+  assert.equal(s.train.steam, 70);
+  advance(s, 20, controls);
+  assert.ok(s.train.cars[0].height > 0);
+  assert.equal(s.train.cars[1].height, 0);
+  advance(s, 100, controls);
+  assert.equal(s.train.height, 0);
+  assert.ok(s.train.cars.every((c) => c.height === 0));
+  assert.equal(getLasers().length + getUltraLasers().length, 0);
+  assert.equal(s.player.firing, false);
+});
+
+test("a tap uses less steam, and even an empty boiler permits a basic hop", () => {
+  const s = ride(DEPART);
   stepSim(s, { ...input(), jumpRequested: true });
+  assert.equal(s.train.steam, 85);
+  advance(s, 45);
   assert.equal(s.train.jump, 0);
+  s.train.steam = 0;
+  advance(s, 14, { ...input(), fireRequested: true });
+  assert.ok(s.train.height > 35);
+  assert.equal(s.train.steam, 0);
 });
 
 test("a ski bomb launches, bursts early, scatters gear and consumes the charge", () => {
@@ -84,53 +108,130 @@ test("a ski bomb launches, bursts early, scatters gear and consumes the charge",
   assert.equal(s.train.burst, null);
 });
 
-test("a third whistle scares away a mountain goat", () => {
-  const s = ride(1293);
-  for (let i = 0; i < 3; i++) {
-    stepSim(s, { ...input(), whistleRequested: true });
-    advance(s, 18);
-  }
-  assert.equal(s.train.targets.some(u => u.kind === "goat"), false);
-  assert.ok(s.chainNotices.some(n => n.text === "SPOOKED!"));
+test("a bomb clears timber before the locomotive reaches it", () => {
+  const s = ride(450);
+  stepSim(s, { ...input(), bombRequested: true });
+  advance(s, 105);
+  assert.ok(s.train.hazards[0].broken);
+  assert.equal(s.state.lives, 8);
+  assert.equal(s.state.kills, 1);
 });
 
-test("the warning gives the driver time to rise or duck before steam hits", () => {
-  for (const [frame, key] of [[815, "w"], [1290, "s"]] as const) {
-    const s = ride(frame - 1);
-    advance(s, 95);
-    assert.equal(s.state.lives, 8);
-    advance(s, 1);
-    assert.equal(s.state.lives, 7);
-    const safe = ride(frame - 1);
-    advance(safe, 96, input(key));
-    assert.equal(safe.state.lives, 8);
-  }
-});
-
-test("accelerating escapes the avalanche and tunnel entry clears surface threats", () => {
-  const s = ride(SLIDE - 1);
-  advance(s, 150, input("a"));
-  const pressure = s.train.pressure;
-  assert.ok(pressure > 0.4);
-  advance(s, 300, input("d", " "));
-  assert.ok(s.train.pressure < pressure);
-  s.sectorFrame = TUNNEL - 1;
+test("dragging and holding the touch controls drive the train without firing", () => {
+  const s = ride(DEPART);
   stepSim(s, input());
-  assert.equal(s.train.targets.length, 0);
+  const control = { ...input(), target: { x: s.player.x + 150, y: s.player.y + 90 } };
+  advance(s, 30, control);
+  assert.ok(s.train.duck);
+  assert.ok(s.train.speed > 4);
+  advance(s, 20, { ...control, jumpHeld: true, jumpRequested: true });
+  assert.ok(s.train.height > 90);
+  assert.equal(s.train.steam, 70);
+  assert.equal(getLasers().length, 0);
 });
 
-test("losing a coach leaves the surviving cars coupled and the engine playable", () => {
-  const s = ride(375);
-  s.train.cars[0].hp = 1;
-  advance(s, 275);
-  assert.equal(s.train.cars[0].hp, 0);
-  assert.ok(s.train.cars[0].lost > 0);
-  assert.ok(s.train.cars[1].offset < 160);
-  assert.equal(s.state.gameOver, false);
+test("a whistle scares goats and a sustained blast clears bandits", () => {
+  for (const [at, held, steam] of [
+    [1220, false, 90],
+    [2310, true, 40],
+  ] as const) {
+    const s = ride(at - 85);
+    advance(s, 32, { ...input(), whistleHeld: held, whistleRequested: true });
+    assert.ok(s.train.hazards.find((h) => h.at === at)?.broken);
+    assert.equal(s.train.steam, steam);
+    assert.equal(s.state.kills, 1);
+  }
+});
+
+test("ducking clears icicles but does not clear a broken rail", () => {
+  const s = ride(985);
+  advance(s, 12, input("s"));
+  assert.equal(s.state.lives, 8);
+  const fall = ride(761);
+  advance(fall, 25, input("s"));
+  assert.equal(fall.state.lives, 7);
+  const hop = ride(761);
+  advance(hop, 45, { ...input(), jumpRequested: true });
+  assert.equal(hop.state.lives, 8);
+});
+
+test("a falling rock hits at cruise and misses a braking or accelerating cab", () => {
+  for (const key of ["", "a", "d"]) {
+    const s = ride(1779);
+    while (s.train.route < 1913) stepSim(s, input(key));
+    assert.equal(s.state.lives, key ? 8 : 7);
+  }
+});
+
+test("accelerating outruns the avalanche while braking loses the rear car first", () => {
+  const fast = ride(SLIDE);
+  advance(fast, 240, input("d"));
+  const slow = ride(SLIDE);
+  advance(slow, 240, input("a"));
+  assert.ok(fast.train.route > slow.train.route);
+  assert.deepEqual(
+    fast.train.cars.map((c) => c.hp),
+    [3, 3, 3],
+  );
+  assert.deepEqual(
+    slow.train.cars.map((c) => c.hp),
+    [3, 3, 0],
+  );
+  assert.equal(slow.state.gameOver, false);
+});
+
+test("tunnel waits for an explicit detach, consuming the jump held on entry", () => {
+  for (const touch of [true, false]) {
+    const s = ride(TUNNEL - 2);
+    const held = { ...input(" "), jumpHeld: true, fireRequested: true };
+    advance(s, DETACH_DELAY + 250, held);
+    assert.equal(s.train.detached, false);
+    assert.equal(s.train.route, TUNNEL);
+    assert.equal(s.train.targets.length, 0);
+    assert.equal(getLasers().length, 0);
+    stepSim(s, { ...input(), jumpRequested: touch, fireRequested: !touch });
+    assert.equal(s.train.detached, true);
+    assert.equal(getLasers().length, 0);
+  }
+});
+
+test("detached eyes match level one positions, rate, speed and powered shots", () => {
+  setCanvasSize(1280, 720);
+  function volley(level: 1 | 4, tier: Sim["state"]["powerTier"]) {
+    const s = createSim({} as HTMLImageElement, level);
+    if (level === 4) {
+      s.train.route = TUNNEL;
+      detach(s);
+    }
+    s.player.x = 215;
+    s.player.y = 380;
+    s.player.eyeOffsets = [-0.29, 0.18];
+    s.state.powerTier = tier;
+    s.state.powerTimer = tier ? 60 : 0;
+    s.spreadTimer = tier ? 30 : 0;
+    advance(s, 17, input(" ", "w"));
+    return structuredClone([getLasers(), getUltraLasers(), s.shotCooldown, s.player.glowIntensity]);
+  }
+  for (const tier of [null, "overdrive", "plasma"] as const) {
+    const expected = volley(1, tier);
+    assert.deepEqual(volley(4, tier), expected);
+  }
+});
+
+test("a bat above the firing lane is untouched even after the volley passes", () => {
+  const s = ride(TUNNEL);
+  detach(s);
+  s.player.y = 620;
+  advance(s, 90, input(" "));
+  assert.equal(s.train.targets.length, 3);
+  assert.equal(s.state.kills, 0);
+  assert.ok(getLasers().some((l) => l.x > s.train.targets[0].x));
+  assert.ok(getLasers().every((l) => l.vy === 0 && Math.abs(l.y - 620) === 5));
 });
 
 test("the head-on collision ends a run when time expires before the core breaks", () => {
   const s = ride(CHASE - 1);
+  detach(s);
   stepSim(s, input());
   s.train.phase = 3;
   s.train.phaseAge = 899;
@@ -142,7 +243,10 @@ test("the head-on collision ends a run when time expires before the core breaks"
 });
 
 test("the full ride beats all three Phantom phases and pays the arrival bonus exactly once", () => {
-  for (const [width, height] of [[1280, 720], [520, 926]]) {
+  for (const [width, height] of [
+    [1280, 720],
+    [520, 926],
+  ]) {
     const phases = new Set<number>();
     let bonus = 0;
     let arrivalScore = 0;
@@ -156,7 +260,7 @@ test("the full ride beats all three Phantom phases and pays the arrival bonus ex
         if (!arrivalScore) arrivalScore = s.state.score;
         assert.equal(s.state.score, arrivalScore);
         bonus = s.train.bonus;
-        assert.equal(bonus, s.train.cars.filter(c => c.hp).length * CAR_BONUS);
+        assert.equal(bonus, s.train.cars.filter((c) => c.hp).length * CAR_BONUS);
         finish = s.train.finish;
       },
     });

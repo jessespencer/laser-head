@@ -1,15 +1,17 @@
 import { CANVAS_H as H, CANVAS_W as W } from "./types";
 import type { Sim } from "./sim";
-import { getEyePositions } from "./player";
+import { drawLasers, drawUltraLasers } from "./laser";
+import { drawEnemyShots } from "./enemy-shots";
+import { drawPowerUp } from "./powerup-view";
 import { drawHUD } from "./hud";
 import { drawBlastRings, drawParticles } from "./effects";
-import { drawDetonator } from "./ordnance-view";
+import { drawDetonator, drawHealthDrop } from "./ordnance-view";
 import { rect, type Context } from "./denver-sky-view";
 import { snowfall } from "./denver-snow-view";
 import { landscapeView } from "./train-landscape-view";
-import { drawEngines, disc } from "./locomotive-view";
+import { drawEngines } from "./locomotive-view";
 import { drawRaiders } from "./train-enemies-view";
-import { exposed, scale, track, clamp, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DEPART, type Train } from "./train";
+import { exposed, clamp, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DETACH_DELAY, railDistance, type Train } from "./train";
 import { reducedMotion } from "./flatirons-view";
 
 const cream = "#ffe5a1", aqua = "#91fbff", panel = "#070c28ed";
@@ -62,14 +64,23 @@ function powderBurst(c: Context, burst: NonNullable<Train["burst"]>) {
 }
 
 function instruments(c: Context, sim: Sim) {
-  const { sectorFrame: f, train: t } = sim;
-  const mid = W / 2, touch = matchMedia("(pointer: coarse)").matches;
+  const t = sim.train,
+    f = t.route;
+  const mid = W / 2,
+    touch = matchMedia("(pointer: coarse)").matches;
   if (t.finish) {
     if (t.finish > 185) {
       c.globalAlpha = clamp((t.finish - 185) / 36);
       rect(c, panel, 0, H * 0.21 - 47, W, 91);
       label(c, "WINTER PARK", mid, H * 0.21 - 4, 32, cream);
-      label(c, t.cars.filter(car => car.hp).length + " CARS SAVED   +" + t.bonus, mid, H * 0.21 + 26, 16, aqua);
+      label(
+        c,
+        t.cars.filter((car) => car.hp).length + " CARS SAVED   +" + t.bonus,
+        mid,
+        H * 0.21 + 26,
+        16,
+        aqua,
+      );
     }
     return;
   }
@@ -82,41 +93,94 @@ function instruments(c: Context, sim: Sim) {
     label(c, "UNION STATION  >  WINTER PARK", mid, y + 24, 15, aqua);
     return;
   }
-  const chapter = f < HILLS ? "ALL ABOARD" : f < CLIMB ? "FOOTHILLS" : f < SLIDE ? "THE CLIMB"
-    : f < TUNNEL ? "AVALANCHE!" : f < CHASE ? "MOFFAT TUNNEL" : "PHANTOM EXPRESS";
+  const chapter =
+    f < HILLS
+      ? "ALL ABOARD"
+      : f < CLIMB
+        ? "FOOTHILLS"
+        : f < SLIDE
+          ? "THE CLIMB"
+          : f < TUNNEL
+            ? "AVALANCHE!"
+            : f < CHASE
+              ? "MOFFAT TUNNEL"
+              : "PHANTOM EXPRESS";
   const title = t.phase === 3 ? "COLLISION IN " + Math.ceil((900 - t.phaseAge) / 60) : chapter;
-  const danger = t.phase === 3 || f >= SLIDE && f < TUNNEL;
+  const danger = t.phase === 3 || (f >= SLIDE && f < TUNNEL);
   const width = Math.min(W - 205, 275);
   rect(c, panel, mid - width / 2, 65, width, 28);
   label(c, title, mid, 84, 13, danger ? "#ff9076" : aqua, width - 14);
   if (t.phase) {
-    const parts = t.targets.filter(u => ["wheel", "core", "furnace"].includes(u.kind));
+    const parts = t.targets.filter((u) => ["wheel", "core", "furnace"].includes(u.kind));
     const hp = parts.reduce((n, u) => n + u.hp, 0);
     rect(c, panel, mid - width / 2, 93, width, 11);
-    rect(c, "#ff5456", mid - width / 2 + 5, 94, (width - 10) * hp / [1, 58, 38, 55][t.phase], 6);
+    rect(c, "#ff5456", mid - width / 2 + 5, 94, ((width - 10) * hp) / [1, 40, 42, 64][t.phase], 6);
   }
-  const power = t.escort ? "ESCORT" : t.railgun ? "RAILGUN" : t.plow ? "PLOW" : t.steam ? "STEAM" : "";
-  const status = power || (t.hook ? "HOOKED" : t.jump ? "FLY" : t.cooldown ? "JUMP " + Math.ceil(t.cooldown / 60) : "JUMP OK");
-  rect(c, panel, 0, 65, 100, 28);
-  label(c, status, 50, 84, 11, cream, 93);
   let tip = "";
-  if (f < DEPART + 220) tip = touch ? "DRAG TO AIM + FIRE" : "HOLD SPACE TO FIRE   W/S TO AIM";
-  else if (f < 750) tip = "SHOOT GREEN CRATES FOR SUPPLIES";
-  else if (f < HILLS) tip = touch ? "TAP JUMP TO FLY" : "DOUBLE W TO JUMP   H TO WHISTLE";
-  else if (f < HILLS + 260) tip = touch ? "DRAG SIDEWAYS TO CHANGE SPEED" : "A/D TO BRAKE OR ACCELERATE";
-  else if (f >= CLIMB && f < CLIMB + 240) tip = "BREAK THE BOULDERS";
-  else if (f >= SLIDE && f < TUNNEL) tip = f > TUNNEL - 200 ? "BLAST THE BARRICADE!" :
-    touch ? "DRAG RIGHT TO OUTRUN THE SNOW" : "HOLD D TO OUTRUN THE SNOW";
-  else if (f >= TUNNEL && f < CHASE) tip = "WATCH THE CEILING";
+  if (f < TUNNEL) {
+    rect(c, panel, 0, 65, 100, 37);
+    label(c, "STEAM " + Math.floor(t.steam), 50, 82, 12, cream, 94);
+    rect(c, "#394368", 7, 88, 86, 7);
+    rect(c, t.steam < 30 ? "#ff845d" : aqua, 7, 88, t.steam * 0.86, 7);
+    for (const n of [15, 30, 60]) rect(c, panel, 7 + n * 0.86, 88, 2, 7);
+    rect(c, panel, W - 100, 65, 100, 37);
+    label(c, Math.round(t.speed * 15) + " MPH", W - 50, 82, 12, cream, 94);
+    for (const [i, car] of t.cars.entries()) {
+      rect(c, "#394368", W - 92 + i * 30, 88, 24, 7);
+      rect(c, car.flash ? "#ff845d" : "#71fbab", W - 92 + i * 30, 88, car.hp * 8, 7);
+    }
+    const next = t.hazards.find((h) => !h.cleared && railDistance(t, h) >= 0 && railDistance(t, h) < 405);
+    if (f < 410) tip = touch ? "DRAG SIDEWAYS FOR SPEED" : "A / D   BRAKE / ACCELERATE";
+    if (next) {
+      switch (next.kind) {
+        case "icicle":
+        case "eagle":
+          tip = touch ? "DRAG DOWN TO DUCK" : "S   DUCK";
+          break;
+        case "rock":
+        case "crossing":
+          tip = touch ? "BRAKE OR ACCELERATE" : "A OR D   CHANGE SPEED";
+          break;
+        case "drift":
+          tip = touch ? "DRAG RIGHT TO PLOW" : "D   PLOW THROUGH";
+          break;
+        case "leap":
+          tip = touch ? "FULL SPEED + HOLD JUMP" : "D + HOLD SPACE   LONG JUMP";
+          break;
+        case "goat":
+        case "boarder":
+          tip = touch ? "WHISTLE" : "H   WHISTLE";
+          break;
+        case "ice":
+          tip = "ICE   SLOW BRAKING";
+          break;
+        case "sled":
+          tip = "JUMP TO BREAK THE HOOK";
+          break;
+        default:
+          tip = touch ? "TAP OR HOLD JUMP" : "SPACE   TAP OR HOLD TO JUMP";
+      }
+    }
+    if (f >= SLIDE) {
+      rect(c, panel, mid - width / 2, 93, width, 11);
+      rect(c, "#ff6d4f", mid - width / 2 + 4, 94, (width - 8) * t.pressure, 6);
+      if (!tip) tip = touch ? "DRAG RIGHT TO ESCAPE" : "HOLD D TO OUTRUN THE SNOW";
+    } else if (!tip && f > 1260 && f < 1500)
+      tip = touch ? "HOLD WHISTLE FOR A BLAST" : "HOLD H   STEAM BLAST";
+  } else if (!t.detached) {
+    rect(c, "#03041c66", 0, 0, W, H);
+    if (t.wait >= DETACH_DELAY) {
+      const y = H * 0.38;
+      rect(c, panel, mid - 215, y - 52, 430, 114);
+      rect(c, aqua, mid - 215, y - 52, 430, 3);
+      label(c, "DETACH", mid, y - 4, 34, cream);
+      label(c, touch ? "TAP DETACH TO FLY" : "PRESS SPACE TO FLY", mid, y + 33, 17, aqua);
+    }
+  } else if (f < TUNNEL + 260) tip = touch ? "DRAG TO FLY AND FIRE" : "WASD   FLY     SPACE   FIRE";
   else if (t.phase === 1) tip = "SHOOT BOTH WHEELS";
-  else if (t.phase === 2) tip = t.targets.some(u => u.kind === "furnace" && exposed(t, u))
-    ? "FURNACE OPEN!" : "BREAK THE CLAWS";
+  else if (t.phase === 2)
+    tip = t.targets.some((u) => u.kind === "furnace" && exposed(t, u)) ? "FURNACE OPEN!" : "DODGE THE CLAWS";
   else if (t.phase === 3) tip = "DESTROY THE CORE!";
-  if (t.vent) {
-    const safe = t.jump || (t.duck ? t.lift <= -0.18 : t.lift >= 0.53);
-    tip = (t.duck ? touch ? "DRAG DOWN" : "DUCK - S" : touch ? "DRAG UP" : "RISE - W") +
-      (safe ? "   SAFE" : "   STEAM!");
-  }
   if (tip) {
     const y = touch ? 132 : H - 24;
     const span = Math.min(W - 18, tip.length * 12 + 28);
@@ -124,56 +188,29 @@ function instruments(c: Context, sim: Sim) {
     label(c, tip, mid, y, 12, cream, span - 14);
   }
   for (const m of sim.chainNotices) {
-    const x = clamp(m.x, 109, W - 109), y = Math.max(130, m.y - 124 + m.life);
+    const x = clamp(m.x, 109, W - 109),
+      y = Math.max(130, m.y - 124 + m.life);
     rect(c, panel, x - 103, y - 18, 206, 24);
     label(c, m.text, x, y, 12, cream, 198);
   }
 }
 export function drawTrain(c: Context, sim: Sim) {
-  const { train: t, sectorFrame: f, player } = sim;
+  const { train: t, sectorFrame: f } = sim;
   c.imageSmoothingEnabled = false;
-  landscapeView(c, t, f);
-  if (t.steam) {
-    const x = t.cab * W;
-    for (let i = 0; i < 45; i++) {
-      const y = track(t, x) - (t.steam * 7 + i * 22) % H;
-      disc(c, "#c5efff88", x + Math.sin(i * 7) * 78, y, 18 + i % 12);
-    }
-  }
-  drawEngines(c, sim);
+  landscapeView(c, t, Math.floor(t.route));
   drawRaiders(c, t, f);
-  if (t.vent) {
-    const s = scale(), cab = t.cab * W, y = track(t, cab) - (t.duck ? 91 : 57) * s;
-    const safe = t.jump || (t.duck ? t.lift <= -0.18 : t.lift >= 0.53);
-    const color = safe ? "#7affce" : "#ff535e";
-    const x = W - 54 * s;
-    rect(c, "#141633", x, y - 22 * s, W - x, 44 * s);
-    for (let i = 0; i < 5; i++) rect(c, i % 2 ? "#455778" : cream, x + i * 10 * s, y - 18 * s, 6 * s, 36 * s);
-    if (t.vent > 16) {
-      const length = (112 - t.vent) / 96;
-      rect(c, "#ff40522e", cab - 38, y - 16 * s, x - cab + 38, 32 * s);
-      for (let i = x; i > cab; i -= 22) rect(c, color, i, y, 14, 3);
-      rect(c, color, x - (x - cab) * length, y - 2, (x - cab) * length, 5);
-      const above = t.duck ? 1 : -1;
-      for (let j = 0; j < 4; j++)
-        rect(c, color, cab - 49 * s - 12 + j * 3, y + above * (45 * s + j * 4), 24 - j * 6, 4);
-    } else {
-      for (let i = 0; i < 29; i++)
-        disc(c, "#c4edffc0", x - i * (x - cab + 45) / 28, y + Math.sin(i + f) * 5, Math.round(s * (11 + i % 6)));
-    }
-  }
-  for (const beam of t.beams) {
-    for (const eye of beam.ally ? [{ x: W * 0.18, y: H * 0.54 - 32 * scale() }] : getEyePositions(player)) {
-      c.beginPath(); c.moveTo(eye.x, eye.y); c.lineTo(beam.x, beam.y);
-      c.strokeStyle = beam.ally || t.railgun ? "#25faff" : "#ff244e";
-      c.lineWidth = t.railgun ? 14 : 5; c.stroke();
-      c.strokeStyle = "#ffffe6"; c.lineWidth = t.railgun ? 6 : 1.6; c.stroke();
-    }
+  drawEngines(c, sim);
+  if (t.detached) {
+    drawLasers(c, 1);
+    drawUltraLasers(c, 1);
+    drawPowerUp(c, sim.state.frame);
+    drawHealthDrop(c, sim);
+    drawEnemyShots(c);
   }
   drawDetonator(c, sim);
   drawParticles(c);
   drawBlastRings(c);
   if (t.burst && !reducedMotion.matches) powderBurst(c, t.burst);
-  if (f < TUNNEL || t.finish > 148) snowfall(c, f, W, H, f >= SLIDE && !t.finish, 1);
+  if (t.route < TUNNEL || t.finish > 148) snowfall(c, f, W, H, t.route >= SLIDE && !t.finish, 1);
   instruments(c, sim);
 }
