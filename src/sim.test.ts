@@ -93,6 +93,23 @@ test("cosmetic randomness cannot change how a run plays out", () => {
   assert.equal(sparkly.score, plain.score);
 });
 
+test("the second sector benchmark starts among facilities and reaches the reactor", () => {
+  let sawTurret = false;
+  let sawReactor = false;
+  runScene({
+    scene: "sector2",
+    seed: 1,
+    ticks: REFINERY_BOSS_TICK,
+    immortal: true,
+    onTick(sim) {
+      sawTurret ||= sim.refinery.units.some((unit) => unit.kind === "turret");
+      sawReactor ||= sim.boss?.variant === "refinery";
+    },
+  });
+  assert.ok(sawTurret);
+  assert.ok(sawReactor);
+});
+
 test("the swarm scene crowds the field without breaking the entity caps", () => {
   const result = runScene({ scene: "swarm", seed: 3, ticks: 900 });
   assert.equal(result.ticksRun, 900);

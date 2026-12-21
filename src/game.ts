@@ -168,7 +168,7 @@ export function startGame(
     });
   } else unseedRandom();
 
-  sim = createSim(image, initialSector, image.dataset.pilot === "default");
+  sim = createSim(image, bench?.name === "sector2" ? 2 : initialSector, image.dataset.pilot === "default");
 
   input.fireRequested = false;
   clock.reset();
