@@ -1,3 +1,4 @@
+import { traffic } from "./denver-traffic-view";
 import { snowfall } from "./denver-snow-view";
 import { drawClock, twinkle, makeBlock, blockWidth } from "./denver-street-view";
 import { reducedMotion } from "./flatirons-view";
@@ -49,6 +50,7 @@ export function drawDenver(c: Context, tick: number, w: number, h: number, midni
     if (!reducedMotion.matches) twinkle(c, block.lights, time);
     c.restore();
   }
+  traffic(c, tick, w, h, scale);
   c.restore();
 }
 
