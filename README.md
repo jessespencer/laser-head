@@ -11,12 +11,13 @@
 
 # Laser Head
 
-A browser-based arcade shoot-em-up where you use your own face to shoot lasers and destroy incoming enemies. Upload a photo, align your eyes, and fire away.
+A browser-based arcade shoot-em-up where you use your own face to shoot lasers and destroy incoming enemies. Choose a photo, align your eyes, and fire away.
 
 ## Features
 
 - **Pixel portraits** — choose the default head or confirm permission to use a photo. Your browser isolates hair and face locally. Drag or use arrow keys to align your eyes, zoom and adjust the chin line and roundness. The small preview is the exact 44×44 sprite. If detection fails, retry or crop manually. This browser saves a thumbnail with local scores, even when you skip initials.
-- **Two sectors** — destroy the Flatiron Titan’s claws and core to reach Helioforge with up to two hearts restored. Detonate fuel tanks, collect spread fire and repairs from supply ships, and break the reactor’s four cooling nodes.
+- **Two sectors** — destroy the Flatiron Titan’s claws and core. After the eruption, select **Next level** to carry your score and recover up to two hearts. Fly over Pearl Street in downtown Boulder at night, blast turrets, detonate fuel tanks and break the Helioforge reactor’s four cooling nodes.
+- **Spread fire** — destroy a supply ship and collect its drop to repair one missing heart and fire in three directions for 10 seconds. The timer turns gold for the final two seconds. Another pickup refreshes it.
 - **Smart bomb** — start with one bomb. Launch it ahead of you and let it burst automatically, or press X again for a closer blast. Its expanding circle destroys enemies, cancels shots and damages exposed boss parts. Eight kills recharge it. Boss hits also build charge.
 - **Heart drops** — while hurt, destroy five enemies to uncover a heart, then fly into it to recover one of your eight hearts. Regular drops have a ten-second cooldown. Destroying a boss weapon can also reveal a heart. Weapon cores drop independently.
 - **Arcade soundtrack** — synthesized drums, bass and lead lines respond to combos, sector changes and boss fights. Music and effects have separate switches.
@@ -60,6 +61,7 @@ pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 | M / N | Toggle sound effects / music |
 | Drag on the field | Move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
 | P | Pause / resume (Enter also resumes) |
+| Enter or Space | Confirm Next level after the eruption |
 | ESC | Quit to menu |
 
 ## Tests and benchmarks
@@ -71,10 +73,10 @@ run replays exactly.
 
 - `pnpm test` runs the suite on Node's own type stripping; there is no test
   framework to install.
-- `pnpm bench [seed]` flies two seeded scenes headless and prints the cost of a
+- `pnpm bench [seed]` flies three seeded scenes headless and prints the cost of a
   simulation tick, peak entity counts, and a digest of the run. A change that
   is meant to be behaviour-neutral should leave the digests unchanged.
-- `?bench=swarm` (or `?bench=sector1`, optionally `&seed=3`) on the dev server
+- `?bench=swarm`, `?bench=sector1` or `?bench=sector2` (optionally `&seed=3`) on the dev server
   flies the same scene on screen with live frame timings; the full report is
   `window.__laserHeadBench()` in the console. Nothing a bench plays reaches the
   leaderboard.
