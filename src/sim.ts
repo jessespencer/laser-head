@@ -145,8 +145,10 @@ export interface Sim {
   stageCleared: boolean;
   sector: 1 | 2;
   sectorFrame: number;
-  /** Ticks left on the between-sector card; 0 when not transitioning. */
+  /** Ticks left in the eruption before the Next level prompt. */
   transition: number;
+  /** The eruption has finished. Only an explicit confirmation starts sector 02. */
+  waitingForNextLevel: boolean;
   /** Supply-ship spread is independent of the weapon tier. */
   spreadTimer: number;
   refinery: Refinery;
@@ -195,6 +197,7 @@ export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1, def
     sector: initialSector,
     sectorFrame: 0,
     transition: 0,
+    waitingForNextLevel: false,
     spreadTimer: 0,
     refinery: createRefinery(),
     waveNumber: 0,
@@ -249,6 +252,7 @@ function chargeBomb(sim: Sim, amount: number) {
  * caller decides what happens next (the browser shell submits the score). */
 export function stepSim(sim: Sim, input: SimInput) {
   const { state, player } = sim;
+  if (sim.waitingForNextLevel || state.paused) return;
   const keys = input.keys;
   if (sim.damageImmunity > 0) sim.damageImmunity--;
   state.frame++;
@@ -261,7 +265,7 @@ export function stepSim(sim: Sim, input: SimInput) {
     updateParticles();
     updateBlastRings();
     updateShake();
-    if (--sim.transition === 0) beginRefinery(sim);
+    if (--sim.transition === 0) sim.waitingForNextLevel = true;
     return;
   }
   sim.sectorFrame++;
@@ -674,7 +678,9 @@ function stepBomb(sim: Sim, activate: boolean) {
   }
 }
 
-function beginRefinery(sim: Sim) {
+export function startNextLevel(sim: Sim) {
+  if (!sim.waitingForNextLevel) return;
+  sim.waitingForNextLevel = false;
   const { state, player } = sim;
   sim.sector = 2;
   sim.sectorFrame = 0;

@@ -10,6 +10,7 @@ import {
   FADE_TICKS,
   createSim,
   stepSim,
+  startNextLevel,
   type Sim,
   type SimInput,
 } from "./sim.ts";
@@ -172,8 +173,19 @@ test("destroying the Flatiron Titan protects the pilot and carries the score int
   steps(sim, BOSS_DEATH_TICKS);
   assert.equal(sim.transition, TRANSITION_TICKS);
   assert.equal(sim.state.lives, 5);
+  startNextLevel(sim);
+  assert.equal(sim.sector, 1, "the eruption cannot be skipped");
   steps(sim, sim.transition);
+  assert.equal(sim.waitingForNextLevel, true);
+  const frozen = structuredClone(sim);
+  steps(sim, 3600, { keys: new Set([" ", "p"]), fireRequested: true, bombRequested: true });
+  assert.deepEqual(sim, frozen, "waiting does not count as survival time or consume inputs");
+
+  startNextLevel(sim);
+  startNextLevel(sim);
+  assert.equal(sim.waitingForNextLevel, false);
   assert.equal(sim.sector, 2);
+  assert.equal(sim.sectorFrame, 0);
   assert.equal(sim.state.lives, 7);
   assert.equal(sim.state.score, 5000);
   assert.equal(sim.stageCleared, false);
@@ -201,6 +213,7 @@ test("only the last reactor ends a victorious run", () => {
   stepSim(sim, idle());
   assert.equal(sim.stageCleared, true);
   assert.equal(sim.state.gameOver, true);
+  assert.equal(sim.waitingForNextLevel, false);
 });
 
 // --- Supply ships ---
@@ -213,7 +226,10 @@ test("spread fires for ten seconds, then the pilot returns to straight shots", (
   sim.refinery.pickup = { x: sim.player.x, y: sim.player.y, life: 90 };
   const tap = () => stepSim(sim, { ...idle(), fireRequested: true });
   tap();
-  assert.equal(sim.spreadTimer, 600, "a late pickup can be collected as the reactor arrives");
+  sim.state.paused = true;
+  steps(sim, 100);
+  sim.state.paused = false;
+  assert.equal(sim.spreadTimer, 600, "the pickup survives both boss arrival and a pause");
   assert.deepEqual(getLasers().map((shot) => shot.vy), [0, 0, -5, 5]);
   steps(sim, SPREAD_TICKS - 1);
   assert.equal(sim.spreadTimer, 1);

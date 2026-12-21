@@ -29,6 +29,7 @@ import {
 import {
   createSim,
   stepSim,
+  startNextLevel,
   BOSS_DEATH_TICKS,
   TRANSITION_TICKS,
   bombReady,
@@ -104,7 +105,7 @@ function steer(event: PointerEvent) {
 function bindControls() {
   controls.hidden = false;
   canvas.onpointerdown = (e) => {
-    if (pointer !== undefined || sim.state.paused || sim.state.gameOver) return;
+    if (pointer !== undefined || sim.state.paused || sim.state.gameOver || sim.stageCleared) return;
     unlockAudio();
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
@@ -206,6 +207,9 @@ function onKeyDown(e: KeyboardEvent) {
     toggleMusic();
     return;
   }
+  // Let the native buttons handle Enter, Space and navigation. P, blur and
+  // held controls must never resume or replace the sector-clear dialog.
+  if (sim.waitingForNextLevel) return;
   if (key === "p") {
     if (sim.state.paused) resumeGame();
     else pauseGame();
@@ -227,8 +231,7 @@ function onKeyUp(e: KeyboardEvent) {
   keys.delete(e.key.toLowerCase());
 }
 
-function pauseGame() {
-  if (sim.state.gameOver || sim.state.paused) return;
+function openIntermission(content: string) {
   release();
   input.bombRequested = false;
   pauseAudio(true);
@@ -237,19 +240,39 @@ function pauseGame() {
   input.fireRequested = false;
   clock.reset();
   benchLastFrame = 0;
-  sim.state.paused = true;
-  overlay.innerHTML = `<h2>Paused</h2>
-    <p>Launch a bomb with X or the Bomb button. Tap again to burst early. Eight kills recharge it.</p>
-    <p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>
-    <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
-    <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`;
+  overlay.innerHTML = content;
   overlay.oncancel = (e) => {
     e.preventDefault();
     leave();
   };
   overlay.showModal();
-  document.getElementById("resume")!.onclick = resumeGame;
   document.getElementById("menu")!.onclick = () => leave();
+}
+
+function pauseGame() {
+  if (sim.state.gameOver || sim.state.paused || sim.waitingForNextLevel) return;
+  sim.state.paused = true;
+  openIntermission(`<h2>Paused</h2>
+    <p>Launch a bomb with X or the Bomb button. Tap again to burst early. Eight kills recharge it.</p>
+    <p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>
+    <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
+    <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
+  document.getElementById("resume")!.onclick = resumeGame;
+}
+
+function showNextLevel() {
+  const hearts = Math.min(2, MAX_HEARTS - sim.state.lives);
+  const repair = hearts === 0 ? "Full health" : hearts === 1 ? "+1 heart" : "+2 hearts";
+  controls.hidden = true;
+  openIntermission(`<h2>Sector 01 cleared</h2>
+    <strong>${String(sim.state.score).padStart(7, "0")}</strong>
+    <p>Helioforge · ${repair}</p>
+    <button id="next-level" class="primary" autofocus>Next level</button> <button id="menu">Menu</button>`);
+  document.getElementById("next-level")!.onclick = () => {
+    startNextLevel(sim);
+    controls.hidden = false;
+    resumeGame();
+  };
 }
 
 function resumeGame() {
@@ -297,6 +320,7 @@ function resize() {
     const player = sim.player;
     player.x = Math.min(player.x, CANVAS_W - player.width / 2);
     player.y = Math.min(player.y, CANVAS_H - player.height / 2);
+    if (sim.waitingForNextLevel) renderGame();
   }
 }
 
@@ -377,16 +401,25 @@ async function endGame() {
 function loop(now: number) {
   animId = requestAnimationFrame(loop);
   const state = sim.state;
-  const running = !state.gameOver && !state.paused;
+  const running = !state.gameOver && !state.paused && !sim.waitingForNextLevel;
   const updateStart = bench ? performance.now() : 0;
   if (running)
     setRenderBlend(
       clock.advance(now, () => {
-        if (state.gameOver) return;
+        if (state.gameOver || sim.waitingForNextLevel) return;
         if (bench) driveScene(bench.name, sim, input, benchTick++);
         stepSim(sim, input);
       }),
     );
+  if (sim.waitingForNextLevel && !bench) {
+    // Render the final frame once. Redrawing the fireball every frame while
+    // the player is away would keep running the full cloud renderer.
+    if (!overlay.open) {
+      renderGame();
+      showNextLevel();
+    }
+    return;
+  }
   // A bench that reaches the end of its sector just holds its last frame.
   if (state.gameOver && !bench) {
     void endGame();
@@ -461,12 +494,11 @@ function renderGame() {
   ctx.fillRect(-10, -10, CANVAS_W + 20, CANVAS_H + 20);
 
   const defeat = sector === 1 && boss?.dead ? boss.deathTicks / BOSS_DEATH_TICKS : 0;
-  const blast = transition > 0 ? 1 - transition / TRANSITION_TICKS : 0;
+  const blast = sim.waitingForNextLevel ? 1 : transition > 0 ? 1 - transition / TRANSITION_TICKS : 0;
   if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H);
   else drawFlatirons(ctx, CANVAS_W, CANVAS_H, sectorFrame, defeat, blast);
-  if (transition > 0) {
+  if (transition > 0 || sim.waitingForNextLevel) {
     ctx.restore();
-    drawSectorClear(blast, state.lives);
     drawCRT(ctx);
     return;
   }
@@ -572,26 +604,4 @@ function renderGame() {
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     ctx.restore();
   }
-}
-
-function drawSectorClear(t: number, lives: number) {
-  ctx.save();
-  const mid = CANVAS_W / 2;
-  const y = CANVAS_H * 0.83;
-  const size = Math.min(29, CANVAS_W / 19);
-  ctx.globalAlpha = Math.min(1, Math.max(0, (t - 0.26) * 9));
-  ctx.fillStyle = "#090822de";
-  ctx.fillRect(0, y - size * 1.5, CANVAS_W, size * 3.1);
-  ctx.fillStyle = "#ffe697";
-  ctx.font = size + "px Circuit, monospace";
-  ctx.textAlign = "center";
-  ctx.fillText("SECTOR 01 CLEARED", mid, y - size * 0.12);
-  ctx.fillStyle = "#fff7e5";
-  ctx.font = Math.round(size * 0.5) + "px Circuit, monospace";
-  const repair = lives === MAX_HEARTS ? "FULL HEALTH" : lives === MAX_HEARTS - 1 ? "+1 HEART" : "+2 HEARTS";
-  ctx.fillText("NEXT - HELIOFORGE   " + repair, mid, y + size * 0.93);
-  ctx.globalAlpha = Math.min(1, Math.max(0, (t - 0.86) / 0.13));
-  ctx.fillStyle = BG_COLOR;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-  ctx.restore();
 }
