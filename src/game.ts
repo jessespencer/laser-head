@@ -1,7 +1,7 @@
 import { drawDetonator, drawHealthDrop } from "./ordnance-view";
 import { refineryChapter } from './refinery';
 import { drawRefineryBackground, drawFacilities } from './refinery-view';
-import { unlockAudio, toggleSound, soundMuted, pauseAudio, toggleMusic, scoreMusic } from "./audio";
+import { unlockAudio, toggleSound, pauseAudio, toggleMusic, scoreMusic } from "./audio";
 import { drawBoss } from "./boss-view";
 import { drawEnemyShots } from "./enemy-shots";
 import { setRenderBlend, renderX, renderY } from "./motion";
@@ -392,15 +392,27 @@ function drawBenchOverlay() {
 }
 
 function renderGame() {
-  const { state, player, boss, sector, sectorFrame, refinery, spread, transition,
-    chainNotices, waveBanner, waveNumber, waveLabel, damageImmunity } = sim;
+  const {
+    state,
+    player,
+    boss,
+    sector,
+    sectorFrame,
+    refinery,
+    spread,
+    transition,
+    chainNotices,
+    waveBanner,
+    waveNumber,
+    waveLabel,
+    damageImmunity,
+  } = sim;
   // --- Render ---
   // Base transform maps CSS-pixel world coords onto the DPR-scaled backing store.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const shake = reducedMotion.matches ? { x: 0, y: 0 } : getShakeOffset();
   ctx.save();
-  ctx.translate(shake.x, shake.y);
 
   // Background
   ctx.fillStyle = BG_COLOR;
@@ -416,8 +428,15 @@ function renderGame() {
     drawCRT(ctx);
     return;
   }
+  ctx.globalAlpha = 1 - defeat;
+  ctx.save();
+  ctx.translate(shake.x, shake.y);
   if (!sim.bomb?.fuse) drawDetonator(ctx, sim);
-  if (sector===2) drawFacilities(ctx,refinery);
+  ctx.restore();
+  drawHUD(ctx, sim);
+  ctx.translate(shake.x, shake.y);
+  if (sector === 2) drawFacilities(ctx, refinery);
+  if (boss) drawBoss(ctx, boss);
   drawPlayer(ctx, sim);
   if (damageImmunity > 0) {
     ctx.save();
@@ -439,45 +458,76 @@ function renderGame() {
   drawBlastRings(ctx);
   drawHealthDrop(ctx, sim);
   drawEnemyShots(ctx);
-  if (boss) drawBoss(ctx, boss);
 
   ctx.restore();
 
   ctx.save();
   ctx.textAlign = "center";
-  ctx.font = "bold 18px monospace";
+  ctx.font = "14px Circuit, monospace";
+  ctx.shadowColor = BG_COLOR;
+  ctx.shadowBlur = 5;
   ctx.fillStyle = "#ffe49b";
   for (const notice of chainNotices) {
     ctx.globalAlpha = Math.min(1, notice.life / 20);
-    ctx.fillText(notice.text, Math.max(90, Math.min(CANVAS_W - 90, notice.x)), Math.max(110, notice.y - (70 - notice.life) * 0.6));
+    const half = Math.min(CANVAS_W / 2, ctx.measureText(notice.text).width / 2 + 8);
+    ctx.fillText(
+      notice.text,
+      Math.max(half, Math.min(CANVAS_W - half, notice.x)),
+      Math.max(110, notice.y - (90 - notice.life) * 0.85),
+      CANVAS_W - 16,
+    );
   }
   ctx.restore();
-  drawHUD(ctx, state);
-  ctx.save(); ctx.textAlign = "right"; ctx.font = "12px monospace"; ctx.fillStyle = "#91a0b6";
-  ctx.fillText(soundMuted() ? "M · SOUND OFF" : "M · SOUND ON", CANVAS_W - 16, 24);
-  ctx.fillText(`SECTOR 0${sector} · ${Math.floor(sectorFrame / 60)}s`, CANVAS_W - 16, 43);
-  ctx.restore();
-  if (sector===2 && !boss) {
-    ctx.save();ctx.textAlign='center';ctx.font='12px monospace';ctx.fillStyle='#94bdb4';
-    ctx.fillText(refineryChapter(sectorFrame),CANVAS_W/2,86);
-    ctx.textAlign='left';ctx.fillStyle=spread?'#b4ffcd':'#889b9a';ctx.fillText(spread?'SPREAD ONLINE':'DESTROY SUPPLY SHIPS FOR SPREAD + REPAIR',16,CANVAS_H-22);ctx.restore();
+  if (sector === 2 && !boss) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "12px Circuit,monospace";
+    ctx.fillStyle = "#b2e8dc";
+    ctx.fillText(refineryChapter(sectorFrame), CANVAS_W / 2, 86);
+    ctx.textAlign = "left";
+    ctx.fillStyle = spread ? "#b4ffcd" : "#c1dadb";
+    ctx.fillText(
+      spread ? "SPREAD ONLINE" : "DESTROY SUPPLY SHIPS FOR SPREAD + REPAIR",
+      16,
+      CANVAS_H - (matchMedia("(pointer:coarse)").matches ? 90 : 22),
+      CANVAS_W - 32,
+    );
+    ctx.restore();
   }
-  if (transition>0 || (sector===2 && sectorFrame<210)) {
-    ctx.save();ctx.fillStyle='rgba(5,12,19,0.72)';ctx.fillRect(0,CANVAS_H/2-72,CANVAS_W,144);
-    ctx.textAlign='center';ctx.fillStyle='#b7f3d7';ctx.font=`bold ${Math.min(32,CANVAS_W/22)}px monospace`;
-    ctx.fillText(transition?'SECTOR 01 CLEARED':'SECTOR 02 · HELIOFORGE',CANVAS_W/2,CANVAS_H/2-12);
-    ctx.font='14px monospace';ctx.fillText(transition?'NEXT: ALIEN REFINERY · +2 SHIELDS':'BREAK THE FUEL NETWORK. SILENCE THE REACTOR.',CANVAS_W/2,CANVAS_H/2+25);ctx.restore();
+  if (sector === 2 && sectorFrame < 210) {
+    ctx.save();
+    ctx.fillStyle = "rgba(5,12,19,0.72)";
+    ctx.fillRect(0, CANVAS_H / 2 - 72, CANVAS_W, 144);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#b7f3d7";
+    ctx.font = `${Math.min(30, CANVAS_W / 21)}px Circuit,monospace`;
+    ctx.fillText("SECTOR 02 · HELIOFORGE", CANVAS_W / 2, CANVAS_H / 2 - 12);
+    ctx.font = "14px monospace";
+    ctx.fillText(
+      "BREAK THE FUEL NETWORK. SILENCE THE REACTOR.",
+      CANVAS_W / 2,
+      CANVAS_H / 2 + 25,
+      CANVAS_W - 24,
+    );
+    ctx.restore();
   }
   if (waveBanner > 0) {
     ctx.save();
     ctx.textAlign = "center";
-    ctx.font = "bold 16px monospace";
+    ctx.font = "14px Circuit, monospace";
     ctx.fillStyle = "#a7dfff";
     ctx.globalAlpha = Math.min(1, waveBanner / 20);
-    ctx.fillText(`WAVE ${waveNumber} · ${waveLabel}`, CANVAS_W / 2, 86);
+    ctx.fillText(`WAVE ${waveNumber} · ${waveLabel}`, CANVAS_W / 2, 92, CANVAS_W - 205);
     ctx.restore();
   }
   drawCRT(ctx);
+  if (sector === 2 && sectorFrame < 18) {
+    ctx.save();
+    ctx.globalAlpha = 1 - sectorFrame / 18;
+    ctx.fillStyle = BG_COLOR;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.restore();
+  }
 }
 
 const BANNER_LINE_H = BANNER_FONT_SIZE * BANNER_LINE_HEIGHT;

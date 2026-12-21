@@ -31,7 +31,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 - TypeScript + Vite
 - HTML5 Canvas for rendering
 - @imgly/background-removal for ML-powered image processing
-- Roboto Mono via Google Fonts; deployed to GitHub Pages
+- Laser Circuit pixel font bundled locally, Web Audio synthesis, GitHub Pages hosting
 
 ## Setup
 
