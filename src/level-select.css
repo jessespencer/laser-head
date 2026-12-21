@@ -14,9 +14,9 @@
 }
 .levels {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
-  width: min(100%, 740px);
+  width: min(100%, 890px);
   min-width: 0;
   margin: 0 0 clamp(16px, 3vh, 24px);
   padding: 0;
@@ -76,13 +76,13 @@
 .levels input:not(:checked) ~ .level-check {
   display: none;
 }
-@media (max-width: 754px) {
+@media (max-width: 880px) {
   .levels {
     gap: 8px;
   }
   .levels label {
     padding-block: 18px 8px;
-    font-size: clamp(10px, 2.9vw, 12px);
+    font-size: clamp(10px, 1.8vw, 12px);
   }
   .level-number {
     position: absolute;
@@ -94,14 +94,19 @@
     width: min(17vw, 64px);
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 600px) and (min-height: 571px), (max-width: 480px) {
   .levels {
-    grid-template-columns: repeat(2, 1fr);
-    width: min(100%, 350px);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    width: min(100%, 430px);
   }
   .levels label {
     gap: 4px;
-    padding-block: 9px;
+    grid-column: span 2;
+    padding-block: 14px 7px;
+    font-size: clamp(9px, 2.7vw, 12px);
+  }
+  .levels label:nth-child(4) {
+    grid-column: 2 / span 2;
   }
 }
 @media (max-height: 570px) and (min-width: 481px) {
@@ -113,7 +118,7 @@
   .levels label {
     padding-block: 6px;
     gap: 4px;
-    font-size: 11px;
+    font-size: clamp(9px, 1.8vw, 11px);
   }
   .level-number {
     position: absolute;
