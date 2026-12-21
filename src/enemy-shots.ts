@@ -13,11 +13,9 @@ export function spawnEnemyShot(x:number, y:number, dx:number, dy:number, speed =
   if (shots.length >= MAX_ENEMY_SHOTS) return;
   shots.push({x,y,vx:dx*speed,vy:dy*speed,life:240});
 }
-export function updateEnemyShots(frozen = false) {
+export function updateEnemyShots() {
   for (let i=shots.length-1;i>=0;i--) {
-    const s=shots[i]; rememberPosition(s);
-    if(frozen) continue;
-    s.x+=s.vx; s.y+=s.vy; s.life--;
+    const s=shots[i]; rememberPosition(s); s.x+=s.vx; s.y+=s.vy; s.life--;
     if(s.life<=0 || s.x < -30 || s.x > CANVAS_W+30 || s.y < -30 || s.y > CANVAS_H+30) shots.splice(i,1);
   }
 }

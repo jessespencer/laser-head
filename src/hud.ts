@@ -68,11 +68,6 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
     c.fillStyle = ready ? "#ffe26d" : "#ed66ff";
     c.fillRect(x, 40, (step - 2) * Math.min(1, Math.max(0, energy - i)), 9);
   }
-  if (sim.freezeTicks > 0) {
-    c.fillStyle = "#06192e";
-    c.fillRect(right - 106, 98, 112, 24);
-    label("FREEZE " + Math.ceil(sim.freezeTicks / 60) + "S", right, 115, "#adffff", 11);
-  }
   if (sim.spreadTimer > 0) {
     // Keep the countdown clear of the center boss bar, even at 520px.
     const width = small ? 82 : 108;

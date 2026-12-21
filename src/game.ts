@@ -283,7 +283,7 @@ function pauseGame() {
   openIntermission(`<h2>Paused</h2>
     <p>Launch a bomb with X or the Bomb button. Tap again to burst early. Eight kills recharge it.</p>
     ${sim.sector === 3
-      ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Ice freezes enemies for 4s.</p>"
+      ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Green gifts give 10s of spread fire.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
     <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
@@ -551,10 +551,6 @@ function renderGame() {
   if (sector === 3) {
     drawDenver(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight, finale);
     drawSnow(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight);
-    if (sim.freezeTicks) {
-      ctx.fillStyle = "#53eaff29";
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    }
   } else if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H);
   else drawFlatirons(ctx, CANVAS_W, CANVAS_H, sectorFrame, defeat, blast);
   if (transition > 0 || sim.waitingForNextLevel) {
@@ -573,7 +569,7 @@ function renderGame() {
   if (sector === 3) {
     if (boss) drawKrampus(ctx, boss);
     drawDenverUnits(ctx, sim.denver);
-    drawBarrage(ctx, sim.ornaments, sim.freezeTicks > 0);
+    drawBarrage(ctx, sim.ornaments);
     if (finale) ctx.globalAlpha = Math.max(0, 1 - finale * 5);
   } else if (boss) drawBoss(ctx, boss);
   drawPlayer(ctx, sim);

@@ -1,3 +1,4 @@
+import type { GiftKind } from "./gifts";
 import { rememberPosition } from "./motion";
 
 type Point = { x: number; y: number };
@@ -22,7 +23,7 @@ const armor = {
 
 export type DenverUnit = Point & {
   kind: keyof typeof armor;
-  reward?: "gold" | "freeze" | "spread" | "heart";
+  reward?: GiftKind;
   hp: number;
   maxHp: number;
   half: number;
@@ -83,8 +84,8 @@ const ornaments = new Map<number, Bomb["kind"]>([
 ]);
 
 const cargo = new Map<number, DenverUnit["reward"]>([
-  [4, "gold"], [12, "freeze"], [22, "spread"], [34, "gold"], [46, "freeze"],
-  [56, "spread"], [64, "gold"], [73, "freeze"], [82, "gold"],
+  [4, "gold"], [12, "spread"], [22, "gold"], [34, "spread"], [46, "gold"],
+  [56, "spread"], [64, "gold"], [73, "spread"], [82, "gold"],
 ]);
 
 // Krampus's escort dives in from both sides of the sleigh. It carries

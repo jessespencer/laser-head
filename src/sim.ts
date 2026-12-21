@@ -9,7 +9,7 @@ import {
   REFINERY_BOSS_TICK,
   type Refinery,
 } from "./refinery";
-import { dropGift, collectGifts, FREEZE_TICKS, RESERVE_TICKS, type Gift } from "./gifts";
+import { dropGift, collectGifts, RESERVE_TICKS, type Gift } from "./gifts";
 import { playSound } from "./audio";
 import {
   createBoss,
@@ -145,7 +145,6 @@ export interface Sim {
   bestVolley: number;
   gifts: Gift[];
   reserveTicks: number;
-  freezeTicks: number;
   bombCharge: number;
   bomb: Detonator | null;
   heart: { x: number; y: number; life: number } | null;
@@ -189,7 +188,6 @@ export function createSim(image: HTMLImageElement, initialSector: 1 | 2 | 3 = 1,
     bestVolley: 0,
     gifts: [],
     reserveTicks: 0,
-    freezeTicks: 0,
     bombCharge: BOMB_CAPACITY,
     bomb: null,
     heart: null,
@@ -291,11 +289,9 @@ export function stepSim(sim: Sim, input: SimInput) {
   }
   if (sim.spreadTimer > 0) sim.spreadTimer--;
   if (sim.reserveTicks > 0) sim.reserveTicks--;
-  if (sim.freezeTicks > 0) sim.freezeTicks--;
   if (sim.gifts.length && !sim.stageCleared) updateGifts(sim);
 
-  const frozen = sim.freezeTicks > 0;
-  if (!frozen) sim.sectorFrame++;
+  sim.sectorFrame++;
 
   // --- Update ---
   updateStarfield();
@@ -339,12 +335,10 @@ export function stepSim(sim: Sim, input: SimInput) {
     rememberPosition(boss);
     for (const part of boss.parts) rememberPosition(part);
     if (sim.sector === 3) {
-      if (!frozen) {
-        const volley = stepKrampus(boss, player, CANVAS_W, CANVAS_H);
-        fireVolley(sim, volley);
-        if (volley.reindeer) spawnReindeer(sim.denver, CANVAS_W, CANVAS_H);
-        if (volley.chainHit && !sim.damageImmunity) damagePlayer(sim);
-      }
+      const volley = stepKrampus(boss, player, CANVAS_W, CANVAS_H);
+      fireVolley(sim, volley);
+      if (volley.reindeer) spawnReindeer(sim.denver, CANVAS_W, CANVAS_H);
+      if (volley.chainHit && !sim.damageImmunity) damagePlayer(sim);
     } else {
       const step = sim.sector === 1 ? stepBoss : stepRefineryBoss;
       for (const shot of step(boss, player, CANVAS_W, CANVAS_H))
@@ -468,15 +462,10 @@ export function stepSim(sim: Sim, input: SimInput) {
   }
   updateEnemies(state.frame, player);
   if (sim.sector === 3 && !sim.stageCleared) {
-    if (frozen) {
-      for (const u of sim.denver.units) rememberPosition(u);
-      for (const b of sim.ornaments) rememberPosition(b);
-    } else {
-      fireVolley(sim, stepDenver(sim.denver, player, CANVAS_W, CANVAS_H, sim.sectorFrame));
-      advanceOrnaments(sim.ornaments, player, CANVAS_W, CANVAS_H);
-    }
+    fireVolley(sim, stepDenver(sim.denver, player, CANVAS_W, CANVAS_H, sim.sectorFrame));
+    advanceOrnaments(sim.ornaments, player, CANVAS_W, CANVAS_H);
   }
-  updateEnemyShots(frozen);
+  updateEnemyShots();
 
   // Power-up. Cores are dropped by dying enemies; this only carries the one on
   // the field and checks whether the player reached it.
@@ -591,7 +580,7 @@ export function stepSim(sim: Sim, input: SimInput) {
     }
   }
 
-  if (!state.gameOver && !frozen && !sim.damageImmunity && !sim.stageCleared) {
+  if (!state.gameOver && !sim.damageImmunity && !sim.stageCleared) {
     if (enemyShotHits(player)) damagePlayer(sim);
     else if (sim.sector === 3) denverContact(sim);
   }
@@ -787,10 +776,6 @@ function updateGifts(sim: Sim) {
           text = "BOMB READY";
         }
         break;
-      case "freeze":
-        sim.freezeTicks = FREEZE_TICKS;
-        text = "FREEZE 4S";
-        break;
       case "spread":
         sim.spreadTimer = SPREAD_TICKS;
         text = "SPREAD 10S";
@@ -800,7 +785,7 @@ function updateGifts(sim: Sim) {
         state.lives = Math.min(MAX_HEARTS, state.lives + 1);
         break;
     }
-    playSound(kind === "heart" ? "heart" : kind === "freeze" ? "freeze" : "pickup");
+    playSound(kind === "heart" ? "heart" : "pickup");
     sim.chainNotices.push({ x: player.x, y: player.y - 60, life: 90, text });
   }
 }
@@ -976,7 +961,7 @@ function strikeBoss(
       clearEnemies();
       if (sim.sector === 3) {
         sim.ornaments.length = sim.denver.units.length = sim.gifts.length = 0;
-        sim.reserveTicks = sim.freezeTicks = sim.spreadTimer = 0;
+        sim.reserveTicks = sim.spreadTimer = 0;
         clearPowerUp();
         clearLasers();
         clearUltraLasers();

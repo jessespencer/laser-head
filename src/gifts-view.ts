@@ -25,13 +25,8 @@ const parcels = {
   gold: parcel("#ffe230", "#e88618", "#944322"),
   spread: parcel("#66ffad", "#11a98b", "#17656f"),
   heart: parcel("#ff7391", "#e22367", "#9e154b"),
-  freeze: pixelSprite([
-    ".....#W#.....", "...#.#W#.#...", "..#B#WWW#B#..", "...#BWWWB#...",
-    ".#..#BWB#..#.", "#B##BWMWB##B#", "WWWWWM#MWWWWW", "#B##BWMWB##B#",
-    ".#..#BWB#..#.", "...#BWWWB#...", "..#B#WWW#B#..", "...#.#W#.#...", ".....#W#.....",
-  ], { W: "#ffffff", M: "#48faff", B: "#299fff" }),
 };
-const names = { gold: "BOMB", spread: "SPREAD", heart: "REPAIR", freeze: "FREEZE" };
+const names = { gold: "BOMB", spread: "SPREAD", heart: "REPAIR" };
 
 export function drawGifts(c: CanvasRenderingContext2D, gifts: Gift[], width: number) {
   c.save();
@@ -40,7 +35,7 @@ export function drawGifts(c: CanvasRenderingContext2D, gifts: Gift[], width: num
   c.font = "11px Circuit, monospace";
   for (const g of gifts) {
     const x = Math.round(renderX(g)), y = Math.round(renderY(g));
-    c.shadowColor = g.kind === "freeze" ? "#42ecff" : "#ffcc34";
+    c.shadowColor = "#ffcc34";
     c.shadowBlur = reducedMotion.matches ? 8 : 12 + Math.cos(g.life * 0.1) * 5;
     c.drawImage(parcels[g.kind], x - 20, y - 20, 39, 39);
     c.shadowBlur = 0;

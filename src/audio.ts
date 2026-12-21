@@ -17,7 +17,6 @@ type Sound =
   | "launch"
   | "heart"
   | "incoming"
-  | "freeze"
   | "bomb"
   | "defeat";
 
@@ -193,10 +192,6 @@ export function playSound(sound: Sound, combo = 1) {
     case "incoming":
       tone("sine", 1650, 460, 0.39, 0.19);
       tone("triangle", 840, 235, 0.38, 0.23);
-      break;
-    case "freeze":
-      tone("noise", 1400, 8500, 0.58, 0.52);
-      chime([1046, 1568, 2093], 0.094);
       break;
     case "bomb":
       tone("noise", 4000, 85, 0.86, 1.15);

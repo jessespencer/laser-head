@@ -5,8 +5,8 @@ import { type Gift, collectGifts, dropGift } from "./gifts.ts";
 test("reindeer rewards stay reachable and can be picked up together", () => {
   const gifts: Gift[] = [];
   dropGift(gifts, "gold", 500, 20, 520, 800);
-  dropGift(gifts, "freeze", 530, 20, 520, 800);
-  assert.deepEqual(collectGifts(gifts, { x: 470, y: 130 }, 520).sort(), ["freeze", "gold"]);
+  dropGift(gifts, "spread", 530, 20, 520, 800);
+  assert.deepEqual(collectGifts(gifts, { x: 470, y: 130 }, 520).sort(), ["gold", "spread"]);
   assert.equal(gifts.length, 0);
 });
 

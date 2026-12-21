@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BOMB_CAPACITY, createSim, stepSim } from "./sim.ts";
-import { FREEZE_TICKS, dropGift } from "./gifts.ts";
+import { dropGift } from "./gifts.ts";
 import { launchOrnament } from "./barrage.ts";
 import { getLasers, spawnLaser } from "./laser.ts";
 import { spawnEnemyShot } from "./enemy-shots.ts";
@@ -46,18 +46,16 @@ test("a full bomb rack takes a spare first and a launched blast catches enemy bo
   assert.equal(s.state.lives, 8);
 });
 
-test("freeze suspends enemy shots and the wave clock for exactly four seconds while the pilot fires", () => {
+test("spread pickups keep waves, enemy shots and the player moving together", () => {
   const s = fly();
   s.sectorFrame = 59;
-  dropGift(s.gifts, "freeze", s.player.x, s.player.y, 1280, 720);
+  dropGift(s.gifts, "spread", s.player.x, s.player.y, 1280, 720);
   launchOrnament(s.ornaments, red);
   spawnEnemyShot(s.player.x + 60, s.player.y, -1, 0);
-  for (let i = 0; i < FREEZE_TICKS; i++) stepSim(s, { ...input(), fireRequested: true });
-  assert.equal(s.state.lives, 8);
-  assert.equal(s.sectorFrame, 59);
-  assert.equal(s.ornaments[0].age, 0);
-  assert.ok(getLasers().length);
-  stepSim(s, input());
+  stepSim(s, { ...input(), fireRequested: true });
+  assert.equal(s.spreadTimer, 600);
+  assert.equal(getLasers().length, 4);
+  assert.equal(s.sectorFrame, 60);
   assert.equal(s.denver.units.length, 3);
   assert.equal(s.ornaments[0].age, 1);
   for (let i = 0; i < 12; i++) stepSim(s, input());
@@ -79,14 +77,12 @@ test("Krampus takes extra damage from an interception, then falls silent for a s
   assert.equal(core.hp, core.maxHp);
   top.hp = bottom.hp = 0;
   core.hp = 1;
-  s.freezeTicks = 120;
   launchOrnament(s.ornaments, red);
   spawnLaser(core.x, core.y);
   spawnLaser(core.x, core.y);
   stepSim(s, input());
   assert.ok(s.stageCleared);
   assert.equal(s.ornaments.length, 0);
-  assert.equal(s.freezeTicks, 0);
   for (let tick = 0; tick < 419; tick++) stepSim(s, input());
   assert.equal(s.state.gameOver, false);
   stepSim(s, input());

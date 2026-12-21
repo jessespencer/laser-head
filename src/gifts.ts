@@ -1,6 +1,6 @@
 import { rememberPosition } from "./motion";
 
-export type GiftKind = "gold" | "freeze" | "spread" | "heart";
+export type GiftKind = "gold" | "spread" | "heart";
 export interface Gift {
   kind: GiftKind;
   x: number;
@@ -8,7 +8,6 @@ export interface Gift {
   life: number;
 }
 
-export const FREEZE_TICKS = 4 * 60;
 export const RESERVE_TICKS = 15 * 60;
 
 export function dropGift(gifts: Gift[], kind: GiftKind, x: number, y: number, w: number, h: number) {

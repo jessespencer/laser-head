@@ -36,7 +36,7 @@ function shell(kind: Ornament["kind"]) {
   return pixelSprite(rows, { A, B, C, W: "#ffffff", Y: "#fff278", G: "#ff9d29" });
 }
 const shells = new Map<Ornament["kind"], HTMLCanvasElement>();
-export function drawBarrage(ctx: CanvasRenderingContext2D, flight: Ornament[], frozen: boolean) {
+export function drawBarrage(ctx: CanvasRenderingContext2D, flight: Ornament[]) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const b of flight) {
@@ -44,11 +44,11 @@ export function drawBarrage(ctx: CanvasRenderingContext2D, flight: Ornament[], f
     const held = b.kind === "ice" && b.age >= ICE_STOP && b.age < ICE_RELEASE;
     const size = b.small ? 22 : 36;
     const flash = !reducedMotion.matches && (b.age % (held ? 6 : 16)) < 4;
-    const color = frozen ? "#72faff" : lacquer[b.kind][0];
+    const color = lacquer[b.kind][0];
     const sprite = shells.get(b.kind) ?? shell(b.kind);
     shells.set(b.kind, sprite);
     ctx.fillStyle = color;
-    if (!held && !frozen) {
+    if (!held) {
       for (let i = 1; i <= 3; i++) {
         ctx.globalAlpha = 0.72 - 0.16 * i;
         const length = 14 - i * 3;
@@ -65,9 +65,9 @@ export function drawBarrage(ctx: CanvasRenderingContext2D, flight: Ornament[], f
       ctx.fillRect(x - 3, y - 21, 6, 6);
       if (flash) ctx.fillRect(x - 6, y - 19, 12, 2);
     }
-    if (frozen || held || b.kind === "homing") {
+    if (held || b.kind === "homing") {
       const r = size / 2 + (held ? Math.ceil((ICE_RELEASE - b.age) / 4) : 5);
-      ctx.fillStyle = frozen || held ? "#b9ffff" : "#fd96ff";
+      ctx.fillStyle = held ? "#b9ffff" : "#fd96ff";
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
         ctx.fillRect(x + sx * r, y + sy * r, -sx * 8, -sy * 3);
         ctx.fillRect(x + sx * r, y + sy * r, -sx * 3, -sy * 8);

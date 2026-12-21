@@ -138,7 +138,6 @@ function sample(hash: number, sim: Sim): number {
       hash = fnv1a(hash, "hp" in e ? e.hp : "age" in e ? e.age : e.life);
     }
     hash = fnv1a(hash, sim.interceptions);
-    hash = fnv1a(hash, sim.freezeTicks);
     hash = fnv1a(hash, sim.reserveTicks);
   }
   hash = fnv1a(hash, getLasers().length + getUltraLasers().length);

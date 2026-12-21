@@ -38,13 +38,13 @@ test("the first bomber drops three visible bombs even in the narrow flight corri
   assert(drops.every((b) => b.dy > 0 && b.x > pilot.x));
 });
 
-test("supply reindeer alternate weapons and freeze while Krampus guards carry no gifts", () => {
+test("supply reindeer carry bomb and spread supplies while Krampus guards carry no gifts", () => {
   const rewards = [4, 12, 22, 34, 46, 56, 64, 73, 82].map((second) => {
     const d = createDenver();
     stepDenver(d, pilot, 520, 480, second * 60);
     return d.units.find((u) => u.kind === "reindeer")?.reward;
   });
-  assert.deepEqual(rewards, ["gold", "freeze", "spread", "gold", "freeze", "spread", "gold", "freeze", "gold"]);
+  assert.deepEqual(rewards, ["gold", "spread", "gold", "spread", "gold", "spread", "gold", "spread", "gold"]);
   const d = createDenver();
   spawnReindeer(d, 520, 480);
   stepDenver(d, pilot, 520, 480, 5600);
