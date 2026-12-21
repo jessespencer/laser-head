@@ -898,3 +898,46 @@ export function drawFlatirons(
   c.fillRect(0, 0, width, height);
   c.restore();
 }
+
+// Duplicate each strip for a seamless CSS loop without a second game loop.
+export function drawTitleSky(backdrop: HTMLElement) {
+  const width = Math.max(1, Math.round((H * backdrop.clientWidth) / Math.max(1, backdrop.clientHeight)));
+  function strip(name: string, paint: (c: Context) => void) {
+    const c = layer(width * 2);
+    c.canvas.className = name;
+    paint(c);
+    c.globalAlpha = 1;
+    c.drawImage(c.canvas, 0, 0, width, H, width, 0, width, H);
+    backdrop.append(c.canvas);
+  }
+
+  strip("stars", (c) => {
+    for (let i = 0; i < width * 0.28; i++) {
+      const x = Math.floor(fxRandom() * width),
+        y = Math.floor(fxRandom() * (H - 30));
+      c.globalAlpha = 0.22 + fxRandom() * 0.55;
+      c.fillStyle = dawn.cloud[i % 3];
+      c.fillRect(x, y, 1, 1);
+      if (i % 15 === 0) {
+        c.fillRect(x - 1, y, 3, 1);
+        c.fillRect(x, y - 2, 1, 5);
+      }
+    }
+  });
+  for (let depth = 0; depth < 2; depth++) {
+    strip(depth === 0 ? "far-pines" : "near-pines", (c) => {
+      c.fillStyle = dusk.forest[depth + 2];
+      for (let x = 0; x < width; x++) {
+        const phase = (2 * Math.PI * x) / width;
+        const y = Math.round(H - 19 + depth * 10 - 6 * Math.cos(phase) + 3 * Math.cos(phase * 3 + depth));
+        c.fillRect(x, y, 1, H - y);
+        if (fxRandom() > 0.28) continue;
+        const h = Math.floor(4 + fxRandom() * (10 + depth * 10));
+        for (let j = 0; j < h; j++) {
+          const r = Math.floor(j * (0.12 + (((j * 4) / h) % 1) * 0.17));
+          c.fillRect(x - r, y - h + j, 2 * r + 1, 1);
+        }
+      }
+    });
+  }
+}

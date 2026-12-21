@@ -2,6 +2,7 @@ import { startGame } from "./game";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
 import { fetchTop } from "./leaderboard";
+import { drawTitleSky } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
 import { portrait, spriteImage } from "./avatar-view";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic } from "./audio";
@@ -128,6 +129,7 @@ function showUploadScreen() {
       </dialog>
     </section>`;
 
+  drawTitleSky(document.querySelector(".backdrop")!);
   drawMarquee(document.querySelector("#logo")!);
   const pilot = document.querySelector<HTMLImageElement>(".pilot")!;
   const still = document.querySelector<HTMLSourceElement>(".scene source")!;
