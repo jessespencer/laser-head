@@ -363,12 +363,59 @@ test("each boss gun takes one blast hit and the locked core is protected", () =>
   assert.equal(a.hp, 0);
   assert.equal(b.hp, b.maxHp - 12);
   assert.equal(core.hp, core.maxHp);
+  assert.ok(sim.heart);
   assert.equal(sim.bombCharge, 0);
   b.hp = 0;
   sim.bombCharge = BOMB_CAPACITY;
   stepSim(sim, launch());
   steps(sim, FUSE_TICKS + BLAST_TICKS);
   assert.equal(core.hp, core.maxHp - 12);
+});
+
+test("hearts drop only while hurt, heal once and have their own cooldown", () => {
+  const sim = quietSim();
+  const kill = () => {
+    place("scout", 530, 230);
+    spawnLaser(520, 230);
+    stepSim(sim, idle());
+  };
+  for (let i = 0; i < 5; i++) kill();
+  assert.equal(sim.heart, null);
+  sim.state.lives = 6;
+  for (let i = 0; i < 4; i++) kill();
+  assert.equal(sim.heart, null);
+  kill();
+  assert.ok(sim.heart);
+  sim.player.x = sim.heart!.x;
+  sim.player.y = sim.heart!.y;
+  stepSim(sim, idle());
+  assert.equal(sim.state.lives, 7);
+  assert.equal(sim.heart, null);
+  for (let i = 0; i < 5; i++) kill();
+  assert.equal(sim.heart, null);
+  steps(sim, 600);
+  for (let i = 0; i < 5; i++) kill();
+  assert.ok(sim.heart);
+  stepSim(sim, idle());
+  assert.equal(sim.state.lives, 8);
+  assert.equal(sim.heart, null);
+});
+
+test("a hidden weapon core and a heart can be on screen together", () => {
+  const sim = quietSim();
+  sim.state.lives = 3;
+  sim.heartProgress = 4;
+  for (let i = 0; i < 100 && !getPowerUp(); i++) tryDropPowerUp(750, 340, 5, "tank", null);
+  const core = getPowerUp();
+  assert.ok(core);
+  place("scout", 580, 220);
+  spawnLaser(570, 220);
+  stepSim(sim, idle());
+  assert.ok(sim.heart);
+  assert.equal(getPowerUp(), core);
+  steps(sim, 480);
+  assert.equal(sim.heart, null);
+  assert.equal(sim.state.lives, 3);
 });
 
 test("normal waves no longer spawn hovering mines", () => {

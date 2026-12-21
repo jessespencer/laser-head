@@ -1,6 +1,50 @@
 import { renderX, renderY } from "./motion";
 import { BLAST_TICKS, FADE_TICKS, FUSE_TICKS, type Sim } from "./sim";
 
+const heartRows = ["0110110", "1222221", "1222221", "1222221", "0122210", "0012100", "0001000"];
+export function drawHeart(c: CanvasRenderingContext2D, x: number, y: number, unit: number, full: boolean) {
+  for (const [row, line] of heartRows.entries()) {
+    for (let col = 0; col < line.length; col++) {
+      if (line[col] === "0") continue;
+      c.fillStyle = full ? (row >= 4 || line[col] === "1" ? "#dd244e" : "#ff5071") : "#624f79";
+      c.fillRect(x + col * unit, y + row * unit, unit, unit);
+    }
+  }
+  if (full) {
+    c.fillStyle = "#ffdfd3";
+    c.fillRect(x + unit, y + unit, unit * 2, unit);
+    c.fillRect(x + unit, y + 2 * unit, unit, unit);
+  }
+}
+
+export function drawHealthDrop(c: CanvasRenderingContext2D, sim: Sim) {
+  const heart = sim.heart;
+  if (!heart) return;
+  const x = Math.round(renderX(heart)),
+    y = Math.round(renderY(heart));
+  c.save();
+  c.translate(x, y);
+  c.globalAlpha *= Math.min(1, heart.life / 36);
+  c.shadowColor = "#ff6087";
+  c.shadowBlur = 16;
+  c.fillStyle = "#fff8c2";
+  c.fillRect(-20, -24, 40, 48);
+  c.fillRect(-24, -20, 48, 40);
+  c.shadowBlur = 0;
+  c.fillStyle = "#280c34";
+  c.fillRect(-18, -21, 36, 42);
+  c.fillRect(-21, -18, 42, 36);
+  drawHeart(c, -14, -13, 4, true);
+  c.fillStyle = "#fff";
+  for (let i = 0; i < 4; i++) {
+    const r = 30 + Math.round(3 * Math.sin(heart.life * 0.11 + i));
+    c.fillRect(-5, r - 1, 10, 2);
+    c.fillRect(-1, r - 5, 2, 10);
+    c.rotate(Math.PI / 2);
+  }
+  c.restore();
+}
+
 // One stepped scanline at a time keeps even the largest ring on the pixel grid.
 function ring(c: CanvasRenderingContext2D, radius: number, width: number, ink: string) {
   const r = Math.round(radius / 4);
