@@ -173,7 +173,10 @@ function showUploadScreen() {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") document.getElementById("theme")?.setAttribute("data-dismissed", "");
+  if (e.key === "Escape") {
+    document.getElementById("theme")?.setAttribute("data-dismissed", "");
+    uploadScreen.querySelector<HTMLButtonElement>("#back, #photo-cancel")?.click();
+  }
   if (e.key === "Enter" && !e.repeat && e.target === document.body)
     document.getElementById("play-btn")?.click();
 });
@@ -183,7 +186,7 @@ function handleFile(file: File) {
     <section class="panel">
       <p role="status" id="photo-status">Reading photo…</p>
       <progress aria-labelledby="photo-status" max="1"></progress>
-      <div class="portrait-actions"><button>Cancel</button></div>
+      <div class="portrait-actions"><button id="photo-cancel">Cancel</button></div>
     </section>`;
   const status = document.getElementById("photo-status")!;
   const progress = uploadScreen.querySelector("progress")!;
@@ -338,6 +341,7 @@ function showAlignScreen(img: HTMLImageElement) {
   }
 
   alignCanvas.tabIndex = 0;
+  alignCanvas.focus({ preventScroll: true });
   alignCanvas.setAttribute("aria-label", "Adjust portrait with arrow keys");
   alignCanvas.onkeydown = (e) => {
     if (!e.key.startsWith("Arrow")) return;
@@ -350,41 +354,28 @@ function showAlignScreen(img: HTMLImageElement) {
 
   // ── Drag to pan ──
 
-  let dragging = false;
-  let dragStartX = 0;
-  let dragStartY = 0;
-  let startOffsetX = 0;
-  let startOffsetY = 0;
-
-  alignCanvas.addEventListener("mousedown", (e) => {
-    dragging = true;
-    dragStartX = e.clientX;
-    dragStartY = e.clientY;
-    startOffsetX = offsetX;
-    startOffsetY = offsetY;
-    alignCanvas.style.cursor = "grabbing";
-  });
-
-  const alignmentEvents = new AbortController();
-  window.addEventListener(
-    "mousemove",
-    (e) => {
-      if (!dragging) return;
-      offsetX = startOffsetX + (e.clientX - dragStartX);
-      offsetY = startOffsetY + (e.clientY - dragStartY);
-      draw();
-    },
-    { signal: alignmentEvents.signal },
-  );
-
-  window.addEventListener(
-    "mouseup",
-    () => {
-      dragging = false;
-      alignCanvas.style.cursor = "grab";
-    },
-    { signal: alignmentEvents.signal },
-  );
+  // Convert CSS pixels to preview coordinates on narrow and short displays.
+  let drag: { id: number; x: number; y: number; scale: number } | null = null;
+  alignCanvas.onpointerdown = (event) => {
+    if (drag || event.button !== 0) return;
+    alignCanvas.setPointerCapture(event.pointerId);
+    const ratio = PREVIEW_SIZE / alignCanvas.getBoundingClientRect().width;
+    drag = {
+      id: event.pointerId,
+      x: event.clientX * ratio - offsetX,
+      y: event.clientY * ratio - offsetY,
+      scale: ratio,
+    };
+  };
+  alignCanvas.onpointermove = (event) => {
+    if (event.pointerId !== drag?.id) return;
+    offsetX = event.clientX * drag.scale - drag.x;
+    offsetY = event.clientY * drag.scale - drag.y;
+    draw();
+  };
+  alignCanvas.onlostpointercapture = (event) => {
+    if (event.pointerId === drag?.id) drag = null;
+  };
 
   // ── Scroll to zoom ──
 
@@ -407,51 +398,6 @@ function showAlignScreen(img: HTMLImageElement) {
     { passive: false },
   );
 
-  // ── Touch support for drag ──
-
-  let touchId: number | null = null;
-
-  alignCanvas.addEventListener(
-    "touchstart",
-    (e) => {
-      if (touchId !== null) return;
-      const touch = e.touches[0];
-      touchId = touch.identifier;
-      dragStartX = touch.clientX;
-      dragStartY = touch.clientY;
-      startOffsetX = offsetX;
-      startOffsetY = offsetY;
-      e.preventDefault();
-    },
-    { passive: false },
-  );
-
-  alignCanvas.addEventListener(
-    "touchmove",
-    (e) => {
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        const touch = e.changedTouches[i];
-        if (touch.identifier === touchId) {
-          offsetX = startOffsetX + (touch.clientX - dragStartX);
-          offsetY = startOffsetY + (touch.clientY - dragStartY);
-          draw();
-          e.preventDefault();
-          break;
-        }
-      }
-    },
-    { passive: false },
-  );
-
-  alignCanvas.addEventListener("touchend", (e) => {
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === touchId) {
-        touchId = null;
-        break;
-      }
-    }
-  });
-
   function preview() {
     return portrait(
       img,
@@ -462,13 +408,13 @@ function showAlignScreen(img: HTMLImageElement) {
     );
   }
   document.getElementById("back")!.onclick = () => {
-    alignmentEvents.abort();
     showUploadScreen();
+    document.getElementById("drop-zone")!.focus();
   };
   document.getElementById("lock-in-btn")!.onclick = () => {
-    alignmentEvents.abort();
     userUploadedImage = loadedImage = spriteImage(preview());
     showUploadScreen();
+    document.getElementById("play-btn")!.focus();
   };
 }
 
