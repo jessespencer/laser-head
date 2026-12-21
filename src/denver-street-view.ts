@@ -112,11 +112,12 @@ export function makeBlock(index: number) {
   const c = layer(blockWidth, 186);
   const lights: Light[] = [];
   for (let j = 0; j < 6; j++) {
-    if (index === 1 && j > 0 && j < 5) continue;
+    if (index <= 1 && j > 0 && j < 5) continue;
     const floors = 1 + ((j + index * 2) % 3);
     warehouse(c, j * 80, 80, floors, j + index);
     garland(c, lights, j * 80, ground - 29 - floors * 18, 79, 6);
   }
+  if (index === 0) coors(c, lights);
   if (index === 1) union(c, lights);
   rect(c, ice, 0, ground, blockWidth, 5);
   rect(c, frost, 0, ground, blockWidth);
@@ -126,7 +127,7 @@ export function makeBlock(index: number) {
     rect(c, ice, x, ground + 21 - fxRandom() * 2, 24, 4);
   }
   for (let j = 0; j < 3; j++) {
-    if (index === 1 && j === 1) continue;
+    if (index <= 1 && j === 1) continue;
     fir(c, lights, 25 + j * 160, ground + 2, 30 + j * 6);
     fir(c, lights, 76 + j * 160, ground + 2, 34 - j * 3);
   }
@@ -195,4 +196,64 @@ function union(c: Context, lights: Light[]) {
   sign(c, "TRAVEL BY TRAIN", 240, 66, "#ffceb0");
   for (let x = 194; x < 300; x += 22) glow(c, "#ff344031", x, 56, 22);
   fir(c, lights, 314, 163, 99);
+}
+
+function coors(c: Context, lights: Light[]) {
+  // Banks of floodlights over terraced blue seats.
+  for (let x = 110; x < 400; x += 86) {
+    rect(c, ink, x - 4, 66, 8, 54);
+    for (let dy = 0; dy < 42; dy += 6) rect(c, "#655576", x - 2, 74 + dy, 4, 3);
+    rect(c, ink, x - 18, 57, 36, 15);
+    for (let i = -15; i <= 15; i += 4) {
+      for (let j = 0; j < 3; j++) rect(c, "#a9d3fa", x + i, 59 + 4 * j, 3, 3);
+    }
+    glow(c, "#84c8ff70", x, 68, 34);
+  }
+  for (let row = 0; row < 10; row++) {
+    const y = 90 + row * 3;
+    rect(c, "#27305b", 80, y, 320, 3);
+    for (let x = 80; x < 400; x += 5) {
+      rect(c, fxRandom() < 0.45 ? frost : ice, x, y, 4);
+    }
+  }
+  for (const x of [80, 304]) {
+    rect(c, "#763744", x, 111, 96, 52);
+    snow(c, x, 110, 96);
+    windows(c, x + 4, 119, 7);
+    windows(c, x + 4, 138, 7);
+    garland(c, lights, x, 114, 96, 6);
+  }
+  // Ballpark clock over the red brick home plate entrance.
+  rect(c, ink, 175, 89, 130, 74);
+  rect(c, "#974550", 178, 92, 124, 71);
+  for (let x = 188; x < 305; x += 26) {
+    arch(c, x, 130, 11, 33);
+    rect(c, "#162845", x - 9, 132, 19, 31);
+    for (let i = -8; i <= 8; i += 4) rect(c, ice, x + i, 132, 1, 31);
+  }
+  rect(c, ink, 184, 98, 112, 15);
+  sign(c, "COORS FIELD", 240, 100, "#c1f9ee", 2);
+  snow(c, 175, 88, 130);
+  rect(c, "#90404c", 222, 65, 36, 27);
+  rect(c, ink, 220, 62, 40, 4);
+  snow(c, 219, 61, 42);
+  clock(c, 240, 78, 10, 55);
+  garland(c, lights, 173, 90, 134, 4);
+}
+
+function clock(c: Context, x: number, y: number, radius: number, minute: number) {
+  for (let j = -radius; j <= radius; j++) {
+    const r = round(Math.sqrt(radius ** 2 - j ** 2));
+    rect(c, ink, x - r - 2, y + j - 1, r * 2 + 5, 3);
+  }
+  for (let j = -radius; j <= radius; j++) {
+    const r = round(Math.sqrt(radius ** 2 - j ** 2));
+    rect(c, "#ffce83", x - r, y + j, r * 2 + 1);
+  }
+  for (let i = 0; i < 12; i++) {
+    rect(c, night, x + (radius - 1) * Math.sin(i * Math.PI / 6), y + (radius - 1) * Math.cos(i * Math.PI / 6));
+  }
+  const angle = minute * Math.PI / 30;
+  for (let i = 0; i < radius - 1; i++) rect(c, ink, x + i * Math.sin(angle), y - i * Math.cos(angle), 2);
+  rect(c, ink, x - 1, y - round(radius * 0.55), 2, round(radius * 0.55) + 1);
 }
