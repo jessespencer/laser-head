@@ -112,10 +112,12 @@ export function makeBlock(index: number) {
   const c = layer(blockWidth, 186);
   const lights: Light[] = [];
   for (let j = 0; j < 6; j++) {
+    if (index === 1 && j > 0 && j < 5) continue;
     const floors = 1 + ((j + index * 2) % 3);
     warehouse(c, j * 80, 80, floors, j + index);
     garland(c, lights, j * 80, ground - 29 - floors * 18, 79, 6);
   }
+  if (index === 1) union(c, lights);
   rect(c, ice, 0, ground, blockWidth, 5);
   rect(c, frost, 0, ground, blockWidth);
   rect(c, ink, 0, ground + 5, blockWidth, 18);
@@ -124,8 +126,73 @@ export function makeBlock(index: number) {
     rect(c, ice, x, ground + 21 - fxRandom() * 2, 24, 4);
   }
   for (let j = 0; j < 3; j++) {
+    if (index === 1 && j === 1) continue;
     fir(c, lights, 25 + j * 160, ground + 2, 30 + j * 6);
     fir(c, lights, 76 + j * 160, ground + 2, 34 - j * 3);
   }
   return { canvas: c.canvas, lights };
+}
+
+// Pixel sign lettering at architectural scale, independent of font loading.
+const letters: Record<string, string> = {
+  A: "25755", C: "34443", D: "65556", E: "74647", F: "74644", I: "72227", L: "44447",
+  B: "65656", Y: "55222", N: "57775", O: "25552", R: "65655", S: "34216", T: "72222", U: "55552", V: "55552",
+};
+function sign(c: Context, text: string, x: number, y: number, shade: string, scale = 1) {
+  const left = x - (text.length * 2 - 1) * scale;
+  for (let i = 0; i < text.length; i++) {
+    const glyph = letters[text[i]];
+    if (!glyph) continue;
+    for (let j = 0; j < 5; j++) {
+      for (let k = 0; k < 3; k++) {
+        if (Number(glyph[j]) & (4 >> k)) rect(c, shade, left + (4 * i + k) * scale, y + j * scale, scale, scale);
+      }
+    }
+  }
+}
+
+function arch(c: Context, x: number, y: number, r: number, h: number) {
+  for (let i = -r; i <= r; i++) {
+    const dy = round(Math.sqrt(r * r - i * i));
+    rect(c, ink, x + i, y - dy, 1, h + dy);
+    if (Math.abs(i) < r - 1) rect(c, warm, x + i, y + 2 - dy, 1, h + dy - 4);
+  }
+  for (let i = -1; i <= 1; i++) rect(c, night, x + i * 4, y - r + 2, 1, h + r - 2);
+  rect(c, night, x - r, y, r * 2);
+  rect(c, night, x - r, y + 10, r * 2);
+  glow(c, "#ff9d5e55", x, y + 6, r * 2);
+}
+
+function union(c: Context, lights: Light[]) {
+  const stone = "#987481", trim = "#d59880";
+  for (const x of [80, 291]) {
+    rect(c, stone, x, 103, 109, 60);
+    snow(c, x, 101, 109);
+    for (let i = 0; i < 3; i++) windows(c, x + 4, 110 + i * 18, 8);
+    garland(c, lights, x, 104, 109, 7);
+  }
+  rect(c, ink, 176, 75, 129, 88);
+  rect(c, stone, 178, 78, 125, 85);
+  for (let i = 0; i < 17; i++) {
+    rect(c, "#50324c", 180, 79 + i * 5, 122);
+    rect(c, trim, 177 + i * 7, 80, 4, 6);
+  }
+  for (const x of [201, 240, 279]) {
+    arch(c, x, 111, 14, 25);
+    rect(c, ink, x - 12, 141, 25, 22);
+    for (let k = -1; k <= 1; k++) rect(c, warm, x + k * 7 - 2, 144, 5, 16);
+    for (const dx of [-18, 17]) rect(c, trim, x + dx, 91, 3, 72);
+  }
+  rect(c, trim, 174, 136, 133, 3);
+  snow(c, 173, 135, 135);
+  rect(c, ink, 178, 88, 125, 3);
+  garland(c, lights, 175, 76, 130, 10);
+  snow(c, 173, 74, 135);
+  for (let x = 189; x <= 291; x += 17) rect(c, ink, x, 49, 2, 25);
+  rect(c, ink, 181, 48, 118, 15);
+  rect(c, night, 198, 64, 84, 9);
+  sign(c, "UNION STATION", 240, 50, "#ff495e", 2);
+  sign(c, "TRAVEL BY TRAIN", 240, 66, "#ffceb0");
+  for (let x = 194; x < 300; x += 22) glow(c, "#ff344031", x, 56, 22);
+  fir(c, lights, 314, 163, 99);
 }
