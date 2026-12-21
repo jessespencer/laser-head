@@ -1,6 +1,8 @@
+import { makeBlock, blockWidth } from "./denver-street-view";
 import { reducedMotion } from "./flatirons-view";
 import { skyline, cashRegister, dark, light, round, winterSky, type Context, type Palette } from "./denver-sky-view";
 
+const blocks = new Map<number, HTMLCanvasElement>();
 let towers: HTMLCanvasElement, register: HTMLCanvasElement;
 let sky: { palette: Palette; sheet: HTMLCanvasElement } | undefined;
 
@@ -23,5 +25,21 @@ export function drawDenver(c: Context, tick: number, w: number, h: number, _midn
   }
   const x = round(w * 0.54 - (Math.min(4950, reducedMotion.matches ? 4050 : tick) - 4050) * 0.24 * scale);
   c.drawImage(register, x, h - round(225 * scale), round(104 * scale), round(225 * scale));
+  // One chapter every 15 seconds. Coast to a stop at Civic Center for
+  // the boss, and reuse warehouse blocks beyond the ends on wide screens.
+  const chapter = Math.min(5, Math.floor(tick / 900));
+  const position = reducedMotion.matches ? chapter : Math.min(5, tick / 900 - 0.5);
+  const size = round(blockWidth * scale);
+  const left = round(w / 2 - (position + 0.5) * size);
+  for (let i = Math.floor(-left / size); left + i * size < w; i++) {
+    const key = i < 0 || i > 5 ? 2 : i;
+    let block = blocks.get(key);
+    if (!block) {
+      block = makeBlock(key);
+      blocks.set(key, block);
+    }
+    const height = round(block.height * scale);
+    c.drawImage(block, left + i * size, h - height, size, height);
+  }
   c.restore();
 }

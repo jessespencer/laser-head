@@ -71,7 +71,7 @@ export function winterSky(p: Palette, w: number, h: number) {
       rect(c, "#ead3ff09", x + fxRandom() * 63 - 32, y + fxRandom() * 6, round(fxRandom() * 62), 2);
     }
   }
-  const base = h * 0.68;
+  const base = h * 0.64;
   for (let x = -60; x < w + 45; x += 57) {
     const top = base - 31 - round(fxRandom() * 44);
     let drift = 0;
@@ -97,7 +97,7 @@ export function skyline(p: Palette) {
   for (let row = 0; row < 2; row++) {
     for (let x = -2; x < c.canvas.width;) {
       const w = round(16 + fxRandom() * 36);
-      const y = round((row ? 91 : 38) + fxRandom() * 81);
+      const y = round((row ? 106 : 52) + fxRandom() * 81);
       const body = row ? "#181930" : "#2b2951";
       rect(c, body, x, y, w, 234 - y);
       rect(c, p.crag, x, y, w);
@@ -132,13 +132,13 @@ export function cashRegister() {
   }
   for (let j = 10; j < 225; j += 6) {
     const left = Math.max(0, 44 - round(Math.sqrt(3600 - Math.max(0, 59 - j) ** 2)));
-    const right = Math.min(104, 88 - left + 16);
+    const right = Math.min(104, 44 + round(Math.sqrt(3600 - Math.max(0, 59 - j) ** 2)));
     rect(c, "#201b39", left, j, right - left, 4);
     for (let i = left + 2; i < right - 2; i += 4) {
       if (i % 12 === 2) rect(c, "#714056", i, j, 1, 4);
       if (fxRandom() < 0.29) rect(c, "#cf8a73", i + 1, j + 1, 2, 2);
     }
-    rect(c, "#a86472", left, j + 4, 72 - left);
+    rect(c, "#a86472", left, j + 4, Math.min(72, right) - left);
   }
   rect(c, "#321c3b", 67, 18, 6, 206);
   rect(c, "#af6879", 66, 18, 2, 206);
