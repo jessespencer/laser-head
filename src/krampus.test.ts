@@ -41,3 +41,23 @@ test("engine hitboxes stay in the corridor at the smallest landscape and portrai
     }
   }
 });
+
+function exposed() {
+  const b = create();
+  b.tick = 235;
+  damageBossPart(b, b.parts[1], 32);
+  damageBossPart(b, b.parts[2], 32);
+  return b;
+}
+
+test("breaking both engines starts a fresh homing and reindeer cycle", () => {
+  const b = exposed();
+  assert.equal(krampusPhase(b), 2);
+  const cycle = Array.from({ length: 330 }, () => step(b));
+  assert.equal(cycle[60].reindeer, true);
+  assert.equal(cycle.filter(a => a.reindeer).length, 1);
+  assert.equal(cycle.flatMap(a => a.shots).length, 0);
+  assert.deepEqual(cycle.flatMap(a => a.bombs.map(bomb => bomb.kind)), ["homing", "homing", "homing"]);
+  assert.equal(cycle.slice(0, 60).flatMap(a => a.bombs).length, 0);
+  assert.equal(damageBossPart(b, b.parts[0], 1), "hit");
+});

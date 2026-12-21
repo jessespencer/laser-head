@@ -50,6 +50,27 @@ function sleigh(b: Boss, player: Point, attacks: Attacks) {
   }
 }
 
+function freeFlight(b: Boss, player: Point, attacks: Attacks) {
+  b.coreStart ??= b.tick;
+  const age = b.tick - b.coreStart;
+  const core = b.parts[0];
+  // A brief separation beat lets the last engine explosion clear the pilot.
+  const cycle = age % 330;
+  if (cycle === 60) attacks.reindeer = true;
+  const salvo = cycle % 110;
+  if (salvo === 30) {
+    const { dx, dy } = aim(core, player);
+    core.aimX = dx;
+    core.aimY = dy;
+  }
+  core.charging = salvo >= 30 && salvo < 60;
+  if (salvo === 60) {
+    attacks.bombs.push({
+      x: core.x, y: core.y, dx: core.aimX * 3.4, dy: core.aimY * 3.4, kind: "homing",
+    });
+  }
+}
+
 export function stepKrampus(b: Boss, player: Point, w: number, h: number): Attacks {
   const attacks: Attacks = { shots: [], bombs: [], reindeer: false, chainHit: false };
   if (b.dead) {
@@ -69,5 +90,6 @@ export function stepKrampus(b: Boss, player: Point, w: number, h: number): Attac
   });
   if (b.tick < 120) return attacks;
   if (phase === 1) sleigh(b, player, attacks);
+  else freeFlight(b, player, attacks);
   return attacks;
 }
