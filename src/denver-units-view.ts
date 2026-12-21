@@ -29,51 +29,112 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
+// A snow-covered aid station with a white first-aid sign.
 const depot = sprite([
-  "....WWWW", "...WIIIL", "..WIYGGG", ".WIYRSSS", "WIYRARRR",
-  "ILGGGGGG", "LMGMSSSS", "MLGSRRSS", "LLGRWRRR", "MLGRRRRR", "LLGSRRRA",
-  "MLGSSARA", "LLGSSSAA", "MMGSSSSS", "MMYYYYYY", "SSSSSSSS",
+  "...........W",
+  "..........WW",
+  ".........WWI",
+  "........WWIT",
+  ".......WWITT",
+  "......WWITTP",
+  ".....WWITTPP",
+  "....WWITT###",
+  "...WWITT#RRR",
+  "..WWITT#RRRW",
+  ".WWITTT#RRRW",
+  "WWITTTT#WWWW",
+  "IITTTTT#WWWW",
+  ".T######RRRW",
+  "..TYYYI#RRRW",
+  "..TYGGS#RRRR",
+  "..TSSSSS####",
+  "..TYGGSW#LLM",
+  "..TYYYSW#LLM",
+  "..TTTTTW#LMG",
+  "..DTTTTW#LMM",
+  "..DDDDDD#MMM",
+  ".WWWWWWWWIII",
+  ".IILLLLLLLLL",
 ].map(mirror));
 
+// Two copper coils flank a round dynamo. Power lines meet the bolt
+// at its center, the same point the pilot aims for.
 const dynamo = sprite([
-  ".....WWII.....",
-  ".LL..CLLC..LL.",
-  ".MLGGCWWCGGLM.",
-  "SCCBCCCCCCBCCS",
-  "SBDDDDDYYDDDBS",
-  "SBDDDDYWDDDDBS",
-  "SBDDDYWGDDDDBS",
-  "SBDDYWWWWWGDBS",
-  "SBDDDDGYWGDDBS",
-  "SBDDDDYWGDDDBS",
-  "SBDDDYGDDDDDBS",
-  "SCCBCCCCCCBCCS",
-  "LMSLMSLMSLMSLM",
-  "SSSSSSSSSSSSSS",
+  "...II..............II...",
+  "..IWWC............IWWC..",
+  "...CB..............CB...",
+  ".YGGGO............YGGGO.",
+  "..ODD.....CCCC.....ODD..",
+  ".YGGGO..CIWWWWIC..YGGGO.",
+  "..ODD..IBBBDDYDBI..ODD..",
+  ".YGGGOIBDDDDYYGDBIYGGGO.",
+  "..ODD.IBDDDYYGDDDI.ODD..",
+  ".YGGGOIBDDYYYGDDDIYGGGO.",
+  "..ODD.IBDYYYGDDDDI.ODD..",
+  ".LMMMICBDYYYYYYYDICMMML.",
+  ".MDDDCIBDGGGYYYGDBCDDDM.",
+  ".MCCDCIBDDDYYYGDDIBDCCM.",
+  ".MCCDCIBDDDYYGDDDIBDCCM.",
+  ".MDDDCIBDDYYGDDDDIBDDDM.",
+  ".MLLLMCIBDYGDDDDBIMLLLM.",
+  "..MSMS.CIBGDDDDBIC.SMS..",
+  "..MSMS..CIBBBBLIC..SMS..",
+  ".LLMMLL..BCCCCB..LLMMLL.",
+  "SSSSSSSSSSSSSSSSSSSSSSSS",
 ]);
 
 const fuel = sprite([
-  "..WWWWI..", ".IIIIIII.", ".LMMMMML.", "SSSSSSSSS",
-  "LRRRYRRRM", "LRRYYRRRM", "LRGYYGRRM", "LRYYWYYRM",
-  "LRYYWYYRM", "LRGYYYGRM", "LRRGGARRM", "SSSSSSSSS", "MLLLMMLMM",
+  "...LLLLLLLLL...",
+  ".LLWWWWIIIIMML.",
+  "LMMSSSSSSLLSSSM",
+  "LWWLLLLLLLLMMMS",
+  ".ARRRRRRRRRAAA.",
+  ".ROWOORRRRRAAA.",
+  "SLLLLLLLLLLMMMS",
+  "SMMMMMMMMMMMSSS",
+  ".RRRRAAAYAAARR.",
+  ".ROOAAAYYAARAA.",
+  ".ROAAYAYYOGAAA.",
+  ".ROAYYGYYOYAAA.",
+  ".ROAYYYWYYYAAA.",
+  ".ROAOYWWWYOAAA.",
+  ".ROAAOGWGOAAAA.",
+  ".RRRRAAAAAARRA.",
+  "SLLLLLLLLLLMMMS",
+  "SMMMMMMMMMMMSSS",
+  ".ROORRRRRRRAAA.",
+  ".ARRRRRRRRAAAA.",
+  "SLLLLLLLLLLMMMS",
+  ".SSMMMMMMMMSSS.",
+  "...SSSSSSSSS...",
 ]);
+
 const plant = sprite([
-  "..WWW......WWW..",
-  "..LIL......LIL..",
-  "..RAR......RAR..",
-  "..LML....Y.LML..",
-  "..RAR...YYYRAR..",
-  "..LML..GGGGLML..",
-  "WWWWWWWWWWWIIIIL",
-  "LLLMLMLMMMLMLMLM",
-  "BGYBSYGSSYSBYYBS",
-  "BSSSSSSSSSSSSSBS",
-  "MMMSDLMMMMBSSMSD",
-  "MLMSMYSSSSOLMSMM",
-  "MLMSMBRWRRBMSMLM",
-  "BSDSMBRGRRBSMSDB",
-  "DDDSMSAAASMSDSDD",
-  "SSSSSSSSSSSSSSSS",
+  "..................WWWW..",
+  ".................WLLLLM.",
+  "..................RRRA..",
+  ".............WWWW.RRRA..",
+  "............WLLLLMIWIL..",
+  ".............RRRA.IWIL..",
+  ".......W.....RRRA.RRRA..",
+  ".....WWW....WIWIL.RRRA..",
+  "...WWIIW..WWWIWIL.IWIL..",
+  ".WWIIGOWWWIIGRRRA.IWIL..",
+  "WIIGGOOWIIGGOIIIIIIIIIIW",
+  "IGGOOOOIGGOOOOAAAAAAAAAL",
+  "OOOOOOOORRROOOOOOOOOOOOA",
+  "A####AAARRRRRYAARAA####A",
+  "AYYGYARRRRRRYWYRAAAYGYYA",
+  "AGGOGARRRRYYRYRROOAGOGGA",
+  "A####ARRR##LGRRRARA####A",
+  "AOAOARR#####RRRRRAAOAOAA",
+  "A####RR##WW###RRRRA####A",
+  "AYYGYR##W######RRRRYGYYA",
+  "AGGOGR##W####S#RRRRGOGGA",
+  "A####RR#####SS#RRRA####A",
+  "AAAAAARR#####SRRRAAAAAAA",
+  "SLLLMSARRRRRRRRRASMMLLLS",
+  "SSSSSSSSSSSSSSSSSSSSSSSS",
 ]);
 
 // A low hull on four bright road wheels. Keep the turret separate so
@@ -154,17 +215,35 @@ const base = sprite([
 ]);
 
 function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
-  if (u.kind !== "tank" && u.kind !== "mortar") c.drawImage(base, -40, 24, 80, 32);
-  if (u.kind === "depot") c.drawImage(depot, -36, -36, 72, 72);
-  if (u.kind === "generator") c.drawImage(dynamo, -32, -32, 64, 64);
-  if (u.kind === "fuel") c.drawImage(fuel, -22, -28, 44, 60);
+  if (u.kind === "nutcracker" || u.kind === "launcher") c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind === "depot") c.drawImage(depot, -39, -39, 78, 78);
+  if (u.kind === "fuel") c.drawImage(fuel, -22, -33, 44, 66);
+  if (u.kind === "generator") {
+    c.drawImage(dynamo, -39, -36, 78, 69);
+    // A short, jagged arc bridges the two terminals.
+    const lift = reducedMotion.matches ? 0 : Math.floor(u.age / 6) % 3 * 2;
+    c.beginPath();
+    c.moveTo(-27, -29);
+    c.lineTo(-12, -39 + lift);
+    c.lineTo(-10, -33 + lift);
+    c.lineTo(6, -42 + lift);
+    c.lineTo(3, -34 + lift);
+    c.lineTo(16, -38 + lift);
+    c.lineTo(27, -29);
+    c.lineJoin = "bevel";
+    c.lineWidth = 6;
+    c.strokeStyle = paint.B;
+    c.stroke();
+    c.lineWidth = 3;
+    c.strokeStyle = paint.W;
+    c.stroke();
+  }
   if (u.kind === "factory") {
-    c.drawImage(plant, -36, -40, 72, 72);
+    c.drawImage(plant, -39, -45, 78, 81);
     if (u.charge) {
-      c.fillStyle = paint.R;
-      c.fillRect(-8, 8, 16, 16);
       c.fillStyle = paint.Y;
-      c.fillRect(-3, 10, 6, 11);
+      c.fillRect(-5, -2, 17, 3);
+      c.fillRect(2, -9, 3, 17);
     }
   }
   if (u.kind === "tank") {
@@ -181,7 +260,12 @@ function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
   }
 
   if (u.kind === "launcher") c.drawImage(launcher, -32, -36, 64, 68);
-  if (u.kind === "mortar") c.drawImage(mortar, -36, -42, 72, 78);
+  if (u.kind === "mortar") {
+    c.save();
+    if (u.aim.dx > 0) c.scale(-1, 1);
+    c.drawImage(mortar, -36, -42, 72, 78);
+    c.restore();
+  }
   if (u.kind === "nutcracker") {
     c.drawImage(soldier, -24, -39, 48, 66);
     c.save();
@@ -195,6 +279,7 @@ function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
     c.restore();
   }
   if (u.charge) {
+    if (u.kind === "tank") c.translate(0, -10);
     for (let i = u.kind === "tank" ? 6 : 4; i < 14; i++) {
       const t = u.kind === "mortar" ? i * 2 : i * 10;
       const dx = Math.round(t * u.aim.dx);
