@@ -1,43 +1,39 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LASER HEAD</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap"
-      rel="stylesheet"
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Laser Head</title>
+    <meta
+      name="description"
+      content="Turn your face into an arcade sprite and blast through two sectors of alien invaders."
     />
+    <link rel="icon" href="/alien-scout.svg" />
+    <script>
+      let choice;
+      try {
+        choice = localStorage.getItem("laserhead.theme");
+      } catch {}
+      document.documentElement.dataset.theme =
+        choice === "dark" || choice === "light"
+          ? choice
+          : matchMedia("(prefers-color-scheme: light)").matches
+            ? "light"
+            : "dark";
+    </script>
     <link rel="preload" href="/laser-circuit.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/src/arcade.css" />
-    <style>
-      body {
-        margin: 0;
-        background: #05060f;
-        overflow: hidden;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        min-height: 100vh;
-        font-family: "Roboto Mono", monospace;
-      }
-      #game-canvas {
-        display: none;
-        position: fixed;
-        inset: 0;
-        width: 100vw;
-        height: 100vh;
-        background: #05060f;
-        touch-action: none;
-        image-rendering: -webkit-optimize-contrast;
-      }
-    </style>
   </head>
   <body>
-    <div id="upload-screen"></div>
-    <canvas id="game-canvas" width="800" height="600"></canvas>
+    <main id="upload-screen"></main>
+    <canvas
+      id="game-canvas"
+      tabindex="-1"
+      aria-label="Laser Head arcade game"
+      width="800"
+      height="600"
+    ></canvas>
+    <dialog id="intermission" aria-label="Game options"></dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

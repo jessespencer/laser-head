@@ -1,30 +1,19 @@
 import { drawDetonator, drawHealthDrop } from "./ordnance-view";
-import { refineryChapter } from './refinery';
-import { drawRefineryBackground, drawFacilities } from './refinery-view';
-import { unlockAudio, toggleSound, pauseAudio, toggleMusic, scoreMusic } from "./audio";
+import { refineryChapter } from "./refinery";
+import { drawRefineryBackground, drawFacilities } from "./refinery-view";
+import { unlockAudio, toggleSound, toggleMusic, pauseAudio, playSound, scoreMusic } from "./audio";
 import { drawBoss } from "./boss-view";
 import { drawEnemyShots } from "./enemy-shots";
 import { setRenderBlend, renderX, renderY } from "./motion";
 import { createClock } from "./timing";
 import { CANVAS_W, CANVAS_H, BG_COLOR, setCanvasSize } from "./types";
-import {
-  initStarfield,
-  drawCRT,
-  drawParticles,
-  drawBlastRings,
-  getShakeOffset,
-} from "./effects";
-import { drawFlatirons, nightfall, reducedMotion } from "./flatirons-view";
+import { initStarfield, drawCRT, drawParticles, drawBlastRings, getShakeOffset } from "./effects";
 import { drawPlayer } from "./player-view";
+import { drawFlatirons, nightfall, reducedMotion } from "./flatirons-view";
+import { showBoard } from "./board-view";
 import { drawLasers, drawUltraLasers } from "./laser";
 import { drawEnemies } from "./enemies-view";
 import { drawHUD } from "./hud";
-import {
-  GAME_OVER_ASCII,
-  BANNER_FONT_SIZE,
-  BANNER_LINE_HEIGHT,
-  BANNER_COLOR,
-} from "./asciiTitle";
 import { drawPowerUp } from "./powerup-view";
 import {
   submitRun,
@@ -36,9 +25,16 @@ import {
   makeThumbnail,
   LEADERBOARD_SIZE,
   type RunSummary,
-  type LeaderboardEntry,
 } from "./leaderboard";
-import { BOSS_DEATH_TICKS, TRANSITION_TICKS, MAX_HEARTS, createSim, stepSim, type Sim, type SimInput } from "./sim";
+import {
+  createSim,
+  stepSim,
+  BOSS_DEATH_TICKS,
+  TRANSITION_TICKS,
+  MAX_HEARTS,
+  type Sim,
+  type SimInput,
+} from "./sim";
 import { createFrameStats, type FrameReport } from "./frame-stats";
 import { particleCount } from "./effects";
 import { getEnemies } from "./enemies";
@@ -64,42 +60,47 @@ let runEnded = false; // endGame has started for this run
 
 /** A seeded scene to fly on screen with frame timings instead of a player's
  * run. Opened with ?bench=<scene>; nothing it does reaches the leaderboard. */
-export interface BenchScene { name: SceneName; seed: number }
+export interface BenchScene {
+  name: SceneName;
+  seed: number;
+}
 let bench: BenchScene | null = null;
 let benchTick = 0;
 let benchLastFrame = 0; // rAF timestamp of the previous recorded frame; 0 = none
 let benchLabel = "";
 const frameStats = createFrameStats();
 declare global {
-  interface Window { __laserHeadBench?: () => FrameReport & { scene: string; seed: number; width: number; height: number; dpr: number } }
+  interface Window {
+    __laserHeadBench?: () => FrameReport & {
+      scene: string;
+      seed: number;
+      width: number;
+      height: number;
+      dpr: number;
+    };
+  }
 }
 
-// Populated once when the run ends (see endGame). Read by drawGameOver.
-let topBoard: LeaderboardEntry[] = [];
-let personalBest: RunSummary | null = null; // best run so far, including this one
-let isNewBest = false; // did this run set a new personal best?
-let placedRank = 0; // this run's rank on the board (0 if it didn't place)
-let priorBest: RunSummary | null = null; // best BEFORE this run, for isNewBest
-
-// Arcade initials entry, shown on game over only when the run places.
-const NAME_LEN = 3;
-const NAME_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-let enteringName = false;
-let nameChars: string[] = [];
-let nameSlot = 0;
+const overlay = document.querySelector<HTMLDialogElement>("#intermission")!;
+function leave(restart = false) {
+  cleanup();
+  if (restart) onRestart();
+  else onUpload();
+}
 
 export function startGame(
   image: HTMLImageElement,
   restartCb: () => void,
   uploadCb: () => void,
   initialSector: 1 | 2 = 1,
-  benchScene: BenchScene | null = null
+  benchScene: BenchScene | null = null,
 ) {
   canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
   ctx = canvas.getContext("2d", { alpha: false })!;
 
   unlockAudio();
   pauseAudio(false);
+  if (!benchScene) playSound("start");
   onRestart = restartCb;
   onUpload = uploadCb;
 
@@ -115,7 +116,14 @@ export function startGame(
   if (bench) {
     const { name, seed } = bench;
     seedRandom(seed);
-    window.__laserHeadBench = () => ({ ...frameStats.report(), scene: name, seed, width: CANVAS_W, height: CANVAS_H, dpr });
+    window.__laserHeadBench = () => ({
+      ...frameStats.report(),
+      scene: name,
+      seed,
+      width: CANVAS_W,
+      height: CANVAS_H,
+      dpr,
+    });
   } else unseedRandom();
 
   sim = createSim(image, initialSector, image.dataset.pilot === "default");
@@ -123,14 +131,7 @@ export function startGame(
   input.fireRequested = false;
   clock.reset();
   runEnded = false;
-  topBoard = [];
-  personalBest = null;
-  isNewBest = false;
-  placedRank = 0;
-  priorBest = null;
-  enteringName = false;
-  nameChars = [];
-  nameSlot = 0;
+  input.bombRequested = false;
 
   // Input
   keys.clear();
@@ -146,87 +147,37 @@ export function startGame(
   animId = requestAnimationFrame(loop);
 }
 
-
 function onKeyDown(e: KeyboardEvent) {
-  // Prevent browser default for game keys (space scrolls page, arrow keys too)
-  if (e.key === " " || e.key.startsWith("Arrow")) {
-    e.preventDefault();
-  }
-  // Initials entry owns all input while it's open (Enter confirms, Esc skips).
-  if (enteringName) {
-    e.preventDefault();
-    handleNameEntryKey(e.key);
+  if (sim.state.gameOver) return;
+  if (e.repeat) {
+    if (e.key === " " || e.key.startsWith("Arrow")) e.preventDefault();
     return;
   }
-
-  if (e.repeat) return;
+  const key = e.key.toLowerCase();
   unlockAudio();
-  if (e.key.toLowerCase() === "m") { toggleSound(); return; }
-  if (e.key.toLowerCase() === "n") { toggleMusic(); return; }
-  // P toggles pause from either state. Esc isn't available for this — it
-  // already quits to the upload screen.
-  const state = sim.state;
-  if (e.key.toLowerCase() === "p" && !state.gameOver) {
-    if (state.paused) resumeGame(); else pauseGame();
+  if (key === "m") {
+    toggleSound();
     return;
   }
-  if (state.paused && !state.gameOver) {
-    if (e.key === "Enter") resumeGame();
-    if (e.key !== "Escape") return;
-  }
-  keys.add(e.key.toLowerCase());
-  if (e.key.toLowerCase() === "x" && !state.gameOver) input.bombRequested = true;
-
-  if (e.key === " " && !state.gameOver) {
-    input.fireRequested = true;
-  }
-
-  if (state.gameOver) {
-    if (e.key === "Enter") {
-      cleanup();
-      onRestart();
-    } else if (e.key === "Escape") {
-      cleanup();
-      onUpload();
-    }
-  } else if (e.key === "Escape") {
-    cleanup();
-    onUpload();
-  }
-}
-
-// Drive the 3-slot initials entry: type a character to set it and advance,
-// arrows to cycle/move, Enter to confirm, Esc to skip (keep remembered name).
-function handleNameEntryKey(key: string) {
-  if (key === "Enter") {
-    void finalizeRun(nameChars.join(""));
+  if (key === "n") {
+    toggleMusic();
     return;
   }
-  if (key === "Escape") {
-    void finalizeRun(getPlayerName()); // skip — keep the remembered name
+  if (key === "p") {
+    if (sim.state.paused) resumeGame();
+    else pauseGame();
     return;
   }
-  if (key === "ArrowLeft" || key === "Backspace") {
-    nameSlot = Math.max(0, nameSlot - 1);
+  if (sim.state.paused) return;
+  if (key === "escape") {
+    leave();
     return;
   }
-  if (key === "ArrowRight") {
-    nameSlot = Math.min(NAME_LEN - 1, nameSlot + 1);
-    return;
-  }
-  if (key === "ArrowUp" || key === "ArrowDown") {
-    const step = key === "ArrowUp" ? 1 : -1;
-    const idx = NAME_CHARSET.indexOf(nameChars[nameSlot]);
-    const next = (idx + step + NAME_CHARSET.length) % NAME_CHARSET.length;
-    nameChars[nameSlot] = NAME_CHARSET[next];
-    return;
-  }
-  // Direct typing of a valid character.
-  const ch = key.length === 1 ? key.toUpperCase() : "";
-  if (ch && NAME_CHARSET.includes(ch)) {
-    nameChars[nameSlot] = ch;
-    if (nameSlot < NAME_LEN - 1) nameSlot++;
-  }
+  if (e.target instanceof HTMLButtonElement && (key === " " || key === "enter")) return;
+  if (key === " " || key.startsWith("arrow")) e.preventDefault();
+  keys.add(key);
+  if (key === " ") input.fireRequested = true;
+  if (key === "x") input.bombRequested = true;
 }
 
 function onKeyUp(e: KeyboardEvent) {
@@ -234,16 +185,32 @@ function onKeyUp(e: KeyboardEvent) {
 }
 
 function pauseGame() {
+  if (sim.state.gameOver || sim.state.paused) return;
+  input.bombRequested = false;
   pauseAudio(true);
   setRenderBlend(1);
   keys.clear();
   input.fireRequested = false;
   clock.reset();
   benchLastFrame = 0;
-  if (!sim.state.gameOver) sim.state.paused = true;
+  sim.state.paused = true;
+  overlay.innerHTML = `<h2>Paused</h2>
+    <p>Launch a bomb with X. Press again to burst early. Eight kills recharge it.</p>
+    <p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>
+    <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
+    <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`;
+  overlay.oncancel = (e) => {
+    e.preventDefault();
+    leave();
+  };
+  overlay.showModal();
+  document.getElementById("resume")!.onclick = resumeGame;
+  document.getElementById("menu")!.onclick = () => leave();
 }
 
 function resumeGame() {
+  overlay.close();
+  canvas.focus();
   sim.state.paused = false;
   clock.reset();
   pauseAudio(false);
@@ -254,6 +221,7 @@ function onVisibilityChange() {
 }
 
 function cleanup() {
+  overlay.close();
   pauseAudio(true);
   cancelAnimationFrame(animId);
   window.removeEventListener("keydown", onKeyDown);
@@ -264,72 +232,97 @@ function cleanup() {
 }
 
 // Fill the viewport at device resolution (DPR capped so 4K/retina fill rate
-// stays sane). The world coordinate system tracks CSS pixels 1:1.
+// stays sane). Keep a minimum flight corridor on phones.
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = window.innerWidth;
   const h = window.innerHeight;
-  setCanvasSize(w, h);
+  const scale = Math.max(1, 520 / w, 480 / h);
+  setCanvasSize(w * scale, h * scale);
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   canvas.style.width = w + "px";
   canvas.style.height = h + "px";
+  dpr /= scale;
   // Re-seed the starfield to the new area and keep the player in-bounds.
   initStarfield();
   if (sim) {
     const player = sim.player;
-    player.x = Math.min(player.x, w - player.width / 2);
-    player.y = Math.min(player.y, h - player.height / 2);
+    player.x = Math.min(player.x, CANVAS_W - player.width / 2);
+    player.y = Math.min(player.y, CANVAS_H - player.height / 2);
   }
 }
 
-// The run is over (the simulation set state.gameOver). If the score places on
-// the board, open the arcade initials entry and defer submission until the
-// player confirms (or skips); otherwise submit straight away under the
-// remembered name. Async and fire-and-forget — drawGameOver renders each frame
-// off the module state these set.
 async function endGame() {
-  if (runEnded) return; // guard against re-entry
+  if (runEnded) return;
   runEnded = true;
-
-  // Stored best BEFORE this run, so finalizeRun can flag a new record.
-  priorBest = await getPersonalBest();
-
-  if (await qualifies(sim.state.score)) {
-    // Seed the initials from the remembered name so returning players can just
-    // hit Enter; fall back to the default placeholder.
-    const seed = (getPlayerName().replace(/[^A-Z0-9]/gi, "").toUpperCase() + "AAA").slice(0, NAME_LEN);
-    nameChars = seed.split("");
-    nameSlot = 0;
-    enteringName = true;
-  } else {
-    await finalizeRun(getPlayerName());
+  const { state, stageCleared, player } = sim;
+  if (!stageCleared) playSound("defeat");
+  const priorBest = await getPersonalBest();
+  const title = stageCleared ? "Sectors clear" : "Game over";
+  const result = `<h2>${title}</h2><strong>${String(state.score).padStart(7, "0")}</strong>
+    <p>${state.kills} kills · Best chain ${state.maxCombo}</p>`;
+  let name = getPlayerName();
+  if (await qualifies(state.score)) {
+    overlay.innerHTML =
+      result +
+      `<form method="dialog">
+      <label>High score! Enter initials
+      <input autofocus maxlength="3" autocomplete="off" autocapitalize="characters" aria-label="Initials"></label>
+      <button class="primary" value="save">Save</button> <button value="skip">Skip</button></form>`;
+    const field = overlay.querySelector("input")!;
+    field.value = (name.replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
+    field.oninput = () => {
+      field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    };
+    field.onkeydown = (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+      const index = Math.min(field.selectionStart ?? 0, 2);
+      const slots = (field.value + "AAA").slice(0, 3).split("");
+      slots[index] = chars[(chars.indexOf(slots[index]) + (e.key === "ArrowUp" ? 1 : 35)) % 36];
+      field.value = slots.join("");
+      field.setSelectionRange(index, index + 1);
+    };
+    overlay.oncancel = null;
+    overlay.returnValue = "skip";
+    overlay.showModal();
+    field.select();
+    await new Promise((resolve) => overlay.addEventListener("close", resolve, { once: true }));
+    if (overlay.returnValue === "save") name = field.value;
   }
-}
-
-// Build and submit this run's summary under `name`, then populate the board
-// state the game-over screen reads. Also remembers the name for next time.
-async function finalizeRun(name: string) {
-  enteringName = false;
-  const clean = setPlayerName(name);
-
   const summary: RunSummary = {
-    name: clean,
-    score: sim.state.score,
-    kills: sim.state.kills,
-    maxCombo: sim.state.maxCombo,
-    framesSurvived: sim.state.frame,
-    difficulty: sim.state.difficulty,
-    avatarThumb: makeThumbnail(sim.player.image),
+    name: setPlayerName(name),
+    score: state.score,
+    kills: state.kills,
+    maxCombo: state.maxCombo,
+    framesSurvived: state.frame,
+    difficulty: state.difficulty,
+    avatarThumb: makeThumbnail(player.image),
     playerToken: getPlayerToken(),
     ts: Date.now(),
   };
-
-  isNewBest = priorBest === null || summary.score > priorBest.score;
-  topBoard = await submitRun(summary);
-  personalBest =
-    topBoard.find((r) => r.playerToken === summary.playerToken) ?? summary;
-  placedRank = topBoard.find((r) => r.ts === summary.ts)?.rank ?? 0;
+  const entries = await submitRun(summary);
+  const rank = entries.find((e) => e.ts === summary.ts)?.rank;
+  const record = state.score > 0 && (!priorBest || state.score > priorBest.score);
+  const status = record
+    ? "New personal best"
+    : rank && rank <= LEADERBOARD_SIZE
+      ? "Rank " + rank
+      : "Best " + (priorBest?.score ?? 0);
+  overlay.innerHTML =
+    result +
+    `<h3>${status}</h3><div id="results"></div>
+    <button id="retry" class="primary">Retry</button> <button id="menu">Menu</button>`;
+  showBoard(document.getElementById("results")!, entries.slice(0, LEADERBOARD_SIZE));
+  overlay.oncancel = (e) => {
+    e.preventDefault();
+    leave();
+  };
+  overlay.showModal();
+  document.getElementById("retry")!.onclick = () => leave(true);
+  document.getElementById("menu")!.onclick = () => leave();
 }
 
 function loop(now: number) {
@@ -337,34 +330,31 @@ function loop(now: number) {
   const state = sim.state;
   const running = !state.gameOver && !state.paused;
   const updateStart = bench ? performance.now() : 0;
-  if (running) setRenderBlend(clock.advance(now, () => {
-    if (state.gameOver) return;
-    if (bench) driveScene(bench.name, sim, input, benchTick++);
-    stepSim(sim, input);
-  }));
+  if (running)
+    setRenderBlend(
+      clock.advance(now, () => {
+        if (state.gameOver) return;
+        if (bench) driveScene(bench.name, sim, input, benchTick++);
+        stepSim(sim, input);
+      }),
+    );
   // A bench that reaches the end of its sector just holds its last frame.
-  if (state.gameOver && !bench) { void endGame(); drawGameOver(); return; }
-  if (running && !bench && !sim.stageCleared) scoreMusic(sim.sector, !!sim.boss, state.multiplier);
+  if (state.gameOver && !bench) {
+    void endGame();
+    return;
+  }
+  if (running && !bench) {
+    if (!sim.stageCleared) scoreMusic(sim.sector, !!sim.boss, state.multiplier);
+  }
   const renderStart = bench ? performance.now() : 0;
   renderGame();
   if (bench) {
     if (running) {
-      if (benchLastFrame) frameStats.record(now - benchLastFrame, renderStart - updateStart, performance.now() - renderStart);
+      if (benchLastFrame)
+        frameStats.record(now - benchLastFrame, renderStart - updateStart, performance.now() - renderStart);
       benchLastFrame = now;
     }
     drawBenchOverlay();
-  }
-  if (state.paused) {
-    ctx.fillStyle = "rgba(5,6,15,0.8)";
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 24px monospace";
-    ctx.fillText("PAUSED", CANVAS_W / 2, CANVAS_H / 2);
-    ctx.font = "16px monospace";
-    ctx.fillText("ENTER or P to resume", CANVAS_W / 2, CANVAS_H / 2 + 34);
-    ctx.restore();
   }
 }
 
@@ -528,284 +518,6 @@ function renderGame() {
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     ctx.restore();
   }
-}
-
-const BANNER_LINE_H = BANNER_FONT_SIZE * BANNER_LINE_HEIGHT;
-
-function bannerHeight(art: string): number {
-  return art.split("\n").length * BANNER_LINE_H;
-}
-
-// Canvas twin of main.ts's asciiTitle(): the red block banner, horizontally
-// centered, drawn with its top edge at topY.
-function drawBanner(c: CanvasRenderingContext2D, art: string, topY: number) {
-  const lines = art.split("\n");
-  const maxCols = Math.max(...lines.map((l) => l.length));
-  const width = maxCols * BANNER_FONT_SIZE * 0.6; // Roboto Mono advance ≈ 0.6em
-  const startX = (CANVAS_W - width) / 2;
-
-  c.save();
-  c.textAlign = "left";
-  c.textBaseline = "top";
-  c.font = `${BANNER_FONT_SIZE}px 'Roboto Mono', monospace`;
-  c.fillStyle = BANNER_COLOR;
-  c.shadowColor = "rgba(255,40,0,0.55)";
-  c.shadowBlur = 6;
-  lines.forEach((line, i) => {
-    c.fillText(line, startX, topY + i * BANNER_LINE_H);
-  });
-  c.restore();
-}
-
-// ── Leaderboard panel (game-over screen) ─────────────────────────────
-
-const LB_MAX_ROWS = LEADERBOARD_SIZE;
-const LB_ROW_H = 34;
-const LB_HEAD = 26;
-const LB_WIDTH = 460;
-const LB_HEADING_H = 20;
-const LB_HEADING_GAP = 10;
-
-// Decoded avatar thumbnails, cached by data URL so we build each Image once.
-const thumbCache = new Map<string, HTMLImageElement>();
-
-function getThumbImage(dataUrl: string): HTMLImageElement | null {
-  if (!dataUrl) return null;
-  let img = thumbCache.get(dataUrl);
-  if (!img) {
-    img = new Image();
-    img.src = dataUrl;
-    thumbCache.set(dataUrl, img);
-  }
-  return img.complete && img.naturalWidth > 0 ? img : null;
-}
-
-function leaderboardHeight(rows: number): number {
-  if (rows <= 0) return 0;
-  return LB_HEADING_H + LB_HEADING_GAP + Math.min(rows, LB_MAX_ROWS) * LB_ROW_H;
-}
-
-// The top-N board: a heading, then one row per player — rank, avatar head,
-// name, score. The #1 head fires a pair of animated lasers.
-function drawLeaderboard(
-  c: CanvasRenderingContext2D,
-  centerX: number,
-  topY: number,
-  entries: LeaderboardEntry[]
-) {
-  const me = getPlayerToken();
-  const left = centerX - LB_WIDTH / 2;
-
-  c.save();
-  c.textBaseline = "middle";
-
-  // Heading
-  c.textAlign = "center";
-  c.font = "bold 13px 'Roboto Mono', monospace";
-  c.fillStyle = "#556";
-  c.fillText("— TOP HEADS —", centerX, topY + LB_HEADING_H / 2);
-
-  const rows = entries.slice(0, LB_MAX_ROWS);
-  let rowY = topY + LB_HEADING_H + LB_HEADING_GAP;
-
-  for (const entry of rows) {
-    const mid = rowY + LB_ROW_H / 2;
-    const isMe = entry.playerToken === me;
-
-    // Row background — highlight the current player's row.
-    if (isMe) {
-      c.fillStyle = "rgba(102,204,255,0.10)";
-      c.fillRect(left, rowY + 2, LB_WIDTH, LB_ROW_H - 4);
-    }
-
-    // Rank
-    c.textAlign = "left";
-    c.font = "bold 14px 'Roboto Mono', monospace";
-    c.fillStyle = entry.rank === 1 ? BANNER_COLOR : "#778";
-    c.fillText(`#${entry.rank}`, left + 8, mid);
-
-    // Avatar head (or a silhouette placeholder)
-    const headX = left + 52;
-    const headY = mid - LB_HEAD / 2;
-    const img = getThumbImage(entry.avatarThumb);
-    if (img) {
-      c.drawImage(img, headX, headY, LB_HEAD, LB_HEAD);
-    } else {
-      c.fillStyle = "#223";
-      c.beginPath();
-      c.arc(headX + LB_HEAD / 2, mid, LB_HEAD / 2, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    // Name
-    c.textAlign = "left";
-    c.font = "bold 14px 'Roboto Mono', monospace";
-    c.fillStyle = isMe ? "#9df" : "#ccd";
-    c.fillText(entry.name, headX + LB_HEAD + 14, mid);
-
-    // Score, right-aligned
-    c.textAlign = "right";
-    c.font = "bold 14px 'Roboto Mono', monospace";
-    c.fillStyle = "#fff";
-    c.fillText(entry.score.toString().padStart(6, "0"), left + LB_WIDTH - 8, mid);
-
-    rowY += LB_ROW_H;
-  }
-
-  c.restore();
-}
-
-// The arcade "NEW HIGH SCORE — enter your initials" screen, shown while
-// enteringName. Three slots; the active one blinks with a caret.
-function drawNameEntry() {
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = BG_COLOR;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-  const titleH = bannerHeight(GAME_OVER_ASCII);
-  const promptH = 20;
-  const slotsH = 64;
-  const hintH = 16;
-  const gapA = 28; // banner → prompt
-  const gapB = 28; // prompt → slots
-  const gapC = 28; // slots → hint
-  const totalH = titleH + gapA + promptH + gapB + slotsH + gapC + hintH;
-  const topY = (CANVAS_H - totalH) / 2;
-
-  if (sim.stageCleared) {
-    ctx.save();ctx.textAlign="center";ctx.fillStyle="#a5efff";ctx.font="bold 36px monospace";
-    ctx.fillText("SECTOR CLEARED",CANVAS_W/2,topY+45);ctx.restore();
-  } else drawBanner(ctx, GAME_OVER_ASCII, topY);
-
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-
-  const promptY = topY + titleH + gapA;
-  ctx.font = "bold 18px 'Roboto Mono', monospace";
-  ctx.fillStyle = BANNER_COLOR;
-  ctx.fillText("★ NEW HIGH SCORE ★  ENTER YOUR INITIALS", CANVAS_W / 2, promptY);
-
-  // Three character slots, evenly spaced around center.
-  const slotsY = promptY + promptH + gapB;
-  const slotW = 56;
-  const slotGap = 24;
-  const totalW = NAME_LEN * slotW + (NAME_LEN - 1) * slotGap;
-  let sx = CANVAS_W / 2 - totalW / 2;
-  const blink = Math.floor(performance.now() / 333) % 2 === 0;
-  ctx.textBaseline = "middle";
-  for (let i = 0; i < NAME_LEN; i++) {
-    const active = i === nameSlot;
-    // Slot underline — the active slot's blinks to signal "editing here".
-    ctx.strokeStyle = active ? (blink ? BANNER_COLOR : "#663") : "#445";
-    ctx.lineWidth = active ? 3 : 2;
-    ctx.beginPath();
-    ctx.moveTo(sx, slotsY + slotsH);
-    ctx.lineTo(sx + slotW, slotsY + slotsH);
-    ctx.stroke();
-    // Character — always visible; the active one is highlighted white.
-    ctx.font = "bold 48px 'Roboto Mono', monospace";
-    ctx.fillStyle = active ? "#fff" : "#aab";
-    ctx.textAlign = "center";
-    ctx.fillText(nameChars[i] ?? "A", sx + slotW / 2, slotsY + slotsH / 2);
-    sx += slotW + slotGap;
-  }
-
-  const hintY = slotsY + slotsH + gapC;
-  ctx.font = "13px 'Roboto Mono', monospace";
-  ctx.fillStyle = "#778";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.fillText(
-    "TYPE  or  ↑↓ CYCLE  ←→ MOVE   —   ENTER to confirm  |  ESC to skip",
-    CANVAS_W / 2,
-    hintY
-  );
-  ctx.restore();
-}
-
-function drawGameOver() {
-  if (enteringName) {
-    drawNameEntry();
-    return;
-  }
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // Dim overlay
-  ctx.fillStyle = BG_COLOR;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-  // Banner, score, personal-best, leaderboard and instructions form one
-  // vertically-centered stack — same visual flow as the other screens.
-  const goH = bannerHeight(GAME_OVER_ASCII);
-  const scoreH = 24;
-  const bestH = 18;
-  const instrH = 16;
-  const boardH = leaderboardHeight(topBoard.length);
-  const gap1 = 32; // between banner and score
-  const gapBest = 12; // between score and personal-best
-  const gapBoard = 28; // between personal-best and leaderboard
-  const gap2 = 24; // between leaderboard and instructions
-  const totalH =
-    goH + gap1 + scoreH + gapBest + bestH +
-    (boardH ? gapBoard + boardH : 0) + gap2 + instrH;
-  const topY = (CANVAS_H - totalH) / 2;
-
-  if (sim.stageCleared) {
-    ctx.save();ctx.textAlign="center";ctx.fillStyle="#a5efff";ctx.font="bold 36px monospace";
-    ctx.fillText("SECTOR CLEARED",CANVAS_W/2,topY+45);ctx.restore();
-  } else drawBanner(ctx, GAME_OVER_ASCII, topY);
-
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  const scoreY = topY + goH + gap1;
-  ctx.font = "bold 24px 'Roboto Mono', monospace";
-  ctx.fillStyle = "#fff";
-  ctx.fillText(
-    `FINAL SCORE: ${sim.state.score.toString().padStart(6, "0")}`,
-    CANVAS_W / 2,
-    scoreY
-  );
-
-  // A status line: new record > board placement > plain personal best. Null
-  // until the async submit resolves a frame or two after game over, so guard.
-  const bestY = scoreY + scoreH + gapBest;
-  ctx.font = "bold 16px 'Roboto Mono', monospace";
-  if (isNewBest) {
-    ctx.fillStyle = BANNER_COLOR;
-    ctx.fillText("★ NEW PERSONAL BEST ★", CANVAS_W / 2, bestY);
-  } else if (placedRank > 0) {
-    ctx.fillStyle = BANNER_COLOR;
-    ctx.fillText(`YOU PLACED #${placedRank}`, CANVAS_W / 2, bestY);
-  } else if (personalBest) {
-    ctx.fillStyle = "#6cf";
-    ctx.fillText(
-      `PERSONAL BEST: ${personalBest.score.toString().padStart(6, "0")}`,
-      CANVAS_W / 2,
-      bestY
-    );
-  }
-
-  ctx.restore();
-
-  // Leaderboard panel (once the async submit has populated topBoard).
-  const boardY = bestY + bestH + gapBoard;
-  if (boardH) {
-    drawLeaderboard(ctx, CANVAS_W / 2, boardY, topBoard);
-  }
-
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.font = "16px 'Roboto Mono', monospace";
-  ctx.fillStyle = "#888";
-  ctx.fillText(
-    "ENTER to restart  |  ESC for upload screen",
-    CANVAS_W / 2,
-    boardY + (boardH ? boardH + gap2 : 0)
-  );
-  ctx.restore();
 }
 
 function drawSectorClear(t: number, lives: number) {
