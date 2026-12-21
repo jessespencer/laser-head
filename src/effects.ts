@@ -52,24 +52,18 @@ export function drawStarfield(ctx: CanvasRenderingContext2D) {
 }
 
 // --- CRT Overlay ---
-// A single repeating scanline pattern instead of hundreds of fillRects/frame.
-
-let crtPattern: CanvasPattern | null = null;
+// A tiny repeating texture samples every pixel on software Canvas. A cached
+// path paints only the dark rows and still follows the canvas DPR transform.
+let scanlines: { width: number; height: number; path: Path2D } | undefined;
 
 export function drawCRT(ctx: CanvasRenderingContext2D) {
-  if (!crtPattern) {
-    const tile = document.createElement("canvas");
-    tile.width = 1;
-    tile.height = 3;
-    const tctx = tile.getContext("2d")!;
-    tctx.fillStyle = "rgba(0,0,0,0.06)";
-    tctx.fillRect(0, 0, 1, 1); // 1px dark line every 3px
-    crtPattern = ctx.createPattern(tile, "repeat");
+  if (scanlines?.width !== CANVAS_W || scanlines.height !== CANVAS_H) {
+    const path = new Path2D();
+    for (let y = 0; y < CANVAS_H; y += 3) path.rect(0, y, CANVAS_W, 1);
+    scanlines = { width: CANVAS_W, height: CANVAS_H, path };
   }
-  if (crtPattern) {
-    ctx.fillStyle = crtPattern;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-  }
+  ctx.fillStyle = "rgba(0,0,0,0.06)";
+  ctx.fill(scanlines.path);
 }
 
 // --- Explosions (Particle Systems) ---
