@@ -25,8 +25,13 @@ export function drawEnemyShots(ctx:CanvasRenderingContext2D) {
   ctx.save();
   for(const s of shots) {
     const x=renderX(s), y=renderY(s);
-    ctx.fillStyle='#ff7038'; ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#fff1ac';ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#ff402477';
+    ctx.fillRect(x-s.vx-4,y-s.vy-4,8,8);
+    ctx.fillStyle='#ff542e';
+    ctx.fillRect(x-8,y-5,16,10);
+    ctx.fillRect(x-5,y-8,10,16);
+    ctx.fillStyle='#fff8a0';
+    ctx.fillRect(x-4,y-4,8,8);
   }
   ctx.restore();
 }
