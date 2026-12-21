@@ -12,60 +12,58 @@
   --pine: #006559;
   --glass: #07779c;
 }
-#choose-level {
-  -webkit-tap-highlight-color: transparent;
-  min-width: 48px;
-  padding: 4px;
-}
-#choose-level [role="tooltip"] {
-  top: auto;
-  bottom: calc(100% + 12px);
-  font-size: 11px;
-}
-#choose-level .landmark {
-  width: 40px;
-  height: 20px;
-}
-#choose-level:hover:not(:active),
-#level-dialog button:hover:not(:active) {
-  transform: none;
-}
-@media (min-width: 741px), (min-width: 481px) and (max-height: 570px) {
-  #choose-level [role="tooltip"] {
-    right: 50%;
-    transform: translateX(50%);
-  }
-}
-#level-dialog {
-  width: min(96vw, 600px);
-}
-#level-title {
-  margin: 0 0 20px;
-}
 .levels {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
+  width: min(100%, 550px);
+  min-width: 0;
+  margin: 0 0 clamp(16px, 3vh, 24px);
+  padding: 0;
+  border: 0;
 }
-.levels button {
+.levels label {
   position: relative;
   display: grid;
   justify-items: center;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 16px 0 12px;
+  gap: 8px;
+  padding: 12px 0 8px;
+  border: 2px solid var(--edge);
+  box-shadow: 0 3px var(--shadow);
+  background: var(--surface);
   color: var(--muted);
-  font-size: clamp(11px, 2.25vw, 14px);
+  font: 14px/1.35 Circuit, monospace;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.levels input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.levels label:hover {
+  background: var(--hover);
+}
+.levels label:active {
+  transform: translateY(2px);
+}
+.levels label:has(:checked) {
+  color: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 2px currentColor, 0 3px var(--shadow);
+}
+.levels label:has(:focus-visible) {
+  outline: 3px solid var(--beam);
+  outline-offset: 3px;
+  box-shadow: inset 0 0 0 2px currentColor, 0 0 0 7px var(--shadow);
 }
 .landmark {
   width: 96px;
   shape-rendering: crispEdges;
-}
-.levels [aria-current] {
-  color: var(--accent);
-  border-color: currentColor;
-  box-shadow: inset 0 0 0 2px currentColor, 0 3px var(--shadow);
 }
 .level-check {
   position: absolute;
@@ -73,45 +71,45 @@
   right: 8px;
   width: 14px;
   shape-rendering: crispEdges;
+  pointer-events: none;
 }
-.levels button:not([aria-current]) .level-check {
+.levels input:not(:checked) ~ .level-check {
   display: none;
 }
-@media (max-width: 520px) {
-  #level-dialog {
-    width: min(92vw, 360px);
-    padding: 16px;
-  }
+@media (max-width: 570px) {
   .levels {
-    grid-template-columns: 1fr;
-    gap: 14px;
+    gap: 8px;
   }
-  .levels button {
-    grid-template-columns: auto 1fr;
-    justify-items: start;
-    padding: 12px;
-    font-size: clamp(11px, 3.5vw, 14px);
+  .levels label {
+    padding-block: 18px 8px;
+    font-size: clamp(10px, 2.9vw, 12px);
+  }
+  .level-number {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    font-size: 10px;
   }
   .landmark {
-    width: 64px;
-  }
-  .level-check {
-    top: calc(50% - 5px);
-    right: 12px;
+    width: min(17vw, 64px);
   }
 }
-@media (max-width: 520px) and (max-height: 400px) {
-  #level-dialog {
-    padding-block: 10px;
-  }
-  #level-title {
+@media (max-height: 570px) and (min-width: 481px) {
+  .levels {
+    width: min(100%, 460px);
+    gap: 12px;
     margin-bottom: 12px;
-    font-size: 16px;
   }
-  .levels button {
-    padding-block: 4px;
+  .levels label {
+    padding-block: 6px;
+    gap: 4px;
+    font-size: 11px;
   }
-  #level-dialog form button {
-    margin-top: 12px;
+  .level-number {
+    position: static;
+    font-size: inherit;
+  }
+  .landmark {
+    width: 56px;
   }
 }

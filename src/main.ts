@@ -1,7 +1,7 @@
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent } from "./portrait-consent";
 import { playtest, startGame } from "./game";
-import { bindLevelPicker } from "./level-select";
+import { levelPicker } from "./level-select";
 import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
@@ -75,12 +75,12 @@ function showUploadScreen() {
           </picture>
           <canvas id="logo" aria-hidden="true"></canvas>
         </h1>
+        ${levelPicker(startingLevel)}
         <div class="actions">
           <button class="primary" id="play-btn">
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h1v1h2v1h2v1h2v2H6v1H4v1H2v1H1z"/></svg>
             Start game
           </button>
-          <button id="choose-level" class="icon-button" aria-haspopup="dialog"></button>
           <button id="drop-zone">
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M3 0h2v3h3v2H5v3H3V5H0V3h3z"/></svg>
             Use my face
@@ -179,9 +179,14 @@ function showUploadScreen() {
   });
 
   const start = document.getElementById("play-btn")!;
-  bindLevelPicker(document.getElementById("choose-level")!, startingLevel, (sector) => {
-    startingLevel = sector;
-  });
+  for (const option of uploadScreen.querySelectorAll<HTMLInputElement>('input[name="level"]')) {
+    option.onchange = () => {
+      startingLevel = Number(option.value) as Sim["sector"];
+    };
+    option.onkeydown = (event) => {
+      if (event.key === "Enter" && !event.repeat) start.click();
+    };
+  }
   start.onclick = () => {
     unlockAudio();
     if (loadedImage) launchGame();
