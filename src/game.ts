@@ -55,7 +55,7 @@ import { createFrameStats, type FrameReport } from "./frame-stats";
 import { particleCount } from "./effects";
 import { getEnemies } from "./enemies";
 import { seedRandom, unseedRandom } from "./rng";
-import { driveScene, type SceneName } from "./stress";
+import { driveScene, sceneSector, type SceneName } from "./stress";
 
 // The browser shell around the simulation: canvas, input, the frame loop,
 // rendering and the game-over / leaderboard screens. The rules themselves are
@@ -206,8 +206,7 @@ export function startGame(
     });
   } else unseedRandom();
 
-  const sector = bench?.name === "sector2" ? 2
-    : bench?.name === "sector3" ? 3 : bench?.name === "sector4" ? 4 : initialSector;
+  const sector = bench ? sceneSector(bench.name) : initialSector;
   sim = createSim(image, sector, image.dataset.pilot === "default");
 
   input.fireRequested = false;
