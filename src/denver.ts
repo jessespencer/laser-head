@@ -98,21 +98,21 @@ function spawnWave(d: Denver, w: number, h: number, tick: number) {
   if ([7, 29, 40, 62, 85].includes(tick / 60)) {
     add(d, "depot", w + 38, 0.76, h).reward = "heart";
   }
-  if ([25, 41, 59, 74].includes(tick / 60)) {
+  if ([25, 41, 58.5, 74.5].includes(tick / 60)) {
     // The low, exposed generator enters first. Both shielded guns sit
     // above it so a horizontal shot can always reach the power source.
     const source = add(d, "generator", w + 45, 0.82, h);
     add(d, "nutcracker", w + 118, 0.62, h).source = source;
     add(d, "launcher", w + 216, 0.7, h).source = source;
   }
-  if ([17, 33, 51, 72].includes(tick / 60)) {
+  if ([17, 33, 49, 72].includes(tick / 60)) {
     add(d, "fuel", w + 40, 0.74, h);
     add(d, "factory", w + 130, 0.74, h);
     add(d, "fuel", w + 220, 0.74, h);
   }
-  if ([36.5, 53, 66, 77, 83].includes(tick / 60)) add(d, "tank", w + 60, 0.81, h);
+  if ([36.5, 53, 66, 79.25, 83].includes(tick / 60)) add(d, "tank", w + 60, 0.81, h);
   if ([44.5, 57, 70, 81].includes(tick / 60)) add(d, "launcher", w + 48, 0.68, h);
-  if ([31, 44, 61, 75].includes(tick / 60)) add(d, "mortar", w + 48, 0.78, h);
+  if ([31, 43.75, 61, 77].includes(tick / 60)) add(d, "mortar", w + 48, 0.78, h);
   if ([9, 20, 38, 55, 68, 80].includes(tick / 60)) add(d, "nutcracker", w + 48, 0.74, h);
   const reward = cargo.get(tick / 60);
   if (reward) add(d, "reindeer", w + 46, tick % 180 ? 0.48 : 0.54, h).reward = reward;
@@ -137,7 +137,7 @@ function arc(u: DenverUnit, player: Point, last: Point, speed: number) {
 }
 
 function battery(u: DenverUnit, player: Point, last: Point, w: number, h: number, volley: Volley) {
-  const speed = Math.max(1.8, w / 460) + (u.kind === "tank" ? 0.7 : 0);
+  const speed = Math.max(1.8, w / 460) + (u.kind === "tank" ? 0.35 : 0);
   u.x -= speed;
   u.y = u.lane * h;
   u.charge = 0;
