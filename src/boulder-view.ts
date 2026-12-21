@@ -112,8 +112,14 @@ function shop(c: Context, p: Palette, x: number, w: number, floors: number, styl
     const end = x + w - 6 + Math.floor(j / 2);
     for (let left = start; left < end; left += 4) {
       const base = (left - start) % 8 === 0;
-      block(c, base ? p.awning[style] : p.canvas[style], left, pavement - 26 + j,
-        Math.min(4, end - left), j === 5 && base ? 3 : 1);
+      block(
+        c,
+        base ? p.awning[style] : p.canvas[style],
+        left,
+        pavement - 26 + j,
+        Math.min(4, end - left),
+        j === 5 && base ? 3 : 1,
+      );
     }
   }
 }
@@ -171,6 +177,38 @@ function theater(c: Context, p: Palette, x: number) {
   }
 }
 
+function promenade(c: Context, p: Palette) {
+  for (let x = 32; x < width; x += 80) {
+    const tree = x + 27;
+    const top = pavement - 37 - Math.floor(fxRandom() * 22);
+    block(c, p.ink, tree - 1, top, 3, pavement - top);
+    // Irregular, moonlit clusters of foliage along the pedestrian mall.
+    for (let i = 0; i < 17; i++) {
+      const left = tree + Math.floor(fxRandom() * 20) - 10;
+      const y = top + Math.floor(fxRandom() * 22) - 11;
+      const radius = 4 + Math.floor(fxRandom() * 6);
+      for (let j = -radius; j <= radius; j++) {
+        const r = Math.round(Math.sqrt(radius * radius - j * j) + fxRandom() * 2);
+        block(c, j < 1 ? "#193354" : "#111a37", left - r, y + j, r * 2, 1);
+        if (j < 1) block(c, "#315368", left - r, y + j, Math.floor(fxRandom() * r), 1);
+      }
+    }
+    block(c, p.ink, x, pavement - 34, 2, 34);
+    block(c, p.ink, x - 2, pavement - 4, 6, 4);
+    block(c, p.ink, x - 4, pavement - 33, 10, 1);
+    for (const dx of [-4, 4]) {
+      const y = pavement - 36;
+      const halo = c.createRadialGradient(x + dx, y, 0, x + dx, y, 14);
+      halo.addColorStop(0, "#ff99478c");
+      halo.addColorStop(1, "#ff994700");
+      c.fillStyle = halo;
+      c.fillRect(x + dx - 14, y - 14, 28, 28);
+      block(c, p.glass[0], x + dx - 1, y - 2, 4, 5);
+      block(c, "#ffe7ab", x + dx, y - 2, 2, 4);
+    }
+  }
+}
+
 function street(p: Palette) {
   const c = strip();
   block(c, p.ink, 0, pavement, width, height - pavement);
@@ -185,6 +223,7 @@ function street(p: Palette) {
   theater(c, p, 97);
   courthouse(c, p, 593);
   theater(c, p, 1007);
+  promenade(c, p);
   return c.canvas;
 }
 
@@ -192,7 +231,7 @@ let cache: { p: Palette; far: HTMLCanvasElement; near: HTMLCanvasElement } | und
 export function drawBoulder(c: Context, tick: number, w: number, h: number) {
   const p = document.documentElement.dataset.theme === "light" ? moonlight : night;
   if (cache?.p !== p) cache = { p, far: skyline(p), near: street(p) };
-  const scale = Math.min(3, h / 320, w / 250);
+  const scale = Math.min(3, h / 320, w / 190);
   const span = Math.round(width * scale);
   const size = Math.round(height * scale);
   const time = reducedMotion.matches ? 0 : tick;
@@ -202,6 +241,7 @@ export function drawBoulder(c: Context, tick: number, w: number, h: number) {
   }
   c.save();
   c.imageSmoothingEnabled = false;
+  c.globalAlpha = 0.9;
   scroll(cache.far, 0.85);
   scroll(cache.near, 1.8);
   c.restore();
