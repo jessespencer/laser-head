@@ -22,6 +22,42 @@ export function board(
   c.textAlign = "center";
   c.fillText(text, x, y + size * 0.1, width - size * 0.7);
 }
+// Put the split on the piste so the choice remains legible when the
+// skier covers a sign. Draw before the obstacles, in world coordinates.
+export function drawSplit(c: Context, s: Ski, z: number) {
+  const top = project(s, 0, z + 95);
+  const bottom = project(s, 0, z);
+  if (bottom.half < 18) return;
+  c.save();
+  for (const side of [-1, 1]) {
+    const active = side === (s.x > 0 ? 1 : -1);
+    const color = side < 0 ? "#00856a" : "#dd4316";
+    c.save();
+    c.fillStyle = color;
+    c.globalAlpha = active ? 0.3 : 0.12;
+    c.beginPath();
+    c.moveTo(top.x + top.half * side * 0.38, top.y);
+    c.lineTo(top.x + top.half * side, top.y);
+    c.lineTo(bottom.x + bottom.half * side, bottom.y);
+    c.lineTo(bottom.x, bottom.y);
+    c.fill();
+    c.restore();
+    const width = Math.min(bottom.half * 0.055, H * 0.037);
+    for (let i = 0; i < 3; i++) {
+      const x = bottom.x + bottom.half * side * (0.25 + 0.12 * i);
+      const y = bottom.y + width * 1.2;
+      c.beginPath();
+      c.moveTo(x, y - width * 0.72);
+      c.lineTo(x + width * side * 0.82, y);
+      c.lineTo(x, y + width * 0.72);
+      c.lineWidth = Math.max(2, width * 0.5);
+      c.strokeStyle = active ? color : "#6c88aa";
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
 export function drawGate(c: Context, s: Ski, g: Gate) {
   const z = g.at - s.distance,
     p = project(s, g.x, z);
