@@ -1,6 +1,6 @@
 import type { Boss } from "./boss";
 import { chainSwing, fanAngles, krampusPhase } from "./krampus";
-import { armor, chest, engine, helmet, ring, sleigh, wing } from "./krampus-sprites-view";
+import { armor, burningWing, chest, engine, helmet, ring, sleigh, wing } from "./krampus-sprites-view";
 import { renderX, renderY } from "./motion";
 import { CANVAS_H, CANVAS_W } from "./types";
 import { reducedMotion } from "./flatirons-view";
@@ -94,7 +94,8 @@ function drawSleigh(c: Context, b: Boss, tick: number) {
 }
 
 function flight(c: Context, b: Boss, tick: number) {
-  const age = Math.max(0, b.tick - (b.coreStart ?? b.tick));
+  const age = Math.max(0, b.tick - (b.coreStart ?? b.midnight ?? b.tick));
+  const hot = krampusPhase(b) === 3;
   const deploy = reducedMotion.matches ? 1 : Math.min(1, age / 30);
   // The hull drops away while the wings unfurl.
   if (deploy < 1) {
@@ -107,11 +108,16 @@ function flight(c: Context, b: Boss, tick: number) {
     c.save();
     c.scale(side, 1);
     const lift = Math.round(6 * Math.sin(tick * 0.05));
-    c.drawImage(wing, 12, -24 + lift, 30 * deploy, 34 - lift);
+    c.drawImage(hot ? burningWing : wing, 12, -24 + lift, 30 * deploy, 34 - lift);
     const surge = Math.round(2 * Math.sin(tick * 0.11));
+    if (hot) {
+      glow(c, 27, -9, 19, armor.F);
+      glow(c, 12, 23, 14, armor.H);
+    }
+    const colors = hot ? [armor.F, armor.G, armor.Y] : [armor.M, armor.T, armor.W];
     for (let i = 0; i < 6; i++) {
-      c.fillStyle = i < 2 ? armor.M : i < 4 ? armor.T : armor.W;
-      c.fillRect(6 + i, 14, 12 - 2 * i, 8 + i + surge);
+      c.fillStyle = colors[Math.floor(i / 2)];
+      c.fillRect(6 + i, 14, 12 - 2 * i, (hot ? 14 : 8) + i + surge);
     }
     if (side > 0 || !b.chain) {
       for (let i = 0; i < 10; i++) {
