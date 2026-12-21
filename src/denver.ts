@@ -83,6 +83,11 @@ export function spawnReindeer(d: Denver, w: number, h: number) {
 }
 
 function spawnWave(d: Denver, w: number, h: number, tick: number) {
+  if ([17, 33, 51, 72].includes(tick / 60)) {
+    add(d, "fuel", w + 40, 0.74, h);
+    add(d, "factory", w + 130, 0.74, h);
+    add(d, "fuel", w + 220, 0.74, h);
+  }
   if ([36.5, 53, 66, 77, 83].includes(tick / 60)) add(d, "tank", w + 60, 0.81, h);
   if ([44.5, 57, 70, 81].includes(tick / 60)) add(d, "launcher", w + 48, 0.68, h);
   if ([31, 44, 61, 75].includes(tick / 60)) add(d, "mortar", w + 48, 0.78, h);
@@ -114,6 +119,7 @@ function battery(u: DenverUnit, player: Point, last: Point, w: number, h: number
   u.x -= speed;
   u.y = u.lane * h;
   u.charge = 0;
+  if (u.kind === "fuel") return;
   if (u.x > w - 42 || u.x < 96) return;
   const time = u.clock++ % 164;
   if (time === 0) u.aim = u.kind === "mortar" ? arc(u, player, last, speed) : direction(u, player);
@@ -121,6 +127,9 @@ function battery(u: DenverUnit, player: Point, last: Point, w: number, h: number
     volley.bombs.push({ x: u.x, y: u.y, ...u.aim, kind: "mortar" });
   }
   if (time < 38) u.charge = (time + 1) / 38;
+  if (u.kind === "factory" && time === 38) {
+    volley.bombs.push({ x: u.x, y: u.y, dx: 3 * u.aim.dx, dy: 3 * u.aim.dy, kind: "red" });
+  }
   if (u.kind === "tank" && time === 38) {
     volley.bombs.push({ x: u.x, y: u.y, dx: 3.5 * u.aim.dx, dy: 3.5 * u.aim.dy, kind: "split" });
   }

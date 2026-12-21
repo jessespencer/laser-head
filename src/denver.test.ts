@@ -107,3 +107,14 @@ test("frost tanks withstand a bomb hit and fire a splitting shell", () => {
   for (let t = 2191; t < 2290; t++) launches.push(...stepDenver(d, pilot, 520, 480, t).bombs);
   assert.equal(launches[0].kind, "split");
 });
+
+test("fuel flanks each bomb plant and sits inside a single counterblast", () => {
+  const d = createDenver();
+  stepDenver(d, pilot, 520, 480, 17 * 60);
+  assert.deepEqual(d.units.map((u) => u.kind), ["fuel", "factory", "fuel"]);
+  const [left, plant, right] = d.units;
+  assert(plant.x - left.x < 110 && right.x - plant.x < 110);
+  const launches = [];
+  for (let tick = 1021; tick < 1180; tick++) launches.push(...stepDenver(d, pilot, 520, 480, tick).bombs);
+  assert(launches.some((b) => b.kind === "red" && b.y === plant.y));
+});

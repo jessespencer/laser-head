@@ -29,6 +29,30 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
+const fuel = sprite([
+  "..WWWWI..", ".IIIIIII.", ".LMMMMML.", "SSSSSSSSS",
+  "LRRRYRRRM", "LRRYYRRRM", "LRGYYGRRM", "LRYYWYYRM",
+  "LRYYWYYRM", "LRGYYYGRM", "LRRGGARRM", "SSSSSSSSS", "MLLLMMLMM",
+]);
+const plant = sprite([
+  "..WWW......WWW..",
+  "..LIL......LIL..",
+  "..RAR......RAR..",
+  "..LML....Y.LML..",
+  "..RAR...YYYRAR..",
+  "..LML..GGGGLML..",
+  "WWWWWWWWWWWIIIIL",
+  "LLLMLMLMMMLMLMLM",
+  "BGYBSYGSSYSBYYBS",
+  "BSSSSSSSSSSSSSBS",
+  "MMMSDLMMMMBSSMSD",
+  "MLMSMYSSSSOLMSMM",
+  "MLMSMBRWRRBMSMLM",
+  "BSDSMBRGRRBSMSDB",
+  "DDDSMSAAASMSDSDD",
+  "SSSSSSSSSSSSSSSS",
+]);
+
 const tread = sprite([
   "......WWWIIIIIL.....",
   ".....IILMIIICBBL....",
@@ -84,6 +108,16 @@ const base = sprite([
 
 function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
   if (u.kind !== "tank") c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind === "fuel") c.drawImage(fuel, -22, -28, 44, 60);
+  if (u.kind === "factory") {
+    c.drawImage(plant, -36, -40, 72, 72);
+    if (u.charge) {
+      c.fillStyle = paint.R;
+      c.fillRect(-8, 8, 16, 16);
+      c.fillStyle = paint.Y;
+      c.fillRect(-3, 10, 6, 11);
+    }
+  }
   if (u.kind === "tank") {
     c.drawImage(tread, -44, -32, 88, 64);
     c.save();
