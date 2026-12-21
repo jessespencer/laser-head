@@ -309,6 +309,7 @@ function showUploadScreen() {
     selectedSector = 1;
     const img = new Image();
     img.onload = () => {
+      img.dataset.pilot = "default";
       loadedImage = img;
       showControlsScreen(() => launchGame());
     };
@@ -833,6 +834,7 @@ function bootBench(): boolean {
   img.onload = () => {
     uploadScreen.style.display = "none";
     canvas.style.display = "block";
+    img.dataset.pilot = "default";
     const start = () => startGame(img, start, start, 1, { name, seed });
     start();
   };

@@ -86,6 +86,7 @@ export interface Player {
   x: number;
   y: number;
   image: HTMLImageElement;
+  eyeOffsets?: readonly [number, number];
   width: number;
   height: number;
   glowIntensity: number;
