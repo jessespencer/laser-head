@@ -1,4 +1,5 @@
 import { reducedMotion } from "./flatirons-view";
+import { REFINERY_BOSS_TICK } from "./refinery";
 import { fxRandom } from "./rng";
 
 type Context = CanvasRenderingContext2D;
@@ -241,7 +242,9 @@ export function drawBoulder(c: Context, tick: number, w: number, h: number) {
   }
   c.save();
   c.imageSmoothingEnabled = false;
-  c.globalAlpha = 0.9;
+  // Let the streetlights dim as the guardian enters the city.
+  const arrival = Math.max(0, Math.min(1, (tick - REFINERY_BOSS_TICK) / 100));
+  c.globalAlpha = 0.9 - arrival * 0.32;
   scroll(cache.far, 0.85);
   scroll(cache.near, 1.8);
   c.restore();
