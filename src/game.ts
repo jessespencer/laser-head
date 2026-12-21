@@ -1,3 +1,4 @@
+import { drawDenverChapter } from "./denver-chapters-view";
 import { drawDenver, drawSnow } from "./denver-view";
 import { drawBarrage } from "./barrage-view";
 import { drawDenverUnits } from "./denver-units-view";
@@ -261,7 +262,9 @@ function pauseGame() {
   sim.state.paused = true;
   openIntermission(`<h2>Paused</h2>
     <p>Launch a bomb with X or the Bomb button. Tap again to burst early. Eight kills recharge it.</p>
-    <p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>
+    ${sim.sector === 3
+      ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Ice freezes enemies for 4s.</p>"
+      : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
     <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
   document.getElementById("resume")!.onclick = resumeGame;
@@ -339,9 +342,12 @@ async function endGame() {
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
   const priorBest = await getPersonalBest();
-  const title = stageCleared ? "Sectors clear" : "Game over";
+  const title = stageCleared ? "Denver saved!" : "Game over";
+  const stats = sim.sector === 3
+    ? `<p>${sim.interceptions} bombs stopped · Best volley ${sim.bestVolley}</p>`
+    : "";
   const result = `<h2>${title}</h2><strong>${String(state.score).padStart(7, "0")}</strong>
-    <p>${state.kills} kills · Best chain ${state.maxCombo}</p>`;
+    <p>${state.kills} kills · Best chain ${state.maxCombo}</p>${stats}`;
   let name = getPlayerName();
   if (await qualifies(state.score)) {
     overlay.innerHTML =
@@ -576,6 +582,7 @@ function renderGame() {
     );
   }
   ctx.restore();
+  if (sector === 3 && (!boss || finale)) drawDenverChapter(ctx, sectorFrame, CANVAS_W, CANVAS_H, finale);
   if (sector === 2 && !boss) {
     ctx.save();
     ctx.textAlign = "center";
