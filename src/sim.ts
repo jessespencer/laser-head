@@ -402,7 +402,8 @@ export function stepSim(sim: Sim, input: SimInput) {
       playSound("pickup");
       sim.chainNotices.push({
         x: player.x,
-        y: player.y,
+        // Leave room for the rising label below the HUD on high passes.
+        y: player.y < 190 ? player.y + player.height / 2 + 100 : player.y - player.height / 2 - 20,
         life: 100,
         text: injured ? "SPREAD ONLINE +1 HEART" : "SPREAD ONLINE",
       });

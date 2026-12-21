@@ -557,16 +557,17 @@ function renderGame() {
     ctx.textAlign = "center";
     ctx.font = "12px Circuit,monospace";
     ctx.fillStyle = "#b2e8dc";
-    ctx.fillText(refineryChapter(sectorFrame), CANVAS_W / 2, 86);
-    if (!sim.spreadTimer) {
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#c1dadb";
-      ctx.fillText(
-        "DESTROY SUPPLY SHIPS FOR SPREAD + REPAIR",
-        16,
-        CANVAS_H - (matchMedia("(pointer:coarse)").matches ? 90 : 22),
-        CANVAS_W - 32,
-      );
+    ctx.fillText(refineryChapter(sectorFrame), CANVAS_W / 2, 86, CANVAS_W - 205);
+    // Show the hint only while a supply ship is on screen. Its own pickup
+    // label takes over once it breaks apart.
+    if (refinery.units.some((unit) => unit.kind === "carrier" && unit.x < CANVAS_W)) {
+      const hint = "DESTROY SUPPLY SHIP FOR SPREAD + REPAIR";
+      const y = CANVAS_H - (matchMedia("(pointer:coarse)").matches ? 120 : 26);
+      const width = Math.min(CANVAS_W - 32, ctx.measureText(hint).width);
+      ctx.fillStyle = "#090822de";
+      ctx.fillRect((CANVAS_W - width) / 2 - 10, y - 17, width + 20, 25);
+      ctx.fillStyle = "#b4ffcd";
+      ctx.fillText(hint, CANVAS_W / 2, y, width);
     }
     ctx.restore();
   }
