@@ -3,3 +3,207 @@
   src: url("/laser-circuit.ttf") format("truetype");
   font-display: swap;
 }
+:root {
+  color-scheme: dark;
+  --sky: #080a22;
+  --horizon: #372365;
+  --afterglow: #cb5791;
+  --surface: #121234;
+  --text: #fffaff;
+  --muted: #c5c6ee;
+  --edge: #888cca;
+  --accent: #7df6ff;
+  --gold: #ffe56d;
+  --gold-edge: #d86925;
+  --ink: #140f29;
+  --hover: #353565;
+  --shadow: #070623;
+  --beam: #fff8c8;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --sky: #9285df;
+  --horizon: #e691c0;
+  --afterglow: #ffcf95;
+  --surface: #fff2e3;
+  --text: #191439;
+  --muted: #463964;
+  --edge: #49386b;
+  --accent: #075874;
+  --hover: #ffe2b9;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--sky);
+  color: var(--text);
+  font:
+    16px/1.5 ui-monospace,
+    monospace;
+}
+#game-canvas {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: var(--shadow);
+  touch-action: none;
+}
+canvas,
+img {
+  image-rendering: pixelated;
+}
+button,
+kbd,
+h1,
+h2 {
+  font:
+    14px/1.35 Circuit,
+    monospace;
+  text-transform: uppercase;
+}
+button {
+  cursor: pointer;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--edge);
+  min-height: 44px;
+  box-shadow: 0 3px 0 var(--shadow);
+  padding: 8px 14px;
+  transition: transform 120ms;
+}
+button:hover,
+button.drag {
+  background: var(--hover);
+  transform: translateY(-2px);
+}
+button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+:focus-visible {
+  outline: 3px solid var(--beam);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px var(--shadow);
+}
+button.primary {
+  background: var(--gold);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow:
+    inset 0 4px var(--beam),
+    inset 0 -6px var(--gold-edge),
+    0 4px var(--shadow);
+  font-size: 20px;
+  padding: 14px 18px 18px;
+}
+button.primary:hover {
+  background: var(--beam);
+}
+button.primary:active {
+  transform: translateY(3px);
+}
+dialog,
+.panel {
+  background: var(--surface);
+  color: var(--text);
+  border: 3px solid var(--edge);
+  width: min(420px, 96vw);
+  padding: 20px;
+  text-align: center;
+}
+dialog::backdrop {
+  background: color-mix(in srgb, var(--shadow) 78%, transparent);
+}
+dialog h2,
+.panel h2 {
+  color: var(--accent);
+  font-size: 20px;
+}
+.rank {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px;
+  font-weight: bold;
+}
+.rank b {
+  margin-left: auto;
+}
+.mine {
+  color: var(--accent);
+}
+dialog button {
+  margin-top: 18px;
+}
+.panel {
+  margin: auto;
+}
+.panel p {
+  color: var(--muted);
+  margin: 8px auto;
+}
+#align-canvas {
+  cursor: grab;
+  max-width: 100%;
+  touch-action: none;
+}
+.panel input {
+  display: block;
+  margin: auto;
+  width: 95%;
+  height: 44px;
+  accent-color: var(--edge);
+  cursor: pointer;
+}
+progress {
+  width: 100%;
+  accent-color: var(--edge);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+#intermission strong,
+#intermission input {
+  font:
+    24px Circuit,
+    monospace;
+  color: var(--accent);
+}
+#intermission input {
+  display: block;
+  padding: 12px;
+  margin: 12px auto 0;
+  text-align: center;
+  letter-spacing: 6px;
+  width: 146px;
+  background: var(--surface);
+  border: 2px solid var(--edge);
+}
+#intermission button {
+  font-size: 15px;
+}
+#intermission .keys {
+  display: block;
+}
+#game-canvas:focus {
+  outline: none;
+}
+#results {
+  max-height: 38dvh;
+  overflow: auto;
+}
+.cabinet {
+  min-width: 0;
+}
+#align-canvas:focus-visible {
+  outline-color: var(--accent);
+}
+#game-canvas {
+  cursor: crosshair;
+}
