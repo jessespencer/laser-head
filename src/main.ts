@@ -1,11 +1,12 @@
 import { extractHead } from "./extract-head";
+import { bindPortraitConsent } from "./portrait-consent";
 import { startGame } from "./game";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
 import { fetchTop } from "./leaderboard";
 import { drawTitleSky } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
-import { portrait, spriteImage } from "./avatar-view";
+import { portrait, spriteImage, spriteSize } from "./avatar-view";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic } from "./audio";
 
 const uploadScreen = document.getElementById("upload-screen")!;
@@ -13,17 +14,6 @@ const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
 let loadedImage: HTMLImageElement | null = null;
 let userUploadedImage: HTMLImageElement | null = null;
-
-// ── Background Removal ─────────────────────────────────────────────
-
-function showLoadingState(message: string) {
-  uploadScreen.innerHTML = `<div class="panel"><p>${message}</p><progress max="1"></progress></div>`;
-}
-
-function updateProgress(fraction: number) {
-  const bar = uploadScreen.querySelector("progress");
-  if (bar) bar.value = fraction;
-}
 
 const themeIcons: Record<string, string> = {
   system: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z M6 2v8h2V9h1V8h1V4H9V3H8V2z",
@@ -100,8 +90,7 @@ function showUploadScreen() {
         <span><kbd>Esc</kbd> Menu</span>
       </footer>
       <footer class="touch">Drag to move and fire · Tap Bomb to launch</footer>
-      <input type="file" id="file-input" accept="image/*" hidden />
-      <dialog aria-labelledby="board-title">
+      <dialog id="scores-dialog" aria-labelledby="board-title">
         <h2 id="board-title">Top heads</h2>
         <div id="leaderboard">Play a round to set the first score.</div>
         <form method="dialog"><button>Back</button></form>
@@ -170,7 +159,7 @@ function showUploadScreen() {
   const credits = document.querySelector<HTMLDialogElement>("#credits")!;
   document.getElementById("about")!.onclick = () => credits.showModal();
   const board = document.getElementById("leaderboard")!;
-  const dialog = document.querySelector("dialog")!;
+  const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
   scores.onclick = () => dialog.showModal();
   fetchTop().then((entries) => {
     if (!entries.length) return;
@@ -190,60 +179,78 @@ function showUploadScreen() {
         }
       });
   };
-  const file = document.querySelector<HTMLInputElement>("#file-input")!;
-  const drop = document.getElementById("drop-zone")!;
-  drop.onclick = () => file.click();
-  file.onchange = () => {
-    if (file.files?.[0]) handleFile(file.files[0]);
-  };
-  drop.ondragover = (e) => {
-    e.preventDefault();
-    drop.classList.add("drag");
-  };
-  drop.ondragleave = () => drop.classList.remove("drag");
-  drop.ondrop = (e) => {
-    e.preventDefault();
-    drop.classList.remove("drag");
-    if (e.dataTransfer?.files[0]) handleFile(e.dataTransfer.files[0]);
-  };
+  bindPortraitConsent(document.getElementById("drop-zone")!, handleFile);
 }
 
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") document.getElementById("theme")?.setAttribute("data-dismissed", "");
+  if (e.key === "Escape") {
+    document.getElementById("theme")?.setAttribute("data-dismissed", "");
+    uploadScreen.querySelector<HTMLButtonElement>("#back, #photo-cancel")?.click();
+  }
   if (e.key === "Enter" && !e.repeat && e.target === document.body)
     document.getElementById("play-btn")?.click();
 });
 
 function handleFile(file: File) {
-  showLoadingState("Reading photo...");
-
+  uploadScreen.innerHTML = `
+    <section class="panel">
+      <p role="status" id="photo-status">Reading photo…</p>
+      <progress aria-labelledby="photo-status" max="1"></progress>
+      <div class="portrait-actions"><button id="photo-cancel">Cancel</button></div>
+    </section>`;
+  const status = document.getElementById("photo-status")!;
+  const progress = uploadScreen.querySelector("progress")!;
+  const back = uploadScreen.querySelector("button")!;
   const reader = new FileReader();
-  const failed = () => {
-    showLoadingState("That image could not be read.");
-    const back = document.createElement("button");
-    back.textContent = "Back";
-    back.onclick = showUploadScreen;
-    uploadScreen.querySelector("progress")!.replaceWith(back);
+  back.onclick = () => {
+    reader.abort();
+    showUploadScreen();
+    document.getElementById("drop-zone")!.focus();
   };
+  back.focus();
+  function failed() {
+    status.textContent = "Couldn’t read this photo. Try a JPG or PNG.";
+    progress.remove();
+    back.textContent = "Back";
+  }
   if (!file.type.startsWith("image/")) {
     failed();
     return;
   }
   reader.onerror = failed;
-  reader.onload = () => {
+  reader.onload = async () => {
     const img = new Image();
-    img.onerror = failed;
-    img.onload = async () => {
-      showLoadingState("Removing background...");
-      try {
-        const bgRemoved = await extractHead(img, updateProgress);
-        showAlignScreen(bgRemoved);
-      } catch {
-        // Fall back to original image if segmentation fails
-        showAlignScreen(img);
-      }
-    };
     img.src = reader.result as string;
+    try {
+      await img.decode();
+    } catch {
+      failed();
+      return;
+    }
+    if (!status.isConnected) return;
+    status.textContent = "Removing background…";
+    let cutout: HTMLImageElement;
+    try {
+      cutout = await extractHead(img, (fraction) => {
+        progress.value = fraction;
+      });
+    } catch {
+      if (!status.isConnected) return;
+      status.textContent = "Couldn’t remove the background. Crop the original or try again.";
+      progress.remove();
+      const crop = document.createElement("button");
+      crop.className = "primary";
+      crop.textContent = "Crop original";
+      crop.onclick = () => showAlignScreen(img, true);
+      const retry = document.createElement("button");
+      retry.textContent = "Retry";
+      retry.onclick = () => handleFile(file);
+      back.before(crop, retry);
+      crop.focus();
+      return;
+    }
+    // The user may have cancelled or selected another photo during inference.
+    if (status.isConnected) showAlignScreen(cutout);
   };
   reader.readAsDataURL(file);
 }
@@ -252,7 +259,7 @@ function handleFile(file: File) {
 
 const PREVIEW_SIZE = 300;
 
-function showAlignScreen(img: HTMLImageElement) {
+function showAlignScreen(img: HTMLImageElement, manual = false) {
   canvas.style.display = "none";
   // Initial scale: fit the smaller dimension to the preview
   const minDim = Math.min(img.width, img.height);
@@ -261,90 +268,65 @@ function showAlignScreen(img: HTMLImageElement) {
   let offsetY = (PREVIEW_SIZE - img.height * scale) / 2;
 
   uploadScreen.innerHTML = `
-    <section class="panel">
-      <h2>Align eyes</h2>
-      <p>Drag your eyes onto the two targets.</p>
+    <section class="panel portrait-editor">
+      <div class="portrait-heading">
+        <h2>Shape your pilot</h2>
+        <canvas id="pilot-preview" width="${spriteSize}" height="${spriteSize}" aria-label="Pilot preview"></canvas>
+      </div>
+      <p>Drag your eyes onto the targets. ${manual ? "Use roundness to trim all sides." : "Trim the shoulders below."}</p>
       <canvas id="align-canvas" width="300" height="300"></canvas>
-      <input type="range" aria-label="Zoom" min="-100" max="200" value="0">
-      <button id="lock-in-btn" class="primary">Lock in</button>
-      <button id="back">Back</button>
+      <label>Zoom <input id="zoom" type="range" min="-100" max="200" value="0"></label>
+      <label>Chin line <input id="chin" type="range" min="65" max="100" value="84"></label>
+      <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
+      <div class="portrait-actions">
+        <button id="lock-in-btn" class="primary">Lock in</button>
+        <button id="reset-crop">Reset</button>
+        <button id="back">Back</button>
+      </div>
     </section>`;
-  const slider = uploadScreen.querySelector("input")!;
+  const slider = uploadScreen.querySelector<HTMLInputElement>("#zoom")!;
+  const chin = uploadScreen.querySelector<HTMLInputElement>("#chin")!;
+  const roundness = uploadScreen.querySelector<HTMLInputElement>("#roundness")!;
+  chin.oninput = roundness.oninput = draw;
   const alignCanvas = document.getElementById("align-canvas") as HTMLCanvasElement;
   const alignCtx = alignCanvas.getContext("2d")!;
+  const pilot = uploadScreen.querySelector<HTMLCanvasElement>("#pilot-preview")!;
+  const pilotCtx = pilot.getContext("2d")!;
+  const style = getComputedStyle(alignCanvas);
 
   // ── Drawing ──
 
   function draw() {
     alignCtx.clearRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
 
-    // Dark background
-    alignCtx.fillStyle = "#05060f";
-    alignCtx.fillRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
-
+    const sprite = preview();
+    pilotCtx.clearRect(0, 0, spriteSize, spriteSize);
+    pilotCtx.drawImage(sprite, 0, 0);
     alignCtx.imageSmoothingEnabled = false;
-    alignCtx.drawImage(preview(), 0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
-
-    // ── Template overlay ──
-
-    // Faint head outline (ellipse)
-    alignCtx.save();
-    alignCtx.strokeStyle = "rgba(255, 60, 40, 0.25)";
-    alignCtx.lineWidth = 2;
-    alignCtx.beginPath();
-    alignCtx.ellipse(
-      PREVIEW_SIZE / 2,
-      PREVIEW_SIZE * 0.46,
-      PREVIEW_SIZE * 0.28,
-      PREVIEW_SIZE * 0.38,
-      0,
-      0,
-      Math.PI * 2,
-    );
-    alignCtx.stroke();
-    alignCtx.restore();
-
-    // Red eye-zone band (40–59% of preview height)
-    const bandTop = PREVIEW_SIZE * 0.4;
-    const bandBottom = PREVIEW_SIZE * 0.59;
-    alignCtx.fillStyle = "rgba(255, 30, 0, 0.18)";
-    alignCtx.fillRect(0, bandTop, PREVIEW_SIZE, bandBottom - bandTop);
-
-    // Band border lines
-    alignCtx.strokeStyle = "rgba(255, 50, 20, 0.4)";
-    alignCtx.lineWidth = 1;
-    alignCtx.beginPath();
-    alignCtx.moveTo(0, bandTop);
-    alignCtx.lineTo(PREVIEW_SIZE, bandTop);
-    alignCtx.moveTo(0, bandBottom);
-    alignCtx.lineTo(PREVIEW_SIZE, bandBottom);
-    alignCtx.stroke();
+    alignCtx.drawImage(sprite, 0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
 
     // Eye crosshair dots
     const eyeY = PREVIEW_SIZE / 2;
     const leftEyeX = PREVIEW_SIZE * 0.38;
     const rightEyeX = PREVIEW_SIZE * 0.62;
-    alignCtx.fillStyle = "#fffbc4";
     for (const ex of [leftEyeX, rightEyeX]) {
       alignCtx.beginPath();
-      alignCtx.arc(ex, eyeY, 4, 0, Math.PI * 2);
-      alignCtx.fill();
-
-      // Crosshair lines
-      alignCtx.strokeStyle = "#fffaaf";
+      alignCtx.moveTo(ex - 11, eyeY);
+      alignCtx.lineTo(ex + 11, eyeY);
+      alignCtx.moveTo(ex, eyeY - 11);
+      alignCtx.lineTo(ex, eyeY + 11);
+      alignCtx.strokeStyle = style.getPropertyValue("--shadow");
+      alignCtx.lineWidth = 5;
+      alignCtx.stroke();
+      alignCtx.strokeStyle = style.getPropertyValue("--gold");
       alignCtx.lineWidth = 2;
-      alignCtx.lineWidth = 1;
-      alignCtx.beginPath();
-      alignCtx.moveTo(ex - 10, eyeY);
-      alignCtx.lineTo(ex + 10, eyeY);
-      alignCtx.moveTo(ex, eyeY - 10);
-      alignCtx.lineTo(ex, eyeY + 10);
       alignCtx.stroke();
     }
   }
 
   alignCanvas.tabIndex = 0;
   alignCanvas.setAttribute("aria-label", "Adjust portrait with arrow keys");
+  alignCanvas.focus({ preventScroll: true });
   alignCanvas.onkeydown = (e) => {
     if (!e.key.startsWith("Arrow")) return;
     e.preventDefault();
@@ -356,41 +338,28 @@ function showAlignScreen(img: HTMLImageElement) {
 
   // ── Drag to pan ──
 
-  let dragging = false;
-  let dragStartX = 0;
-  let dragStartY = 0;
-  let startOffsetX = 0;
-  let startOffsetY = 0;
-
-  alignCanvas.addEventListener("mousedown", (e) => {
-    dragging = true;
-    dragStartX = e.clientX;
-    dragStartY = e.clientY;
-    startOffsetX = offsetX;
-    startOffsetY = offsetY;
-    alignCanvas.style.cursor = "grabbing";
-  });
-
-  const alignmentEvents = new AbortController();
-  window.addEventListener(
-    "mousemove",
-    (e) => {
-      if (!dragging) return;
-      offsetX = startOffsetX + (e.clientX - dragStartX);
-      offsetY = startOffsetY + (e.clientY - dragStartY);
-      draw();
-    },
-    { signal: alignmentEvents.signal },
-  );
-
-  window.addEventListener(
-    "mouseup",
-    () => {
-      dragging = false;
-      alignCanvas.style.cursor = "grab";
-    },
-    { signal: alignmentEvents.signal },
-  );
+  // Convert CSS pixels to preview coordinates on narrow and short displays.
+  let drag: { id: number; x: number; y: number; scale: number } | null = null;
+  alignCanvas.onpointerdown = (event) => {
+    if (drag || event.button !== 0) return;
+    alignCanvas.setPointerCapture(event.pointerId);
+    const ratio = PREVIEW_SIZE / alignCanvas.getBoundingClientRect().width;
+    drag = {
+      id: event.pointerId,
+      x: event.clientX * ratio - offsetX,
+      y: event.clientY * ratio - offsetY,
+      scale: ratio,
+    };
+  };
+  alignCanvas.onpointermove = (event) => {
+    if (event.pointerId !== drag?.id) return;
+    offsetX = event.clientX * drag.scale - drag.x;
+    offsetY = event.clientY * drag.scale - drag.y;
+    draw();
+  };
+  alignCanvas.onlostpointercapture = (event) => {
+    if (event.pointerId === drag?.id) drag = null;
+  };
 
   // ── Scroll to zoom ──
 
@@ -413,51 +382,6 @@ function showAlignScreen(img: HTMLImageElement) {
     { passive: false },
   );
 
-  // ── Touch support for drag ──
-
-  let touchId: number | null = null;
-
-  alignCanvas.addEventListener(
-    "touchstart",
-    (e) => {
-      if (touchId !== null) return;
-      const touch = e.touches[0];
-      touchId = touch.identifier;
-      dragStartX = touch.clientX;
-      dragStartY = touch.clientY;
-      startOffsetX = offsetX;
-      startOffsetY = offsetY;
-      e.preventDefault();
-    },
-    { passive: false },
-  );
-
-  alignCanvas.addEventListener(
-    "touchmove",
-    (e) => {
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        const touch = e.changedTouches[i];
-        if (touch.identifier === touchId) {
-          offsetX = startOffsetX + (touch.clientX - dragStartX);
-          offsetY = startOffsetY + (touch.clientY - dragStartY);
-          draw();
-          e.preventDefault();
-          break;
-        }
-      }
-    },
-    { passive: false },
-  );
-
-  alignCanvas.addEventListener("touchend", (e) => {
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === touchId) {
-        touchId = null;
-        break;
-      }
-    }
-  });
-
   function preview() {
     return portrait(
       img,
@@ -465,16 +389,24 @@ function showAlignScreen(img: HTMLImageElement) {
       offsetY / PREVIEW_SIZE,
       (img.width * scale) / PREVIEW_SIZE,
       (img.height * scale) / PREVIEW_SIZE,
+      { chin: chin.valueAsNumber, roundness: roundness.valueAsNumber, manual },
     );
   }
+  document.getElementById("reset-crop")!.onclick = () => {
+    for (const range of [slider, chin, roundness]) range.value = range.defaultValue;
+    scale = PREVIEW_SIZE / minDim;
+    offsetX = (PREVIEW_SIZE - img.width * scale) / 2;
+    offsetY = (PREVIEW_SIZE - img.height * scale) / 2;
+    draw();
+  };
   document.getElementById("back")!.onclick = () => {
-    alignmentEvents.abort();
     showUploadScreen();
+    document.getElementById("drop-zone")!.focus();
   };
   document.getElementById("lock-in-btn")!.onclick = () => {
-    alignmentEvents.abort();
-    userUploadedImage = loadedImage = spriteImage(preview());
+    userUploadedImage = loadedImage = spriteImage(pilot);
     showUploadScreen();
+    document.getElementById("play-btn")!.focus();
   };
 }
 
