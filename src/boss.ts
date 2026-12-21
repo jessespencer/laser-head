@@ -1,6 +1,6 @@
 export const BOSS_ARRIVAL_TICK=70*60;
 export type BossPart={kind:'core'|'gun';x:number;y:number;hp:number;maxHp:number;half:number;aimX:number;aimY:number;charging:boolean};
-export type Boss={variant?:'refinery'|'krampus';coreStart?:number;tick:number;x:number;y:number;scale:number;parts:BossPart[];dead:boolean;deathTicks:number};
+export type Boss={variant?:'refinery'|'krampus';coreStart?:number;chain?:{angle:number;arc:number;reach:number;age:number;hit:boolean};tick:number;x:number;y:number;scale:number;parts:BossPart[];dead:boolean;deathTicks:number};
 export function createBoss(width:number,height:number):Boss {
   const scale=Math.min(1,height/600,width/900);
   return {tick:0,x:width+180,y:height/2,scale,dead:false,deathTicks:0,

@@ -50,12 +50,51 @@ function sleigh(b: Boss, player: Point, attacks: Attacks) {
   }
 }
 
-function freeFlight(b: Boss, player: Point, attacks: Attacks) {
+const windup = 54, sweep = 42;
+function grip(b: Boss) {
+  return { x: b.x - 68 * b.scale, y: b.y + 32 * b.scale };
+}
+
+// The tell shows both boundaries. A fixed grip and bearing mean a dodge
+// during the windup actually stays safe for the entire swing.
+export function chainSwing(b: Boss) {
+  const arm = b.chain;
+  if (!arm || b.dead) return null;
+  const progress = Math.max(0, arm.age - windup) / sweep;
+  const angle = arm.angle + arm.arc * (progress * 2 - 1);
+  return { ...grip(b), angle, reach: arm.reach, warning: arm.age < windup };
+}
+
+function swing(b: Boss, target: Point, w: number, h: number, cycle: number) {
+  if (cycle === 194) {
+    const hand = grip(b);
+    const x = target.x - hand.x, y = target.y - hand.y;
+    b.chain = {
+      angle: Math.atan2(y, x),
+      arc: Math.min(0.45, 60 / Math.max(1, Math.hypot(x, y))),
+      reach: Math.hypot(w, h),
+      age: 0,
+      hit: false,
+    };
+  } else if (b.chain && ++b.chain.age > windup + sweep) {
+    b.chain = undefined;
+  }
+  const chain = chainSwing(b);
+  if (!chain || chain.warning || !b.chain || b.chain.hit) return false;
+  const x = target.x - chain.x, y = target.y - chain.y;
+  const dx = Math.cos(chain.angle), dy = Math.sin(chain.angle);
+  const travel = Math.min(chain.reach, Math.max(0, x * dx + y * dy));
+  b.chain.hit = Math.hypot(x - travel * dx, y - travel * dy) <= 22;
+  return b.chain.hit;
+}
+
+function freeFlight(b: Boss, player: Point, w: number, h: number, attacks: Attacks) {
   b.coreStart ??= b.tick;
   const age = b.tick - b.coreStart;
   const core = b.parts[0];
   // A brief separation beat lets the last engine explosion clear the pilot.
   const cycle = age % 330;
+  attacks.chainHit = swing(b, player, w, h, cycle);
   if (cycle === 60) attacks.reindeer = true;
   const salvo = cycle % 110;
   if (salvo === 30) {
@@ -80,8 +119,11 @@ export function stepKrampus(b: Boss, player: Point, w: number, h: number): Attac
   b.tick++;
   b.scale = Math.min(1.3, (h - 100) / 580, w / 920);
   const phase = krampusPhase(b);
-  b.x += (w * 0.78 - b.x) * 0.04;
-  b.y = (h + 90) / 2 + Math.sin(Math.max(0, b.tick - 120) * 0.012) * Math.min(220, (h - 110) * 0.2);
+  if (!b.chain) {
+    b.x += (w * 0.78 - b.x) * 0.04;
+    const hover = Math.sin(Math.max(0, b.tick - 120) * 0.012) * Math.min(220, (h - 110) * 0.2);
+    b.y += ((h + 90) / 2 + hover - b.y) * 0.1;
+  }
   b.parts.forEach((p, i) => {
     p.x = b.x - (i ? 92 : 0) * b.scale;
     p.y = b.y + (i === 1 ? -94 : i === 2 ? 94 : 0) * b.scale;
@@ -90,6 +132,6 @@ export function stepKrampus(b: Boss, player: Point, w: number, h: number): Attac
   });
   if (b.tick < 120) return attacks;
   if (phase === 1) sleigh(b, player, attacks);
-  else freeFlight(b, player, attacks);
+  else freeFlight(b, player, w, h, attacks);
   return attacks;
 }
