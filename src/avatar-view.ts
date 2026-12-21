@@ -1,3 +1,5 @@
+import { type PortraitMask, trimPortrait } from "./portrait-mask";
+
 // Shared sprite palette. Dark outlines lean violet, highlights warm up
 // towards peach, and the saturated ramps keep dyed hair and glasses distinct.
 const colors = [
@@ -8,7 +10,7 @@ const colors = [
 ].map((rgb) => [rgb >> 16, (rgb >> 8) & 255, rgb & 255]);
 
 export const spriteSize = 44;
-export function portrait(img: HTMLImageElement, x = 0, y = 0, w = 1, h = 1) {
+export function portrait(img: HTMLImageElement, x = 0, y = 0, w = 1, h = 1, crop?: PortraitMask) {
   const c = document.createElement("canvas");
   c.width = c.height = spriteSize;
   const g = c.getContext("2d")!;
@@ -16,6 +18,7 @@ export function portrait(img: HTMLImageElement, x = 0, y = 0, w = 1, h = 1) {
   g.drawImage(img, x * spriteSize, y * spriteSize, w * spriteSize, h * spriteSize);
   const pixels = g.getImageData(0, 0, spriteSize, spriteSize);
   const data = pixels.data;
+  if (crop) trimPortrait(data, spriteSize, crop);
   const mask = data.slice();
   for (let i = 0; i < data.length; i += 4) {
     if (mask[i + 3] < 128) {

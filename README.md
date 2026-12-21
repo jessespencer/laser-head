@@ -11,16 +11,18 @@
 
 # Laser Head
 
-A browser-based arcade shoot-em-up where you use your own face to shoot lasers and destroy incoming enemies. Upload a photo, align your eyes, and fire away.
+A browser-based arcade shoot-em-up where you use your own face to shoot lasers and destroy incoming enemies. Choose a photo, align your eyes, and fire away.
 
 ## Features
 
-- **Pixel portraits** — use the default head or upload a photo. Background removal runs in your browser, then a 32-color palette turns the crop into a 44×44 sprite. Drag and zoom to line up your eyes before locking it in.
-- **Two sectors** — destroy the Flatiron Titan’s claws and core to reach Helioforge with up to two hearts restored. Detonate fuel tanks, collect spread fire and repairs from supply ships, and break the reactor’s four cooling nodes.
+- **Pixel portraits** — choose the default head or confirm permission to use a photo. Your browser isolates hair and face locally. Drag or use arrow keys to align your eyes, zoom and adjust the chin line and roundness. The small preview is the exact 44×44 sprite. If detection fails, retry or crop manually. This browser saves a thumbnail with local scores, even when you skip initials.
+- **Two sectors** — destroy the Flatiron Titan’s claws and core. After the eruption, select **Next level** to carry your score and recover up to two hearts. Fly over Pearl Street in downtown Boulder at night, blast turrets, detonate fuel tanks and break the Helioforge reactor’s four cooling nodes.
+- **Spread fire** — destroy a supply ship and collect its drop to repair one missing heart and fire in three directions for 10 seconds. The timer turns gold for the final two seconds. Another pickup refreshes it.
 - **Smart bomb** — start with one bomb. Launch it ahead of you and let it burst automatically, or press X again for a closer blast. Its expanding circle destroys enemies, cancels shots and damages exposed boss parts. Eight kills recharge it. Boss hits also build charge.
 - **Heart drops** — while hurt, destroy five enemies to uncover a heart, then fly into it to recover one of your eight hearts. Regular drops have a ten-second cooldown. Destroying a boss weapon can also reveal a heart. Weapon cores drop independently.
 - **Arcade soundtrack** — synthesized drums, bass and lead lines respond to combos, sector changes and boss fights. Music and effects have separate switches.
 - **Cabinet themes** — cycle System, Light and Dark from the title screen. Theme and audio settings persist locally.
+- **About** — find creator [Jesse Spencer](https://jessespencer.dev/), the portrait model and third-party licenses from the title screen.
 - **Mountain enemies** — dodge fireflies and crystal bats, detonate geode mines, and watch the stone sentinels and crystal golems light up before they fire.
 - **Combo System** — consecutive kills build a multiplier up to 8x
 - **Tiered Power-Ups** — cores are hidden in the wreckage of the enemies that shoot back: destroy a shooter and it may leave one behind. They climb a two-tier ladder: Overdrive (amber, ~9s of the full-rate laser) and Plasma (cyan, ~7s of faster cyan bolts). Each core offers the rung above the best you have reached this run, and a lower tier never downgrades an active higher one
@@ -30,7 +32,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 
 - TypeScript + Vite
 - HTML5 Canvas for rendering
-- @imgly/background-removal for ML-powered image processing
+- MediaPipe Tasks Vision and Selfie Multiclass for on-device head extraction. The first photo downloads the [16 MB model](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) from Google. See the [model comparison](docs/segmentation-audit.md) and [Apache 2.0 license](public/apache-2.0.txt).
 - Laser Circuit pixel font bundled locally, Web Audio synthesis, GitHub Pages hosting
 
 ## Setup
@@ -59,6 +61,7 @@ pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 | M / N | Toggle sound effects / music |
 | Drag on the field | Move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
 | P | Pause / resume (Enter also resumes) |
+| Enter or Space | Confirm Next level after the eruption |
 | ESC | Quit to menu |
 
 ## Tests and benchmarks
@@ -70,10 +73,10 @@ run replays exactly.
 
 - `pnpm test` runs the suite on Node's own type stripping; there is no test
   framework to install.
-- `pnpm bench [seed]` flies two seeded scenes headless and prints the cost of a
+- `pnpm bench [seed]` flies three seeded scenes headless and prints the cost of a
   simulation tick, peak entity counts, and a digest of the run. A change that
   is meant to be behaviour-neutral should leave the digests unchanged.
-- `?bench=swarm` (or `?bench=sector1`, optionally `&seed=3`) on the dev server
+- `?bench=swarm`, `?bench=sector1` or `?bench=sector2` (optionally `&seed=3`) on the dev server
   flies the same scene on screen with live frame timings; the full report is
   `window.__laserHeadBench()` in the console. Nothing a bench plays reaches the
   leaderboard.

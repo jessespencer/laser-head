@@ -78,3 +78,21 @@ test('an exposed reactor starts a fresh full warning regardless of when its last
   }
   assert.equal(stepRefineryBoss(b,player,1280,720).length,5);
 });
+
+test("the first incoming turret locks onto the pilot for all 36 warning ticks", () => {
+  for (const width of [375, 1280]) {
+    const r = createRefinery();
+    let warnings = 0;
+    let shots = 0;
+    for (let i = 0; i < 225; i++) {
+      const result = stepRefinery(r, { x: 80, y: 500 }, width, 720);
+      if (r.units[0]?.charging) warnings++;
+      for (const shot of result.shots) {
+        assert.equal(warnings, 36);
+        assert.ok(shot.dy > 0);
+        shots++;
+      }
+    }
+    assert.equal(shots, 2);
+  }
+});

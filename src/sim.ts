@@ -106,8 +106,9 @@ export interface Notice {
   text: string;
 }
 
-export const BOSS_DEATH_TICKS = 90;
-export const TRANSITION_TICKS = 150;
+export const BOSS_DEATH_TICKS = 120;
+export const TRANSITION_TICKS = 210;
+export const SPREAD_TICKS = 10 * 60;
 export const BOMB_CAPACITY = 8;
 export const MAX_HEARTS = 8;
 export const FUSE_TICKS = 22;
@@ -144,9 +145,12 @@ export interface Sim {
   stageCleared: boolean;
   sector: 1 | 2;
   sectorFrame: number;
-  /** Ticks left on the between-sector card; 0 when not transitioning. */
+  /** Ticks left in the eruption before the Next level prompt. */
   transition: number;
-  spread: boolean;
+  /** The eruption has finished. Only an explicit confirmation starts sector 02. */
+  waitingForNextLevel: boolean;
+  /** Supply-ship spread is independent of the weapon tier. */
+  spreadTimer: number;
   refinery: Refinery;
   waveNumber: number;
   formationNumber: number;
@@ -193,7 +197,8 @@ export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1, def
     sector: initialSector,
     sectorFrame: 0,
     transition: 0,
-    spread: false,
+    waitingForNextLevel: false,
+    spreadTimer: 0,
     refinery: createRefinery(),
     waveNumber: 0,
     formationNumber: 0,
@@ -247,6 +252,7 @@ function chargeBomb(sim: Sim, amount: number) {
  * caller decides what happens next (the browser shell submits the score). */
 export function stepSim(sim: Sim, input: SimInput) {
   const { state, player } = sim;
+  if (sim.waitingForNextLevel || state.paused) return;
   const keys = input.keys;
   if (sim.damageImmunity > 0) sim.damageImmunity--;
   state.frame++;
@@ -259,7 +265,7 @@ export function stepSim(sim: Sim, input: SimInput) {
     updateParticles();
     updateBlastRings();
     updateShake();
-    if (--sim.transition === 0) beginRefinery(sim);
+    if (--sim.transition === 0) sim.waitingForNextLevel = true;
     return;
   }
   sim.sectorFrame++;
@@ -304,9 +310,15 @@ export function stepSim(sim: Sim, input: SimInput) {
     for (const shot of (sim.sector === 1 ? stepBoss : stepRefineryBoss)(boss, player, CANVAS_W, CANVAS_H))
       spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy);
     if (boss.dead && boss.deathTicks % 15 === 0 && boss.deathTicks < BOSS_DEATH_TICKS) {
-      spawnBombExplosion(boss.x + (fxRandom() - 0.5) * 100, boss.y + (fxRandom() - 0.5) * 170);
+      const finalBurst = boss.deathTicks === BOSS_DEATH_TICKS - 15;
+      if (finalBurst) {
+        spawnBombExplosion(boss.x, boss.y);
+        spawnBlastRing(boss.x, boss.y, 240 * boss.scale);
+      } else {
+        spawnBombExplosion(boss.x + (fxRandom() - 0.5) * 100, boss.y + (fxRandom() - 0.5) * 170);
+      }
       playSound("blast");
-      triggerShake(12);
+      triggerShake(finalBurst ? 18 : 12);
     }
     if (boss.dead && boss.deathTicks >= BOSS_DEATH_TICKS) {
       if (sim.sector === 1) {
@@ -367,13 +379,30 @@ export function stepSim(sim: Sim, input: SimInput) {
     }
     for (const u of result.destroyed) {
       recordKill(sim, u.kind === "fuel" ? 200 : u.kind === "carrier" ? 700 : 500, 1);
-      spawnExplosion(u.x, u.y, "#ffca79");
+      // Fuel already has its damaging blast above. Turrets throw molten
+      // fragments, while carriers split around the collectible at the center.
+      if (u.kind === "fuel") {
+        spawnExplosion(u.x, u.y, "#ffca79");
+        continue;
+      }
+      if (u.kind === "turret") {
+        spawnBombExplosion(u.x, u.y);
+        spawnBlastRing(u.x, u.y, 96);
+      } else {
+        for (const side of [-1, 1]) {
+          spawnExplosion(u.x + side * 30, u.y - 8, "#63ffd6");
+          spawnExplosion(u.x + side * 22, u.y + 12, "#76cfff");
+        }
+      }
+      playSound("blast");
     }
     if (sim.sectorFrame < 65 * 60 && sim.sectorFrame % 480 === 180) {
       spawnWave(1 + Math.floor(sim.sectorFrame / 480), 1.1);
     }
     if (sim.sectorFrame === 35 * 60 || sim.sectorFrame === 55 * 60) spawnAttackTank(1.1);
   }
+  // Count the collection tick as the first full tick of spread fire.
+  if (sim.spreadTimer > 0) sim.spreadTimer--;
   if (sim.sector === 2) {
     const refinery = sim.refinery;
     // Late carrier rewards remain available when the guardian arrives.
@@ -382,13 +411,14 @@ export function stepSim(sim: Sim, input: SimInput) {
       if (--refinery.pickup.life <= 0 || refinery.pickup.x < -30) refinery.pickup = null;
     }
     if (collectRefineryPickup(refinery, player)) {
-      sim.spread = true;
+      sim.spreadTimer = SPREAD_TICKS;
       const injured = state.lives < MAX_HEARTS;
       state.lives = Math.min(MAX_HEARTS, state.lives + 1);
       playSound("pickup");
       sim.chainNotices.push({
         x: player.x,
-        y: player.y,
+        // Leave room for the rising label below the HUD on high passes.
+        y: player.y < 190 ? player.y + player.height / 2 + 100 : player.y - player.height / 2 - 20,
         life: 100,
         text: injured ? "SPREAD ONLINE +1 HEART" : "SPREAD ONLINE",
       });
@@ -441,7 +471,7 @@ export function stepSim(sim: Sim, input: SimInput) {
     playSound(state.powerTier ?? "laser");
     spawn(leftEye.x, leftEye.y - 5);
     spawn(rightEye.x, rightEye.y + 5);
-    if (sim.spread) {
+    if (sim.spreadTimer > 0) {
       spawn(leftEye.x, leftEye.y, -5);
       spawn(rightEye.x, rightEye.y, 5);
     }
@@ -664,13 +694,16 @@ function stepBomb(sim: Sim, activate: boolean) {
   }
 }
 
-function beginRefinery(sim: Sim) {
+export function startNextLevel(sim: Sim) {
+  if (!sim.waitingForNextLevel) return;
+  sim.waitingForNextLevel = false;
   const { state, player } = sim;
   sim.sector = 2;
   sim.sectorFrame = 0;
   sim.boss = null;
   sim.stageCleared = false;
   sim.refinery = createRefinery();
+  sim.spreadTimer = 0;
   clearEnemies();
   clearEnemyShots();
   clearLasers();

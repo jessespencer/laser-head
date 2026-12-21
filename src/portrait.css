@@ -1,0 +1,85 @@
+.portrait-consent h2 {
+  margin: 0;
+}
+.portrait-consent p {
+  text-align: left;
+}
+.portrait-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.portrait-actions button {
+  margin: 0;
+}
+.portrait-actions button.primary {
+  font-size: 15px;
+  padding: 12px 14px 16px;
+}
+#photo-status + progress {
+  margin-bottom: 16px;
+}
+#align-canvas:hover:not(:focus-visible) {
+  outline: 2px solid var(--edge);
+}
+#align-canvas:active {
+  cursor: grabbing;
+}
+.portrait-editor h2 {
+  margin: 0;
+}
+.portrait-editor #align-canvas {
+  display: block;
+  width: clamp(180px, 38dvh, 300px);
+  height: auto;
+  margin: 14px auto;
+}
+.portrait-editor label {
+  display: grid;
+  grid-template-columns: 10ch minmax(0, 1fr);
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+}
+.portrait-editor label:hover {
+  color: var(--accent);
+}
+.portrait-editor .portrait-actions {
+  margin-top: 14px;
+}
+.portrait-heading {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+}
+.portrait-heading h2 {
+  font-size: clamp(14px, 4.5vw, 20px);
+}
+#pilot-preview {
+  background: var(--shadow);
+  box-shadow: 0 0 0 2px var(--edge);
+}
+#align-canvas {
+  background: var(--hover);
+}
+.portrait-editor .portrait-actions {
+  gap: 10px;
+}
+.portrait-editor button {
+  font-size: 13px;
+  padding-inline: 10px;
+}
+.portrait-editor input[type="range"] {
+  accent-color: var(--accent);
+}
+@media (max-width: 350px) {
+  .portrait-editor {
+    padding-inline: 12px;
+  }
+  .portrait-editor .portrait-actions button {
+    padding-inline: 7px;
+  }
+}

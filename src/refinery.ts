@@ -1,5 +1,5 @@
 /** Sector 02 encounter rules. Positions are in the same plane as player shots;
- * decks are decorative, while their mounted guns are targetable. */
+ * buildings are decorative, while rooftop guns are targetable. */
 export type Facility = { kind: 'turret' | 'fuel' | 'carrier'; x: number; y: number; hp: number; maxHp: number; tick: number; aimX: number; aimY: number; charging: boolean; fuse: number; dead: boolean };
 export type Refinery = { tick: number; wrecks: {x:number;y:number;life:number}[]; units: Facility[]; pickup: {x:number;y:number;life:number} | null };
 export const REFINERY_BOSS_TICK = 75 * 60;
@@ -47,7 +47,9 @@ export function stepRefinery(r:Refinery, player:{x:number;y:number}, w:number,h:
         }
       }
     }
-    if(u.kind!=='turret' || u.dead || u.x>w-40 || u.x<90) continue;
+    // A bank enters at w + 70. At lock time (tick 60) its center is
+    // w - 38, enough to show the full 63px turret and its warning.
+    if(u.kind!=='turret' || u.dead || u.x>w-32 || u.x<90) continue;
     const t=u.tick%150;
     if(t===60) {const dx=player.x-u.x,dy=player.y-u.y,len=Math.hypot(dx,dy)||1;u.aimX=dx/len;u.aimY=dy/len;}
     u.charging=t>=60&&t<96;
@@ -67,5 +69,5 @@ export function collectRefineryPickup(r:Refinery,p:{x:number;y:number}) {
   r.pickup=null;return true;
 }
 export function refineryChapter(tick:number) {
-  return tick<18*60?'BREACH THE OUTER DECKS':tick<42*60?'FUEL NETWORK':tick<65*60?'REACTOR APPROACH':'GUARDIAN INBOUND';
+  return tick<18*60?'PEARL STREET':tick<42*60?'ROOFTOP DEFENSES':tick<65*60?'DOWNTOWN CORE':'GUARDIAN INBOUND';
 }

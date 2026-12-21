@@ -1,6 +1,6 @@
 import { drawHeart } from "./ordnance-view";
 import { CANVAS_W, COMBO_WINDOW } from "./types";
-import { BOMB_CAPACITY, MAX_HEARTS, type Sim } from "./sim";
+import { BOMB_CAPACITY, MAX_HEARTS, SPREAD_TICKS, type Sim } from "./sim";
 import { POWER_TIERS } from "./power";
 import { musicMuted, soundMuted } from "./audio";
 
@@ -38,7 +38,7 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
         ? "BOSS"
         : sector === 1
           ? "FLATIRONS - WAVE " + String(sim.waveNumber || 1).padStart(2, "0")
-          : "HELIOFORGE",
+          : "DOWNTOWN BOULDER",
       mid,
       46,
       "#ccc1eb",
@@ -66,6 +66,20 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
     c.fillRect(x, 40, step - 2, 9);
     c.fillStyle = ready ? "#ffe26d" : "#ed66ff";
     c.fillRect(x, 40, (step - 2) * Math.min(1, Math.max(0, energy - i)), 9);
+  }
+  if (sim.spreadTimer > 0) {
+    // Keep the countdown clear of the center boss bar, even at 520px.
+    const width = small ? 82 : 108;
+    const seconds = Math.ceil(sim.spreadTimer / 60);
+    const warning = seconds <= 2;
+    const color = warning ? "#ffe26d" : "#b4ffcd";
+    c.fillStyle = "#090822de";
+    c.fillRect(right - width - 6, 65, width + 12, 32);
+    label(`SPREAD ${seconds}S${warning ? "!" : ""}`, right, 81, color, small ? 10 : 12);
+    c.fillStyle = "#58476f";
+    c.fillRect(right - width, 87, width, 4);
+    c.fillStyle = color;
+    c.fillRect(right - width, 87, Math.ceil((width * sim.spreadTimer) / SPREAD_TICKS), 4);
   }
   if (state.powerTier) {
     const def = POWER_TIERS[state.powerTier];
