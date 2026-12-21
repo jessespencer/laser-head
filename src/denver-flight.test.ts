@@ -63,3 +63,32 @@ test("freeze suspends enemy shots and the wave clock for exactly four seconds wh
   for (let i = 0; i < 12; i++) stepSim(s, input());
   assert.equal(s.state.lives, 7);
 });
+
+test("Krampus takes extra damage from an interception, then falls silent for a seven-second finale", () => {
+  const s = fly();
+  s.sectorFrame = 5399;
+  for (let tick = 0; tick < 125; tick++) stepSim(s, input());
+  const b = s.boss!;
+  assert.equal(b.variant, "krampus");
+  const [core, top, bottom] = b.parts;
+  const shell = { ...red, x: top.x - 90, y: top.y };
+  launchOrnament(s.ornaments, shell);
+  spawnLaser(shell.x, shell.y);
+  stepSim(s, input());
+  assert.equal(top.hp, top.maxHp - 18);
+  assert.equal(core.hp, core.maxHp);
+  top.hp = bottom.hp = 0;
+  core.hp = 1;
+  s.freezeTicks = 120;
+  launchOrnament(s.ornaments, red);
+  spawnLaser(core.x, core.y);
+  spawnLaser(core.x, core.y);
+  stepSim(s, input());
+  assert.ok(s.stageCleared);
+  assert.equal(s.ornaments.length, 0);
+  assert.equal(s.freezeTicks, 0);
+  for (let tick = 0; tick < 419; tick++) stepSim(s, input());
+  assert.equal(s.state.gameOver, false);
+  stepSim(s, input());
+  assert.equal(s.state.gameOver, true);
+});

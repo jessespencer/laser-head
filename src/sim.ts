@@ -1,5 +1,6 @@
+import { createKrampus, stepKrampus } from "./krampus";
 import { advanceOrnaments, intercept, launchOrnament, type Ornament } from "./barrage";
-import { createDenver, hitDenverUnit, stepDenver, type Denver, type DenverUnit } from "./denver";
+import { createDenver, spawnReindeer, hitDenverUnit, stepDenver, type Denver, type DenverUnit } from "./denver";
 import {
   createRefinery,
   stepRefinery,
@@ -110,6 +111,8 @@ export interface Notice {
   text: string;
 }
 
+export const KRAMPUS_TICK = 90 * 60;
+export const FINALE_TICKS = 7 * 60;
 export const BOSS_DEATH_TICKS = 120;
 export const TRANSITION_TICKS = 210;
 export const SPREAD_TICKS = 10 * 60;
@@ -303,8 +306,12 @@ export function stepSim(sim: Sim, input: SimInput) {
   // Alternate coordinated formations with independently arriving raiders.
   if (sim.waveBanner > 0) sim.waveBanner--;
   sim.chainNotices = sim.chainNotices.filter((n) => --n.life > 0);
-  if (sim.sector !== 3 && !sim.boss && sim.sectorFrame >= (sim.sector === 1 ? BOSS_ARRIVAL_TICK : REFINERY_BOSS_TICK)) {
-    sim.boss = sim.sector === 1 ? createBoss(CANVAS_W, CANVAS_H) : createRefineryBoss(CANVAS_W, CANVAS_H);
+  const arrival = sim.sector === 1 ? BOSS_ARRIVAL_TICK : sim.sector === 2 ? REFINERY_BOSS_TICK : KRAMPUS_TICK;
+  if (!sim.boss && sim.sectorFrame >= arrival) {
+    const spawn = sim.sector === 1 ? createBoss : sim.sector === 2 ? createRefineryBoss : createKrampus;
+    sim.boss = spawn(CANVAS_W, CANVAS_H);
+    sim.denver.units.length = 0;
+    sim.ornaments.length = 0;
     sim.refinery.units = [];
     // The boss arrives on a timer, so there are usually enemies still alive.
     // Its arrival shockwave detonates them rather than deleting them silently,
@@ -331,10 +338,21 @@ export function stepSim(sim: Sim, input: SimInput) {
   if (boss) {
     rememberPosition(boss);
     for (const part of boss.parts) rememberPosition(part);
-    for (const shot of (sim.sector === 1 ? stepBoss : stepRefineryBoss)(boss, player, CANVAS_W, CANVAS_H))
-      spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy);
-    if (boss.dead && boss.deathTicks % 15 === 0 && boss.deathTicks < BOSS_DEATH_TICKS) {
-      const finalBurst = boss.deathTicks === BOSS_DEATH_TICKS - 15;
+    if (sim.sector === 3) {
+      if (!frozen) {
+        const volley = stepKrampus(boss, player, CANVAS_W, CANVAS_H);
+        fireVolley(sim, volley);
+        if (volley.reindeer) spawnReindeer(sim.denver, CANVAS_W, CANVAS_H);
+        if (volley.chainHit && !sim.damageImmunity) damagePlayer(sim);
+      }
+    } else {
+      const step = sim.sector === 1 ? stepBoss : stepRefineryBoss;
+      for (const shot of step(boss, player, CANVAS_W, CANVAS_H))
+        spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy);
+    }
+    const rupture = sim.sector === 3 ? 90 : BOSS_DEATH_TICKS;
+    if (boss.dead && boss.deathTicks % 15 === 0 && boss.deathTicks < rupture) {
+      const finalBurst = boss.deathTicks === rupture - 15;
       if (finalBurst) {
         spawnBombExplosion(boss.x, boss.y);
         spawnBlastRing(boss.x, boss.y, 240 * boss.scale);
@@ -344,7 +362,8 @@ export function stepSim(sim: Sim, input: SimInput) {
       playSound("blast");
       triggerShake(finalBurst ? 18 : 12);
     }
-    if (boss.dead && boss.deathTicks >= BOSS_DEATH_TICKS) {
+    if (sim.sector === 3 && boss.dead && boss.deathTicks === 145) playSound("victory");
+    if (boss.dead && boss.deathTicks >= (sim.sector === 3 ? FINALE_TICKS : BOSS_DEATH_TICKS)) {
       if (sim.sector === 1) {
         sim.transition = TRANSITION_TICKS;
         playSound("eruption");
@@ -585,6 +604,7 @@ function resolveShots(sim: Sim, shots: Laser[], plasma: boolean) {
   const enemies = getEnemies();
   for (let li = shots.length - 1; li >= 0; li--) {
     const l = shots[li];
+    if (!l) break; // The final reactor hit clears both laser pools.
     if ((sim.sector === 3 && hitDenverShot(sim, l)) || hitFacilityShot(sim, l) || hitBoss(sim, l)) {
       shots.splice(li, 1);
       continue;
@@ -642,6 +662,13 @@ function winterBlast(sim: Sim, x: number, y: number, radius: number) {
   triggerShake(8);
   playSound("blast");
   clearShotsInRadius(x, y, radius);
+  const boss = sim.boss;
+  if (boss && !boss.dead && boss.tick >= 120) {
+    for (const part of boss.parts) {
+      if (part.hp > 0 && Math.hypot(part.x - x, part.y - y) <= radius + part.half)
+        strikeBoss(sim, boss, part, part, 18);
+    }
+  }
   for (const u of [...sim.denver.units]) {
     if (u.x <= CANVAS_W + u.half && Math.hypot(u.x - x, u.y - y) <= radius + u.half)
       hitWinterTarget(sim, u, 16);
@@ -945,7 +972,14 @@ function strikeBoss(
       sim.bomb = null;
       clearEnemyShots();
       clearEnemies();
-      playSound("victory");
+      if (sim.sector === 3) {
+        sim.ornaments.length = sim.denver.units.length = sim.gifts.length = 0;
+        sim.reserveTicks = sim.freezeTicks = sim.spreadTimer = 0;
+        clearPowerUp();
+        clearLasers();
+        clearUltraLasers();
+        playSound("eruption");
+      } else playSound("victory");
     }
   } else if (result !== "shield") spawnExplosion(shot.x, shot.y, "#9effff");
 }
