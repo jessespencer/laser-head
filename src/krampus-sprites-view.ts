@@ -1,0 +1,112 @@
+import { mirror, pixelSprite } from "./guardians-view";
+
+// Violet steel, gilt trim, red enamel and snow. The central seam runs
+// between the two pixels on each row, so the horns mirror without a gap.
+export const armor = {
+  S: "#231837", D: "#39325b", M: "#585884", L: "#92a7ce", W: "#e4f8ff",
+  B: "#782e40", C: "#bf7134", G: "#ffb441", Y: "#ffed9a",
+  R: "#a01a3c", F: "#ff2848", H: "#ff7b52", T: "#43dbe0", A: "#70ffad",
+};
+
+export function symmetric(rows: string[]) {
+  const half = Math.max(...rows.map(row => row.length));
+  return pixelSprite(rows.map(row => mirror(row.padStart(half, "."))), armor);
+}
+
+// Horns curl in toward the crown. The banding follows each turn.
+export const helmet = symmetric([
+  ".......##...............",
+  ".....##Y#...............",
+  "....#YG#................",
+  "...#YGC#................",
+  "..#YGC#.................",
+  ".#YGG#..................",
+  ".#CCB#.................#",
+  "#YYGG#................#G",
+  "#YGGC#.....##........#YG",
+  "#GGCB#....#LG#......#YGC",
+  "#CCBB#...#LMG#....##GGC#",
+  "#YYGGC#..#LMDC####GGC#RY",
+  "#YGGCBB##MMD#LLMMLC#RR#F",
+  ".#GGCB##GM#LWLLM#G#RFF#Y",
+  ".#CCBB#GG#LLMMD#Y#RFYR#C",
+  "..#YGGCG#LMMD#GG#RRFF#GC",
+  "..#GGCG#LMMD#GC#RRR#GGC#",
+  "...#CC#MMDD#CC#RR#GGC#DD",
+  "....##DMDSS#B#RR#GG#DMML",
+  "##...#DS#MDD#RR#GC#DMMLW",
+  "#L###D#LMMD#RR#CC#DMMLWM",
+  ".#LLM#LMDD#CC#CB#LWMMLMD",
+  "..#MMMMD#G##BB#WLLMMLMD#",
+  "...#MMD#GC#DS##MLMMLMD#S",
+  "....#D#CB#DS#FF##DMD##SS",
+  ".....#B##DD#RFYHHF##SS#D",
+  "......##DDS#BRFFFR#SD#LM",
+  ".......#DS##DS###SD#MLWM",
+  ".......#D#ML#SSSD#MLWLM#",
+  "........#MLMD#DM#MMLMD##",
+  "........#LMD#MM#R#MD##SS",
+  ".........#D#LM#FF#D#WW#F",
+  "..........#ML#RY#D#WL#RF",
+  "...........#D#R#D#WL#SS#",
+  "............##.#D#L#M#DM",
+  "...............##D#LM#ML",
+  "................##MM#LMW",
+  "..................##LMDM",
+  "....................#DMD",
+  ".....................#DS",
+  "......................#S",
+  ".......................#",
+]);
+
+export const chest = symmetric([
+  "......##..............",
+  ".....#YG#.............",
+  "....#YGC#.............",
+  "....#YGG#..###########",
+  "...#GGC###WLLMMLMDSS##",
+  "..#YG##WLMMMDDSDSS##MM",
+  ".#YG#LWMMD#GGGS###LMML",
+  ".#G#LMMD#GGCB##ML#LMM#",
+  "#GC#MMD#GC##RFFRF#LD#S",
+  "#C#MM#GG#RFFFHR#D##SLM",
+  "#B#D#CC#RFFFR#D#LM#DM#",
+  "##D#CB#RFRR#D#LMD#SD#G",
+  ".##BB#RRR#DD#LM#SD#GGC",
+  "..###BB##DD#LD#DD#GGCB",
+  "....###D#D#MD#DS#GGC##",
+  ".....#MD##MD#S#CGB##SL",
+  ".....#MD##L#SD#CB#LMLM",
+  "......#D##D#DS###MMMD#",
+  ".......###S#SDS#DDD#GC",
+  ".......#M##DS#D####GGC",
+  "......#LL#M#SSD#FF#CCB",
+  "......#M#DM#DS#FFR#YGG",
+  ".....#MD##S#D#RR#LG##B",
+  ".....#DS#.#D#BB#LM#DS#",
+  ".....#S#..#D###DM#SDSD",
+  ".....##...#S#LD##D##LD",
+  "..........##MD#SD#MM#M",
+  "...........#D#SD#LM##D",
+  "...........##.##MD#..#",
+  "...............#D#....",
+  "...............##.....",
+]);
+
+export const ring = symmetric([
+  "...######",
+  "..#WLLLWL",
+  ".#WMMDDMM",
+  "#YMD#GGGG",
+  "#GL#C####",
+  "#CM#B#...",
+  "#BL#B#...",
+  "#GM#B#...",
+  "#CM#B#...",
+  "#BD#B#...",
+  "#BG#C####",
+  "#YGD#GCCC",
+  ".#GMDDSDM",
+  "..#DLLDMD",
+  "...######",
+]);
