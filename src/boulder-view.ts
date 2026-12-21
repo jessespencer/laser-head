@@ -17,6 +17,8 @@ const night = {
   glass: ["#fbab67", "#cd7154", "#8392b4", "#44345b"],
   distant: "#202044",
   soft: "#905675",
+  awning: ["#b84a56", "#375381", "#77437a", "#2a746e", "#aa6552"],
+  canvas: ["#e79871", "#6482a7", "#b3678d", "#4ba28d", "#ebb575"],
 };
 const moonlight = {
   ...night,
@@ -60,7 +62,18 @@ function shop(c: Context, p: Palette, x: number, w: number, floors: number, styl
   const top = pavement - 35 - floors * 19;
   block(c, p.ink, x, top - 1, w, pavement - top + 1);
   block(c, p.brick[style], x + 1, top, w - 5, pavement - top);
+  // Staggered brickwork, decorative cornice and a small chimney.
+  for (let i = 0; i < 80; i++) {
+    const course = Math.floor(fxRandom() * ((pavement - top) / 3 - 1));
+    const left = x + 2 + Math.floor(fxRandom() * (w / 8 - 2)) * 8 + (course % 2) * 4;
+    block(c, p.rooftops, left, top + course * 3, 5, 1);
+  }
+  const chimney = x + (style % 2 ? 8 : w - 18);
+  block(c, p.ink, chimney, top - 7, 7, 7);
+  block(c, p.brick[style], chimney, top - 7, 4, 7);
+  block(c, trim, chimney - 1, top - 8, 9, 1);
   block(c, p.rooftops, x + 1, top + 3, w - 5, 4);
+  for (let i = x + 3; i < x + w - 3; i += 4) block(c, trim, i, top + 2, 2, 2);
   block(c, trim, x, top, w - 3, 2);
   block(c, trim, x + 2, top + 4, w - 6, 1);
   // Recessed windows with lintels, mullions and occasional light upstairs.
@@ -69,7 +82,11 @@ function shop(c: Context, p: Palette, x: number, w: number, floors: number, styl
     for (let i = x + 6; i < x + w - 10; i += 13) {
       const glass = fxRandom() < 0.5 ? p.glass[Math.floor(fxRandom() * 3)] : p.glass[3];
       block(c, p.ink, i, y, 8, 12);
-      block(c, trim, i, y - 1, 8, 1);
+      if (style % 2) {
+        block(c, p.ink, i + 1, y - 1, 6, 1);
+        block(c, trim, i + 1, y - 2, 6, 1);
+        block(c, trim, i + 2, y - 3, 4, 1);
+      } else block(c, trim, i, y - 1, 8, 1);
       block(c, glass, i + 1, y + 2, 6, 9);
       block(c, p.ink, i + 1, y + 5, 6, 1);
       block(c, p.ink, i + 4, y + 2, 1, 9);
@@ -81,6 +98,23 @@ function shop(c: Context, p: Palette, x: number, w: number, floors: number, styl
   for (let i = x + 5; i < x + w - 13; i += 8) {
     block(c, p.glass[style % 3], i, pavement - 22, 7, 16);
     block(c, p.ink, i, pavement - 17, 7, 1);
+    block(c, p.brick[style], i, pavement - 6, 7, -Math.floor(fxRandom() * 7));
+    block(c, p.glass[1], i, pavement + 1, 7, 1);
+  }
+  const door = x + Math.floor(w / 2) - 7;
+  block(c, p.ink, door, pavement - 19, 12, 19);
+  block(c, p.glass[1], door + 1, pavement - 17, 9, 14);
+  block(c, p.ink, door + 5, pavement - 17, 1, 14);
+  if (style === 3) return;
+  // Striped canvas shades above the glass storefronts.
+  for (let j = 0; j < 6; j++) {
+    const start = x + 2 - Math.floor(j / 2);
+    const end = x + w - 6 + Math.floor(j / 2);
+    for (let left = start; left < end; left += 4) {
+      const base = (left - start) % 8 === 0;
+      block(c, base ? p.awning[style] : p.canvas[style], left, pavement - 26 + j,
+        Math.min(4, end - left), j === 5 && base ? 3 : 1);
+    }
   }
 }
 
@@ -88,9 +122,12 @@ function street(p: Palette) {
   const c = strip();
   block(c, p.ink, 0, pavement, width, height - pavement);
   block(c, p.roofs, 0, pavement, width, 1);
-  const floors = [2, 3, 2, 1, 2, 1, 1, 3, 2, 1, 2, 2, 3, 1, 1, 2];
+  const floors = [2, 3, 2, 1, 2, 1, 2, 3, 1, 1, 2, 2, 3, 1, 1, 2];
+  const widths = [54, 80, 93, 93, 67, 54, 106, 93, 54, 106, 67, 93, 93, 67, 54, 106];
+  let x = 0;
   for (let i = 0; i < floors.length; i++) {
-    shop(c, p, i * 80, 80, floors[i], (i * 3) % p.brick.length);
+    shop(c, p, x, widths[i], floors[i], (i * 3) % p.brick.length);
+    x += widths[i];
   }
   return c.canvas;
 }
