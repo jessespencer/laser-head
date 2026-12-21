@@ -522,7 +522,7 @@ function renderGame() {
     ctx.stroke();
     ctx.restore();
   }
-  const glow = sector === 1 ? nightfall(sectorFrame) : 0;
+  const glow = sector === 1 ? nightfall(sectorFrame) : 1;
   drawLasers(ctx, glow);
   drawUltraLasers(ctx, glow);
   drawEnemies(ctx, state.frame);
