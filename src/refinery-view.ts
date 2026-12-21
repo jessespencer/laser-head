@@ -1,3 +1,4 @@
+import { geode, mirror, pixelSprite, sandstone } from "./guardians-view";
 import {drawStarfield} from './effects';
 import type {Refinery} from './refinery';
 import {CANVAS_H} from './types';
@@ -39,6 +40,63 @@ export function drawRefineryBackground(c:CanvasRenderingContext2D,t:number,w:num
   }
   c.restore();
 }
+// Fuel, the supply ship and the turret still use their original collision boxes.
+const supply = pixelSprite([
+  ".....####..",
+  "....#LMC#.#",
+  "...#LMC###C",
+  "..#LMC#WCCW",
+  ".#LLM#WCTTW",
+  "#LMMM#CTB#W",
+  "#MBBM#TBWWW",
+  "#MBSB#BBWWW",
+  "#BSSB#BB##W",
+  ".#BBM#TBB#W",
+  "..##BM#CTTB",
+  "....#SB#CCT",
+  ".....##S###",
+  ".......#BBB",
+  "........###",
+].map(mirror), { ...geode, C: "#56ffc6", T: "#1a9b82" });
+
+const fuelRows = [
+  "..######..",
+  ".#LLMMMM#.",
+  ".#BBOOBB#.",
+  "..#OYYO#..",
+  ".#ROYWWO#.",
+  ".#ROYWYO#.",
+  ".#ROYYYO#.",
+  ".#RORYYO#.",
+  ".#ROYYYO#.",
+  "..#OYYO#..",
+  ".#BBRRBB#.",
+  ".#MLMMMM#.",
+  "..######..",
+];
+const fuelCell = pixelSprite(fuelRows, sandstone);
+const litCell = pixelSprite(fuelRows, { ...sandstone, O: "#ffef87", R: "#ffbe44", Y: "#fff" });
+const turret = pixelSprite([
+  "...#####.",
+  "..#LLMML#",
+  ".#LMMBB#C",
+  ".#MLBB#CT",
+  "#LMB##BBB",
+  "#MB#SS###",
+  "#B#BS#RRR",
+  "#CTB#ROYY",
+  "#CTB#RYWW",
+  "#TBS#RYWW",
+  "#BBS#ROYY",
+  "#BB#S#RRR",
+  ".#MBSS###",
+  ".#LMB#BBB",
+  "..#B#CTTS",
+  "...#CCTBB",
+  "....#BSS#",
+  ".....###.",
+].map(mirror), { ...sandstone, C: geode.C, T: geode.T });
+
 export function drawFacilities(c:CanvasRenderingContext2D,r:Refinery) {
   c.save();
   for(const wreck of r.wrecks) {
@@ -53,24 +111,27 @@ export function drawFacilities(c:CanvasRenderingContext2D,r:Refinery) {
       c.fillStyle='#233840';c.fillRect(x-7,Math.min(y,deck),14,Math.abs(deck-y));
       c.strokeStyle='#4e625c';c.lineWidth=2;c.beginPath();c.moveTo(x,deck);c.lineTo(x,y);c.stroke();
     }
-    c.save();c.translate(x,y);
-    if(u.kind==='carrier') {
-      c.fillStyle='#152e36';c.strokeStyle='#6bd8bb';c.lineWidth=2;
-      c.beginPath();c.moveTo(-44,0);c.lineTo(-20,-30);c.lineTo(36,-24);c.lineTo(48,0);c.lineTo(36,24);c.lineTo(-20,30);c.closePath();c.fill();c.stroke();
-      c.fillStyle='#9affcf';for(let k=-1;k<=1;k++)c.fillRect(-12,k*12-2,32,4);
-      c.fillStyle='#baffdf';c.textAlign='center';c.font='10px monospace';c.fillText('SUPPLY',0,-40);
-    } else if(u.kind==='fuel') {
-      c.fillStyle=u.fuse?'#fff0bc':'#63472e';c.strokeStyle='#e1a65e';c.lineWidth=2;
-      c.fillRect(-15,-23,30,46);c.strokeRect(-15,-23,30,46);
-      c.fillStyle=u.fuse?'#fff':'#ffb95e';c.fillRect(-7,-15,14,30);
-      c.fillStyle='#4d3027';c.fillRect(-18,-20,36,5);c.fillRect(-18,15,36,5);
+    c.save();
+    c.translate(Math.round(x), Math.round(y));
+    c.imageSmoothingEnabled = false;
+    if (u.kind === "carrier") {
+      c.drawImage(supply, -44, -30, 88, 60);
+      c.fillStyle = "#baffdf";
+      c.textAlign = "center";
+      c.font = "10px Circuit, monospace";
+      c.fillText("SUPPLY", 0, -40);
+    } else if (u.kind === "fuel") {
+      c.drawImage(u.fuse ? litCell : fuelCell, -20, -26, 40, 52);
     } else {
-      // The base and gun travel together; destruction removes the active mount.
-      c.fillStyle='#172731';c.strokeStyle='#3b5964';c.lineWidth=2;c.fillRect(-52,-42,104,84);c.strokeRect(-52,-42,104,84);
-      c.fillStyle='#384e59';c.beginPath();c.arc(0,0,26,0,Math.PI*2);c.fill();
-      c.strokeStyle=u.charging?'#fff0a8':'#9badab';c.stroke();
-      c.save();c.rotate(Math.atan2(u.aimY,u.aimX));c.fillStyle='#71888a';c.fillRect(0,-8,38,16);c.fillStyle=u.charging?'#fff3ab':'#ff8d52';c.fillRect(30,-5,10,10);c.restore();
-      if(u.charging) {c.strokeStyle='#efb368';c.setLineDash([5,7]);c.beginPath();c.moveTo(0,0);c.lineTo(u.aimX*160,u.aimY*160);c.stroke();c.setLineDash([]);}
+      c.drawImage(turret, -31, -31, 63, 63);
+      // Track the locked trajectory with the eye, then flare before firing.
+      c.fillStyle = u.charging ? "#fff" : "#100921";
+      c.fillRect(Math.round(u.aimX * 4) - 3, Math.round(u.aimY * 4) - 5, 6, 10);
+      if (u.charging) {
+        c.fillStyle = "#fff29f";
+        for (let d = 12; d < 160; d += 12)
+          c.fillRect(Math.round(u.aimX * d) - 2, Math.round(u.aimY * d) - 2, 4, 4);
+      }
     }
     if(u.kind!=='fuel') {c.fillStyle='#101821';c.fillRect(-28,36,56,3);c.fillStyle='#a5d0b6';c.fillRect(-28,36,56*u.hp/u.maxHp,3);}
     c.restore();
