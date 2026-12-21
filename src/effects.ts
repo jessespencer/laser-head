@@ -127,9 +127,21 @@ export function drawParticles(ctx: CanvasRenderingContext2D) {
   for (const p of particles) {
     ctx.globalAlpha = Math.max(0, p.alpha);
     ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(renderX(p), renderY(p), p.size, 0, Math.PI * 2);
-    ctx.fill();
+    const x = Math.round(renderX(p)), y = Math.round(renderY(p));
+    const size = Math.ceil(p.size);
+    if (!p.vx && !p.vy) {
+      // The white core collapses quickly, leaving the coloured debris.
+      const r = Math.ceil(size * p.alpha**5);
+      ctx.fillRect(x-2*r,y-r/3,4*r,2*r/3);
+      ctx.fillRect(x-r/3,y-2*r,2*r/3,4*r);
+      ctx.fillRect(x-r,y-r,2*r,2*r);
+    } else {
+      ctx.fillRect(x,y,size,size);
+      if (p.alpha>0.6) {
+        ctx.globalAlpha=p.alpha*0.55;
+        ctx.fillRect(Math.round(x-p.vx*1.5),Math.round(y-p.vy*1.5),size,size);
+      }
+    }
   }
   ctx.globalCompositeOperation = prev;
   ctx.globalAlpha = 1;
