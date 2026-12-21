@@ -29,12 +29,41 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
+const sleigh = sprite([
+  "..............YYYY....",
+  "..........YYYOGGYOG...",
+  ".........YRGRYRORYG...",
+  "........YPRGPRRRAAAG.L",
+  "WWIIIIIIILLLLLMMMMMLIS",
+  "ICRRRRRRRRRROOOOOOOOS.",
+  ".YROOORROROSAASAAAALCS",
+  ".GAYYGGGGGGOOOMSSSSBCS",
+  "..SSMMMMMSSSSSSSSSSS..",
+  "YY...GGO......GGO.....",
+  ".GYYYYYYYYYYYYYYYYYY..",
+  "..OOOOOOOOOOOOOOOOO...",
+]);
+
 export function drawDenverUnits(c: CanvasRenderingContext2D, d: Denver) {
   c.save();
   c.imageSmoothingEnabled = false;
   for (const u of d.units) {
     const x = Math.round(renderX(u)), y = Math.round(renderY(u));
     const frame = reducedMotion.matches ? 0 : Math.floor(u.age / 9) % 2;
+    if (u.kind === "sleigh") {
+      c.fillStyle = paint.B;
+      c.fillRect(x + 30, y + 1, 16 + frame * 6, 7);
+      c.fillStyle = paint.I;
+      c.fillRect(x + 30, y + 3, 12 + frame * 4, 3);
+      if (u.charge) {
+        const r = Math.round(4 + u.charge * 7);
+        c.fillStyle = paint.R;
+        c.fillRect(x - r, y + 6, r * 2, r * 2);
+        c.fillStyle = paint.Y;
+        c.fillRect(x - 3, y + r, 6, 8);
+      }
+      c.drawImage(sleigh, x - 36, y - 21, 72, 42);
+    }
     if (u.kind === "bat") c.drawImage(bats[frame], x - 27, y - 18, 54, 36);
   }
   c.restore();

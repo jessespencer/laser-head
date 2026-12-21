@@ -26,3 +26,14 @@ test("ornaments teach interception before introducing split, ice and homing atta
     assert(Math.abs(Math.hypot(b.dx, b.dy) - 3) < 1e-6);
   }
 });
+
+test("the first bomber drops three visible bombs even in the narrow flight corridor", () => {
+  const d = createDenver();
+  const drops = [];
+  for (let t = 900; t < 1080; t++) {
+    const { bombs } = stepDenver(d, pilot, 520, 480, t);
+    drops.push(...bombs.filter((b) => b.x <= 520));
+  }
+  assert.equal(drops.length, 3);
+  assert(drops.every((b) => b.dy > 0 && b.x > pilot.x));
+});

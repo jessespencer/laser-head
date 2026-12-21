@@ -28,6 +28,7 @@ export type DenverUnit = Point & {
   half: number;
   age: number;
   lane: number;
+  charge: number;
 };
 
 export interface Denver {
@@ -40,7 +41,7 @@ export function createDenver(): Denver {
 
 function add(d: Denver, kind: DenverUnit["kind"], x: number, lane: number, h: number) {
   const [hp, half] = armor[kind];
-  const u: DenverUnit = { kind, x, y: lane * h, lane, half, hp, maxHp: hp, age: 0 };
+  const u: DenverUnit = { kind, x, y: lane * h, lane, half, hp, maxHp: hp, age: 0, charge: 0 };
   d.units.push(u);
   return u;
 }
@@ -67,6 +68,7 @@ const ornaments = new Map<number, Bomb["kind"]>([
 ]);
 
 function spawnWave(d: Denver, w: number, h: number, tick: number) {
+  if ([15, 28, 49, 65, 78].includes(tick / 60)) add(d, "sleigh", w + 60, 0.26, h);
   if ([1, 8, 14, 24, 35, 48, 60, 71, 79, 83].includes(tick / 60)) {
     const lane = tick % 120 === 0 ? 0.58 : 0.4;
     add(d, "bat", w + 32, lane, h);
@@ -88,6 +90,16 @@ export function stepDenver(d: Denver, player: Point, w: number, h: number, tick:
     if (u.hp <= 0) continue;
     rememberPosition(u);
     u.age++;
+    if (u.kind === "sleigh") {
+      u.x -= Math.max(2, w / 380);
+      u.y = Math.max(136, u.lane * h) + 8 * Math.sin(u.age / 20);
+      const drop = (u.age - 10) % 56;
+      u.charge = u.age >= 40 && drop >= 30 && u.age < 178 ? (drop - 29) / 26 : 0;
+      if (u.age >= 66 && u.age <= 178 && drop === 0 && u.x > 110) {
+        volley.bombs.push({ x: u.x, y: u.y + 22, dx: -2.2, dy: 2.3, kind: "red" });
+      }
+      continue;
+    }
     u.x -= Math.max(3, w / 300);
     u.y = u.lane * h + 24 * Math.sin(u.age / 26);
   }
