@@ -29,6 +29,23 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
+const dynamo = sprite([
+  ".....WWII.....",
+  ".LL..CLLC..LL.",
+  ".MLGGCWWCGGLM.",
+  "SCCBCCCCCCBCCS",
+  "SBDDDDDYYDDDBS",
+  "SBDDDDYWDDDDBS",
+  "SBDDDYWGDDDDBS",
+  "SBDDYWWWWWGDBS",
+  "SBDDDDGYWGDDBS",
+  "SBDDDDYWGDDDBS",
+  "SBDDDYGDDDDDBS",
+  "SCCBCCCCCCBCCS",
+  "LMSLMSLMSLMSLM",
+  "SSSSSSSSSSSSSS",
+]);
+
 const fuel = sprite([
   "..WWWWI..", ".IIIIIII.", ".LMMMMML.", "SSSSSSSSS",
   "LRRRYRRRM", "LRRYYRRRM", "LRGYYGRRM", "LRYYWYYRM",
@@ -108,6 +125,7 @@ const base = sprite([
 
 function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
   if (u.kind !== "tank") c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind === "generator") c.drawImage(dynamo, -32, -32, 64, 64);
   if (u.kind === "fuel") c.drawImage(fuel, -22, -28, 44, 60);
   if (u.kind === "factory") {
     c.drawImage(plant, -36, -40, 72, 72);
@@ -204,6 +222,18 @@ export function drawDenverUnits(c: CanvasRenderingContext2D, d: Denver) {
   c.save();
   c.imageSmoothingEnabled = false;
   for (const u of d.units) {
+    if (!u.source || u.disabled) continue;
+    c.beginPath();
+    c.moveTo(renderX(u.source), renderY(u.source));
+    c.lineTo(renderX(u), renderY(u));
+    c.strokeStyle = paint.D;
+    c.lineWidth = 6;
+    c.stroke();
+    c.strokeStyle = paint.C;
+    c.lineWidth = 2;
+    c.stroke();
+  }
+  for (const u of d.units) {
     const x = Math.round(renderX(u)), y = Math.round(renderY(u));
     const frame = reducedMotion.matches ? 0 : Math.floor(u.age / 9) % 2;
     if (u.kind === "reindeer" || u.kind === "guard") {
@@ -238,7 +268,18 @@ export function drawDenverUnits(c: CanvasRenderingContext2D, d: Denver) {
     else if (u.kind !== "guard" && u.kind !== "sleigh" && u.kind !== "reindeer") {
       c.save();
       c.translate(x, y);
+      if (u.disabled) c.globalAlpha = 0.55;
       drawBattery(c, u);
+      if (u.source && !u.disabled) {
+        c.beginPath();
+        c.arc(0, 0, 41, 0, Math.PI * 2);
+        c.strokeStyle = paint.D;
+        c.lineWidth = 6;
+        c.stroke();
+        c.strokeStyle = paint.C;
+        c.lineWidth = 3;
+        c.stroke();
+      }
       c.restore();
     }
     if (u.hp < u.maxHp) {

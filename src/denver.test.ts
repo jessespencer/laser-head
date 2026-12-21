@@ -118,3 +118,20 @@ test("fuel flanks each bomb plant and sits inside a single counterblast", () => 
   for (let tick = 1021; tick < 1180; tick++) launches.push(...stepDenver(d, pilot, 520, 480, tick).bombs);
   assert(launches.some((b) => b.kind === "red" && b.y === plant.y));
 });
+
+test("destroying a generator drops both shields and cancels attacks already charging", () => {
+  const d = createDenver();
+  for (let t = 1500; t < 1590; t++) stepDenver(d, pilot, 520, 480, t);
+  const [source, gun, launcher] = d.units;
+  assert(gun.charge > 0);
+  assert.equal(hitDenverUnit(d, gun, 99), false);
+  assert.equal(hitDenverUnit(d, launcher, 99), false);
+  hitDenverUnit(d, source, 4);
+  assert.equal(gun.charge, 0);
+  assert(gun.disabled && launcher.disabled);
+  for (let t = 1590; t < 1680; t++) {
+    const volley = stepDenver(d, pilot, 520, 480, t);
+    assert.equal(volley.shots.length + volley.bombs.length, 0);
+  }
+  assert.equal(hitDenverUnit(d, gun, 8), true);
+});

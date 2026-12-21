@@ -31,6 +31,8 @@ export type DenverUnit = Point & {
   charge: number;
   aim: { dx: number; dy: number };
   clock: number;
+  source?: DenverUnit;
+  disabled?: boolean;
 };
 
 export interface Denver {
@@ -49,10 +51,20 @@ function add(d: Denver, kind: DenverUnit["kind"], x: number, lane: number, h: nu
   return u;
 }
 
-export function hitDenverUnit(_d: Denver, u: DenverUnit, damage: number) {
-  if (u.hp <= 0) return false;
+export function hitDenverUnit(d: Denver, u: DenverUnit, damage: number) {
+  if (u.hp <= 0 || (u.source && !u.disabled)) return false;
   u.hp = Math.max(0, u.hp - damage);
+  if (u.hp === 0 && u.kind === "generator") disableBank(d, u);
   return true;
+}
+
+function disableBank(d: Denver, source: DenverUnit) {
+  for (const gun of d.units) {
+    if (gun.source === source) {
+      gun.disabled = true;
+      gun.charge = 0;
+    }
+  }
 }
 
 function direction(from: Point, to: Point) {
@@ -83,6 +95,13 @@ export function spawnReindeer(d: Denver, w: number, h: number) {
 }
 
 function spawnWave(d: Denver, w: number, h: number, tick: number) {
+  if ([25, 41, 59, 74].includes(tick / 60)) {
+    // The low, exposed generator enters first. Both shielded guns sit
+    // above it so a horizontal shot can always reach the power source.
+    const source = add(d, "generator", w + 45, 0.82, h);
+    add(d, "nutcracker", w + 118, 0.62, h).source = source;
+    add(d, "launcher", w + 216, 0.7, h).source = source;
+  }
   if ([17, 33, 51, 72].includes(tick / 60)) {
     add(d, "fuel", w + 40, 0.74, h);
     add(d, "factory", w + 130, 0.74, h);
@@ -119,7 +138,7 @@ function battery(u: DenverUnit, player: Point, last: Point, w: number, h: number
   u.x -= speed;
   u.y = u.lane * h;
   u.charge = 0;
-  if (u.kind === "fuel") return;
+  if (u.kind === "fuel" || u.kind === "generator" || u.disabled) return;
   if (u.x > w - 42 || u.x < 96) return;
   const time = u.clock++ % 164;
   if (time === 0) u.aim = u.kind === "mortar" ? arc(u, player, last, speed) : direction(u, player);
@@ -173,6 +192,7 @@ export function stepDenver(d: Denver, player: Point, w: number, h: number, tick:
     }
     if (u.kind !== "bat") {
       battery(u, player, d.previousPilot ?? player, w, h, volley);
+      if (u.kind === "generator" && u.x < -u.half) disableBank(d, u);
       continue;
     }
     u.x -= Math.max(3, w / 300);
