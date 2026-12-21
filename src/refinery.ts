@@ -1,5 +1,5 @@
 /** Sector 02 encounter rules. Positions are in the same plane as player shots;
- * decks are decorative, while their mounted guns are targetable. */
+ * buildings are decorative, while rooftop guns are targetable. */
 export type Facility = { kind: 'turret' | 'fuel' | 'carrier'; x: number; y: number; hp: number; maxHp: number; tick: number; aimX: number; aimY: number; charging: boolean; fuse: number; dead: boolean };
 export type Refinery = { tick: number; wrecks: {x:number;y:number;life:number}[]; units: Facility[]; pickup: {x:number;y:number;life:number} | null };
 export const REFINERY_BOSS_TICK = 75 * 60;
@@ -69,5 +69,5 @@ export function collectRefineryPickup(r:Refinery,p:{x:number;y:number}) {
   r.pickup=null;return true;
 }
 export function refineryChapter(tick:number) {
-  return tick<18*60?'BREACH THE OUTER DECKS':tick<42*60?'FUEL NETWORK':tick<65*60?'REACTOR APPROACH':'GUARDIAN INBOUND';
+  return tick<18*60?'PEARL STREET':tick<42*60?'ROOFTOP DEFENSES':tick<65*60?'DOWNTOWN CORE':'GUARDIAN INBOUND';
 }

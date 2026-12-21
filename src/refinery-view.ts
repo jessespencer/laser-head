@@ -1,26 +1,13 @@
 import { geode, mirror, pixelSprite, sandstone } from "./guardians-view";
+import { drawBoulder } from "./boulder-view";
 import { drawNightRange } from "./flatirons-view";
 import type {Refinery} from './refinery';
 import {CANVAS_H} from './types';
 import {renderX,renderY} from './motion';
 
 export function drawRefineryBackground(c:CanvasRenderingContext2D,t:number,w:number,h:number) {
-  c.save();
   drawNightRange(c, w, h, t);
-  // Near decks: repeating panels, rails, conduits and hazard markings.
-  for(const side of [0,1]) {
-    const y=side?h-76:104;
-    c.fillStyle='#111e28';c.fillRect(0,y,w,64);
-    c.fillStyle='#2b424a';c.fillRect(0,y+(side?0:61),w,3);
-    for(let i=-1;i<w/160+2;i++) {
-      const x=i*160-(t*1.8)%160;
-      c.strokeStyle='#263943';c.lineWidth=1;c.strokeRect(x+4,y+8,148,46);
-      c.fillStyle='#2d373c';c.fillRect(x+15,y+19,62,5);
-      c.fillStyle='#917343';for(let k=0;k<4;k++) c.fillRect(x+108+k*8,y+38,4,10);
-      c.fillStyle='#457b78';c.fillRect(x+17,y+39,20,3);
-    }
-  }
-  c.restore();
+  drawBoulder(c, t, w, h);
 }
 // Fuel, the supply ship and the turret still use their original collision boxes.
 const supply = pixelSprite([
@@ -88,10 +75,14 @@ export function drawFacilities(c:CanvasRenderingContext2D,r:Refinery) {
   }
   for(const u of r.units) {
     const x=renderX(u),y=renderY(u);
-    if(u.kind==='turret') {
-      const deck=y<CANVAS_H/2?165:CANVAS_H-76;
-      c.fillStyle='#233840';c.fillRect(x-7,Math.min(y,deck),14,Math.abs(deck-y));
-      c.strokeStyle='#4e625c';c.lineWidth=2;c.beginPath();c.moveTo(x,deck);c.lineTo(x,y);c.stroke();
+    // High banks hover over town. Low banks sit on the roof line.
+    if (u.kind !== "carrier" && y > CANVAS_H / 2) {
+      c.fillStyle = "#100e29";
+      c.fillRect(x - 18, y + 24, 36, 51);
+      c.fillStyle = "#433059";
+      c.fillRect(x - 16, y + 30, 32, 41);
+      c.fillStyle = "#80577e";
+      c.fillRect(x - 18, y + 27, 36, 2);
     }
     c.save();
     c.translate(Math.round(x), Math.round(y));
