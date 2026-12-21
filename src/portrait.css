@@ -27,3 +27,25 @@
 #align-canvas:active {
   cursor: grabbing;
 }
+.portrait-editor h2 {
+  margin: 0;
+}
+.portrait-editor #align-canvas {
+  display: block;
+  width: clamp(180px, 38dvh, 300px);
+  height: auto;
+  margin: 14px auto;
+}
+.portrait-editor label {
+  display: grid;
+  grid-template-columns: 10ch minmax(0, 1fr);
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+}
+.portrait-editor label:hover {
+  color: var(--accent);
+}
+.portrait-editor .portrait-actions {
+  margin-top: 14px;
+}

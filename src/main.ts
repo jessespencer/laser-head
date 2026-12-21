@@ -258,15 +258,22 @@ function showAlignScreen(img: HTMLImageElement) {
   let offsetY = (PREVIEW_SIZE - img.height * scale) / 2;
 
   uploadScreen.innerHTML = `
-    <section class="panel">
-      <h2>Align eyes</h2>
-      <p>Drag your eyes onto the two targets.</p>
+    <section class="panel portrait-editor">
+      <h2>Shape your pilot</h2>
+      <p>Drag your eyes onto the targets, then trim the shoulders.</p>
       <canvas id="align-canvas" width="300" height="300"></canvas>
-      <input type="range" aria-label="Zoom" min="-100" max="200" value="0">
-      <button id="lock-in-btn" class="primary">Lock in</button>
-      <button id="back">Back</button>
+      <label>Zoom <input id="zoom" type="range" min="-100" max="200" value="0"></label>
+      <label>Chin line <input id="chin" type="range" min="65" max="100" value="84"></label>
+      <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
+      <div class="portrait-actions">
+        <button id="lock-in-btn" class="primary">Lock in</button>
+        <button id="back">Back</button>
+      </div>
     </section>`;
-  const slider = uploadScreen.querySelector("input")!;
+  const slider = uploadScreen.querySelector<HTMLInputElement>("#zoom")!;
+  const chin = uploadScreen.querySelector<HTMLInputElement>("#chin")!;
+  const roundness = uploadScreen.querySelector<HTMLInputElement>("#roundness")!;
+  chin.oninput = roundness.oninput = draw;
   const alignCanvas = document.getElementById("align-canvas") as HTMLCanvasElement;
   const alignCtx = alignCanvas.getContext("2d")!;
 
@@ -283,23 +290,6 @@ function showAlignScreen(img: HTMLImageElement) {
     alignCtx.drawImage(preview(), 0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
 
     // ── Template overlay ──
-
-    // Faint head outline (ellipse)
-    alignCtx.save();
-    alignCtx.strokeStyle = "rgba(255, 60, 40, 0.25)";
-    alignCtx.lineWidth = 2;
-    alignCtx.beginPath();
-    alignCtx.ellipse(
-      PREVIEW_SIZE / 2,
-      PREVIEW_SIZE * 0.46,
-      PREVIEW_SIZE * 0.28,
-      PREVIEW_SIZE * 0.38,
-      0,
-      0,
-      Math.PI * 2,
-    );
-    alignCtx.stroke();
-    alignCtx.restore();
 
     // Red eye-zone band (40–59% of preview height)
     const bandTop = PREVIEW_SIZE * 0.4;
@@ -341,8 +331,8 @@ function showAlignScreen(img: HTMLImageElement) {
   }
 
   alignCanvas.tabIndex = 0;
-  alignCanvas.focus({ preventScroll: true });
   alignCanvas.setAttribute("aria-label", "Adjust portrait with arrow keys");
+  alignCanvas.focus({ preventScroll: true });
   alignCanvas.onkeydown = (e) => {
     if (!e.key.startsWith("Arrow")) return;
     e.preventDefault();
@@ -405,6 +395,7 @@ function showAlignScreen(img: HTMLImageElement) {
       offsetY / PREVIEW_SIZE,
       (img.width * scale) / PREVIEW_SIZE,
       (img.height * scale) / PREVIEW_SIZE,
+      { chin: chin.valueAsNumber, roundness: roundness.valueAsNumber },
     );
   }
   document.getElementById("back")!.onclick = () => {
