@@ -47,3 +47,21 @@ for earlier releases.
 the linked model card specify Apache-2.0. The Google Storage v1 model matches
 the card's file byte-for-byte by SHA-256
 `c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0`.
+
+## What ships
+
+The Vite notices plugin reads the installed browser dependency version at build
+time. Open **About → Licenses and credits** for the runtime, the external model,
+their sources and the Apache 2.0 text. The model downloads after consent.
+The photo never goes to the model host.
+
+- The game uses the existing Laser Circuit Regular font. Its embedded name
+  table identifies the family but gives no license or author. No separate font
+  license was present in the repository. Confirm provenance before attributing
+  it to a third party or distributing the font separately.
+- The default head, animated title portrait and game art are existing project
+  assets or drawn in code. Music and effects use Web Audio. No new art packs,
+  samples or external fonts were added.
+- Vite also copies four unused brand SVGs from public (Claude, Figma, Photoshop
+  and Sketch). No game code references them. Their terms are separate from the
+  code licenses above. The repository contains no grant for those marks.
