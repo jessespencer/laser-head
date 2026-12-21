@@ -358,7 +358,8 @@ function showNextLevel() {
   const repair = hearts === 0 ? "Full health" : hearts === 1 ? "+1 heart" : "+2 hearts";
   controls.hidden = true;
   const destination = sim.sector === 1 ? "Downtown Boulder"
-    : sim.sector === 2 ? "Denver · Christmas Chaos" : "Union Station · Board the Ski Train";
+    : sim.sector === 2 ? "Denver · Christmas Chaos" : sim.sector === 3
+    ? "Union Station · Board the Ski Train" : "Winter Park · Downhill Chaos";
   openIntermission(`<h2>Sector 0${sim.sector} cleared</h2>
     <strong>${String(sim.state.score).padStart(7, "0")}</strong>
     <p>${destination} · ${repair}</p>
