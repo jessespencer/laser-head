@@ -1,30 +1,12 @@
 import { geode, mirror, pixelSprite, sandstone } from "./guardians-view";
-import {drawStarfield} from './effects';
+import { drawNightRange } from "./flatirons-view";
 import type {Refinery} from './refinery';
 import {CANVAS_H} from './types';
 import {renderX,renderY} from './motion';
 
 export function drawRefineryBackground(c:CanvasRenderingContext2D,t:number,w:number,h:number) {
   c.save();
-  const haze=c.createLinearGradient(0,0,0,h);
-  haze.addColorStop(0,'#07151d');haze.addColorStop(0.5,'#100c19');haze.addColorStop(1,'#21130f');
-  c.fillStyle=haze;c.fillRect(0,0,w,h);
-  drawStarfield(c);
-  // Distant eclipsed planet and slow industrial silhouettes.
-  const px=w*0.73-t*0.04%(w+400);
-  c.fillStyle='#172533';c.beginPath();c.arc(px,h*0.2,160,0,Math.PI*2);c.fill();
-  c.fillStyle='#09121d';c.beginPath();c.arc(px-30,h*0.2-25,150,0,Math.PI*2);c.fill();
-  for(let i=-1;i<w/190+2;i++) {
-    const tile=i+Math.floor(t*0.32/190);
-    const x=i*190-(t*0.32)%190, top=h*0.72+Math.sin(tile*7)*35;
-    c.fillStyle='#18202a';c.fillRect(x,top,110,h-top);c.fillRect(x+25,top-80,22,80);
-    c.strokeStyle='#2b3034';c.lineWidth=5;c.beginPath();c.moveTo(x+36,top-40);c.lineTo(x+145,top-40);c.lineTo(x+145,top+60);c.stroke();
-    c.fillStyle='#655039';c.fillRect(x+30,top-84,12,4);
-  }
-  // Slow vapor trails above the stacks; restrained so incoming shots stay bright.
-  c.fillStyle='rgba(83,101,110,0.07)';
-  for(let i=0;i<8;i++){const x=((i*233-t*0.65)%(w+300)+w+300)%(w+300)-150;
-    c.beginPath();c.ellipse(x,h*0.6+Math.sin(i*4+t*0.004)*25,95,15,0,0,Math.PI*2);c.fill();}
+  drawNightRange(c, w, h, t);
   // Near decks: repeating panels, rails, conduits and hazard markings.
   for(const side of [0,1]) {
     const y=side?h-76:104;

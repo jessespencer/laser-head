@@ -795,6 +795,37 @@ export function nightfall(tick: number) {
 }
 
 let cache: ReturnType<typeof paint> | undefined;
+function landscape() {
+  const p = document.documentElement.dataset.theme === "light" ? dawn : dusk;
+  if (cache?.p !== p) cache = paint(p);
+  return cache;
+}
+
+// West from Pearl Street. Pull the ridge back, leaving space for rooftops
+// below and a clear band of stars above the flight path. Always midnight.
+export function drawNightRange(c: Context, width: number, height: number, tick: number) {
+  const scene = landscape();
+  const time = reducedMotion.matches ? 0 : tick;
+  const span = Math.round(Math.max(width, Math.min(width * 1.75, height * 1.55)));
+  const terrain = Math.round(Math.min(height * 0.71, span * 0.64));
+  const left = Math.round((width - span) / 2);
+  const extension = Math.round((approachWidth * span) / W);
+  const moon = Math.round(Math.min(width * 0.47, height * 0.42));
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.drawImage(scene.night, left, 0, span, height);
+  c.drawImage(scene.moon, Math.round(width * 0.24 - moon / 2), Math.round(height * 0.28 - moon / 2), moon, moon);
+  c.globalAlpha = 0.18;
+  const cloudX = -Math.round(((time * 0.025 * span) / W) % span);
+  c.drawImage(scene.clouds, cloudX, 0, span, height);
+  c.drawImage(scene.clouds, cloudX + span, 0, span, height);
+  c.globalAlpha = 1;
+  c.drawImage(scene.ridge.night, left - extension, height - terrain, span + extension, terrain);
+  c.fillStyle = scene.p.veil;
+  c.fillRect(0, 0, width, height);
+  c.restore();
+}
+
 export function drawFlatirons(
   c: Context,
   width: number,
@@ -803,8 +834,8 @@ export function drawFlatirons(
   defeat: number,
   blast: number,
 ) {
-  const p = document.documentElement.dataset.theme === "light" ? dawn : dusk;
-  if (cache?.p !== p) cache = paint(p);
+  const cache = landscape();
+  const p = cache.p;
   const time = reducedMotion.matches ? 0 : tick;
   // The First starts on the right and settles in the Chautauqua
   // composition by the boss fight, regardless of how long the fight lasts.
