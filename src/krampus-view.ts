@@ -204,5 +204,37 @@ export function drawKrampus(c: Context, b: Boss) {
   for (const side of [-1, 1]) glow(c, side * 7, -20, 6, armor.F);
   drawHeart(c, b, phase, tick);
   c.restore();
-  if (!b.dead) warnings(c, b, phase);
+  if (!b.dead) {
+    warnings(c, b, phase);
+    drawGauge(c, b, phase);
+  }
+}
+
+function drawGauge(c: Context, b: Boss, phase: number) {
+  const width = Math.min(CANVAS_W - 224, 412);
+  const mid = Math.round(CANVAS_W / 2);
+  const x = Math.round(mid - width / 2);
+  const active = phase === 1 ? b.parts.slice(1) : [b.parts[0]];
+  const warning = b.chain ? (chainSwing(b)?.warning ? "DODGE THE CHAIN" : "CHAIN SWEEP") : null;
+  const target = phase === 1 ? "BREAK ENGINES" : phase === 2 ? "CORE EXPOSED" : "MIDNIGHT";
+  c.save();
+  c.fillStyle = "#090822e8";
+  c.fillRect(x - 6, 65, width + 12, 43);
+  c.font = (width < 350 ? 11 : 13) + "px Circuit,monospace";
+  c.textAlign = "center";
+  c.fillStyle = warning ? armor.Y : armor.W;
+  c.fillText("KRAMPUS PRIME " + phase + "/3 - " + (warning ?? target), mid, 86, width);
+  const span = active.length === 1 ? width : Math.floor(width / 2) - 2;
+  active.forEach((part, i) => {
+    const left = x + i * (span + 4);
+    c.fillStyle = armor.D;
+    c.fillRect(left, 94, span, 7);
+    c.fillStyle = phase === 3 ? armor.F : phase === 2 ? armor.T : armor.G;
+    c.fillRect(left, 94, Math.ceil(span * part.hp / part.maxHp), 7);
+    if (phase === 2) {
+      c.fillStyle = armor.S;
+      c.fillRect(left + Math.round(55 * span / part.maxHp), 94, 3, 7);
+    }
+  });
+  c.restore();
 }
