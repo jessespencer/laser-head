@@ -1,6 +1,8 @@
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent } from "./portrait-consent";
-import { startGame } from "./game";
+import { playtest, startGame } from "./game";
+import { bindLevelPicker } from "./level-select";
+import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
 import { fetchTop } from "./leaderboard";
@@ -14,6 +16,7 @@ const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
 let loadedImage: HTMLImageElement | null = null;
 let userUploadedImage: HTMLImageElement | null = null;
+let startingLevel: Sim["sector"] = playtest ? 3 : 1;
 
 const themeIcons: Record<string, string> = {
   system: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z M6 2v8h2V9h1V8h1V4H9V3H8V2z",
@@ -58,7 +61,7 @@ function showUploadScreen() {
           <button id="about" aria-haspopup="dialog">About</button>
           <button id="sound"></button>
           <button id="music"></button>
-          <button id="theme">
+          <button id="theme" class="icon-button">
             <svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd"/></svg>
             <span role="tooltip"></span>
           </button>
@@ -77,6 +80,7 @@ function showUploadScreen() {
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h1v1h2v1h2v1h2v2H6v1H4v1H2v1H1z"/></svg>
             Start game
           </button>
+          <button id="choose-level" class="icon-button" aria-haspopup="dialog"></button>
           <button id="drop-zone">
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M3 0h2v3h3v2H5v3H3V5H0V3h3z"/></svg>
             Use my face
@@ -139,7 +143,9 @@ function showUploadScreen() {
     music.textContent = musicMuted() ? "Music off" : "Music on";
   }
   labels();
-  themeButton.onpointerenter = themeButton.onfocus = () => themeButton.removeAttribute("data-dismissed");
+  for (const button of uploadScreen.querySelectorAll<HTMLButtonElement>(".icon-button")) {
+    button.onpointerenter = button.onfocus = () => button.removeAttribute("data-dismissed");
+  }
   themeButton.onclick = () => {
     theme = themes[(themes.indexOf(theme) + 1) % themes.length];
     try {
@@ -173,6 +179,9 @@ function showUploadScreen() {
   });
 
   const start = document.getElementById("play-btn")!;
+  bindLevelPicker(document.getElementById("choose-level")!, startingLevel, (sector) => {
+    startingLevel = sector;
+  });
   start.onclick = () => {
     unlockAudio();
     if (loadedImage) launchGame();
@@ -189,10 +198,10 @@ function showUploadScreen() {
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    document.getElementById("theme")?.setAttribute("data-dismissed", "");
+    uploadScreen.querySelectorAll(".icon-button").forEach((button) => button.setAttribute("data-dismissed", ""));
     uploadScreen.querySelector<HTMLButtonElement>("#back, #photo-cancel")?.click();
   }
-  if (e.key === "Enter" && !e.repeat && e.target === document.body)
+  if (e.key === "Enter" && !e.repeat && e.target === document.body && uploadScreen.style.display !== "none")
     document.getElementById("play-btn")?.click();
 });
 
@@ -424,7 +433,7 @@ function launchGame() {
     loadedImage,
     () => launchGame(), // restart
     () => showUploadScreen(), // back to upload (ESC skips align screen)
-    1,
+    startingLevel,
   );
 }
 
