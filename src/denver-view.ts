@@ -1,3 +1,4 @@
+import { fireworks } from "./denver-fireworks-view";
 import { traffic } from "./denver-traffic-view";
 import { snowfall } from "./denver-snow-view";
 import { drawClock, steam, twinkle, makeBlock, blockWidth } from "./denver-street-view";
@@ -55,6 +56,7 @@ export function drawDenver(c: Context, tick: number, w: number, h: number, midni
   }
   traffic(c, tick, w, h, scale);
   if (midnight || finale > 0) cityLights(c, time, w, h, finale);
+  fireworks(c, w, h, finale);
   c.restore();
 }
 
