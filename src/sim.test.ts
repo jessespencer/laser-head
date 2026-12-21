@@ -193,7 +193,7 @@ test("destroying the Flatiron Titan protects the pilot and carries the score int
   assert.equal(sim.state.gameOver, false);
 });
 
-test("only the last reactor ends a victorious run", () => {
+test("Boulder waits for confirmation before taking the pilot and score to Denver", () => {
   const sim = quietSim();
   sim.sector = 2;
   sim.sectorFrame = REFINERY_BOSS_TICK - 1;
@@ -212,8 +212,23 @@ test("only the last reactor ends a victorious run", () => {
   assert.equal(sim.state.gameOver, false);
   stepSim(sim, idle());
   assert.equal(sim.stageCleared, true);
-  assert.equal(sim.state.gameOver, true);
-  assert.equal(sim.waitingForNextLevel, false);
+  assert.equal(sim.state.gameOver, false);
+  assert.equal(sim.waitingForNextLevel, true);
+  const score = sim.state.score;
+  const frame = sim.state.frame;
+  steps(sim, 100);
+  assert.equal(sim.state.frame, frame);
+  sim.bombCharge = 0;
+  sim.state.lives = 4;
+  startNextLevel(sim);
+  assert.equal(sim.sector, 3);
+  assert.equal(sim.state.score, score);
+  assert.equal(sim.state.lives, 6);
+  assert.equal(sim.bombCharge, BOMB_CAPACITY);
+  assert.equal(sim.sectorFrame, 0);
+  assert.equal(sim.boss, null);
+  steps(sim, 120);
+  assert.equal(sim.ornaments.length, 1);
 });
 
 // --- Supply ships ---

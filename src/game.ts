@@ -274,9 +274,10 @@ function showNextLevel() {
   const hearts = Math.min(2, MAX_HEARTS - sim.state.lives);
   const repair = hearts === 0 ? "Full health" : hearts === 1 ? "+1 heart" : "+2 hearts";
   controls.hidden = true;
-  openIntermission(`<h2>Sector 01 cleared</h2>
+  const destination = sim.sector === 1 ? "Downtown Boulder" : "Denver · Christmas Chaos";
+  openIntermission(`<h2>Sector 0${sim.sector} cleared</h2>
     <strong>${String(sim.state.score).padStart(7, "0")}</strong>
-    <p>Downtown Boulder · ${repair}</p>
+    <p>${destination} · ${repair}</p>
     <button id="next-level" class="primary" autofocus>Next level</button> <button id="menu">Menu</button>`);
   document.getElementById("next-level")!.onclick = () => {
     startNextLevel(sim);
@@ -425,7 +426,7 @@ function loop(now: number) {
       }),
     );
   if (sim.waitingForNextLevel && !bench) {
-    // Render the final frame once. Redrawing the fireball every frame while
+    // Render the final frame once. Redrawing the backdrop every frame while
     // the player is away would keep running the full cloud renderer.
     if (!overlay.open) {
       renderGame();

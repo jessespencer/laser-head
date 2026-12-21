@@ -161,7 +161,7 @@ export interface Sim {
   sectorFrame: number;
   /** Ticks left in the eruption before the Next level prompt. */
   transition: number;
-  /** The eruption has finished. Only an explicit confirmation starts sector 02. */
+  /** The eruption has finished. Only an explicit confirmation starts the next sector. */
   waitingForNextLevel: boolean;
   /** Supply-ship spread is independent of the weapon tier. */
   spreadTimer: number;
@@ -367,7 +367,8 @@ export function stepSim(sim: Sim, input: SimInput) {
       if (sim.sector === 1) {
         sim.transition = TRANSITION_TICKS;
         playSound("eruption");
-      } else state.gameOver = true;
+      } else if (sim.sector === 2) sim.waitingForNextLevel = true;
+      else state.gameOver = true;
       return;
     }
   }
@@ -886,7 +887,8 @@ export function startNextLevel(sim: Sim) {
   if (!sim.waitingForNextLevel) return;
   sim.waitingForNextLevel = false;
   const { state, player } = sim;
-  sim.sector = 2;
+  sim.sector = sim.sector === 1 ? 2 : 3;
+  if (sim.sector === 3) sim.bombCharge = BOMB_CAPACITY;
   sim.sectorFrame = 0;
   sim.boss = null;
   sim.stageCleared = false;
