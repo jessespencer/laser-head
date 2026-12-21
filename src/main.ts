@@ -1,3 +1,4 @@
+import { extractHead } from "./extract-head";
 import { startGame } from "./game";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
@@ -14,30 +15,6 @@ let loadedImage: HTMLImageElement | null = null;
 let userUploadedImage: HTMLImageElement | null = null;
 
 // ── Background Removal ─────────────────────────────────────────────
-
-async function removeBackground(img: HTMLImageElement): Promise<HTMLImageElement> {
-  const { removeBackground: imglyRemoveBackground } = await import("@imgly/background-removal");
-  const blob = await imglyRemoveBackground(img.src, {
-    model: "isnet_fp16",
-    output: { format: "image/png" },
-    progress: (_key, current, total) => {
-      updateProgress(total > 0 ? current / total : 0);
-    },
-  });
-  const url = URL.createObjectURL(blob);
-  return new Promise((resolve, reject) => {
-    const result = new Image();
-    result.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(result);
-    };
-    result.onerror = (event) => {
-      URL.revokeObjectURL(url);
-      reject(event);
-    };
-    result.src = url;
-  });
-}
 
 function showLoadingState(message: string) {
   uploadScreen.innerHTML = `<div class="panel"><p>${message}</p><progress max="1"></progress></div>`;
@@ -249,7 +226,7 @@ function handleFile(file: File) {
     img.onload = async () => {
       showLoadingState("Removing background...");
       try {
-        const bgRemoved = await removeBackground(img);
+        const bgRemoved = await extractHead(img, updateProgress);
         showAlignScreen(bgRemoved);
       } catch {
         // Fall back to original image if segmentation fails
