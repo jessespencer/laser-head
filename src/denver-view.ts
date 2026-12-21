@@ -23,17 +23,18 @@ export function drawDenver(c: Context, tick: number, w: number, h: number, midni
   c.drawImage(sky.sheet, 0, 0, w, h);
   snowfall(c, tick, w, h, midnight, 0);
   const time = reducedMotion.matches ? 0 : tick;
+  const pan = reducedMotion.matches ? Math.min(5, Math.floor(tick / 900)) * 900 + 450 : Math.min(4950, tick);
   const span = round(towers.width * scale);
-  for (let x = -round(time * 0.14 * scale % span); x < w; x += span) {
+  for (let x = -round(pan * 0.14 * scale % span); x < w; x += span) {
     c.drawImage(towers, x, h - round(234 * scale), span, round(234 * scale));
   }
-  const x = round(w * 0.54 - (Math.min(4950, reducedMotion.matches ? 4050 : tick) - 4050) * 0.24 * scale);
+  // Frame Lincoln Street in chapter five, then clear the Capitol on phones.
+  const x = round(w * 0.52 - 52 * scale - (pan - 4050) * 0.24 * scale);
   c.drawImage(register, x, h - round(225 * scale), round(104 * scale), round(225 * scale));
   snowfall(c, tick, w, h, midnight, 1);
   // One chapter every 15 seconds. Coast to a stop at Civic Center for
   // the boss, and reuse warehouse blocks beyond the ends on wide screens.
-  const chapter = Math.min(5, Math.floor(tick / 900));
-  const position = reducedMotion.matches ? chapter : Math.min(5, tick / 900 - 0.5);
+  const position = pan / 900 - 0.5;
   const size = round(blockWidth * scale);
   const left = round(w / 2 - (position + 0.5) * size);
   for (let i = Math.floor(-left / size); left + i * size < w; i++) {
