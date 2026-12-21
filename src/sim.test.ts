@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   BOMB_CAPACITY,
   SPREAD_TICKS,
+  BOSS_DEATH_TICKS,
+  TRANSITION_TICKS,
   FUSE_TICKS,
   BLAST_TICKS,
   FADE_TICKS,
@@ -167,8 +169,8 @@ test("destroying the Flatiron Titan protects the pilot and carries the score int
 
   place("scout", sim.player.x, sim.player.y); // a straggler cannot hurt a cleared run
   sim.state.lives = 5;
-  steps(sim, 90);
-  assert.equal(sim.transition, 150);
+  steps(sim, BOSS_DEATH_TICKS);
+  assert.equal(sim.transition, TRANSITION_TICKS);
   assert.equal(sim.state.lives, 5);
   steps(sim, sim.transition);
   assert.equal(sim.sector, 2);
@@ -194,7 +196,9 @@ test("only the last reactor ends a victorious run", () => {
   stepSim(sim, idle());
   spawnLaser(core.x, core.y);
   stepSim(sim, idle());
-  steps(sim, 90);
+  steps(sim, BOSS_DEATH_TICKS - 1);
+  assert.equal(sim.state.gameOver, false);
+  stepSim(sim, idle());
   assert.equal(sim.stageCleared, true);
   assert.equal(sim.state.gameOver, true);
 });

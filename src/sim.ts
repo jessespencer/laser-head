@@ -106,8 +106,8 @@ export interface Notice {
   text: string;
 }
 
-export const BOSS_DEATH_TICKS = 90;
-export const TRANSITION_TICKS = 150;
+export const BOSS_DEATH_TICKS = 120;
+export const TRANSITION_TICKS = 210;
 export const SPREAD_TICKS = 10 * 60;
 export const BOMB_CAPACITY = 8;
 export const MAX_HEARTS = 8;
@@ -306,9 +306,15 @@ export function stepSim(sim: Sim, input: SimInput) {
     for (const shot of (sim.sector === 1 ? stepBoss : stepRefineryBoss)(boss, player, CANVAS_W, CANVAS_H))
       spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy);
     if (boss.dead && boss.deathTicks % 15 === 0 && boss.deathTicks < BOSS_DEATH_TICKS) {
-      spawnBombExplosion(boss.x + (fxRandom() - 0.5) * 100, boss.y + (fxRandom() - 0.5) * 170);
+      const finalBurst = boss.deathTicks === BOSS_DEATH_TICKS - 15;
+      if (finalBurst) {
+        spawnBombExplosion(boss.x, boss.y);
+        spawnBlastRing(boss.x, boss.y, 240 * boss.scale);
+      } else {
+        spawnBombExplosion(boss.x + (fxRandom() - 0.5) * 100, boss.y + (fxRandom() - 0.5) * 170);
+      }
       playSound("blast");
-      triggerShake(12);
+      triggerShake(finalBurst ? 18 : 12);
     }
     if (boss.dead && boss.deathTicks >= BOSS_DEATH_TICKS) {
       if (sim.sector === 1) {
