@@ -16,7 +16,8 @@ const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
 let loadedImage: HTMLImageElement | null = null;
 let userUploadedImage: HTMLImageElement | null = null;
-let startingLevel: Sim["sector"] = playtest ? 3 : 1;
+const trainPreview = playtest && new URLSearchParams(location.search).get("playtest") === "train";
+let startingLevel: Sim["sector"] = trainPreview ? 4 : playtest ? 3 : 1;
 
 const themeIcons: Record<string, string> = {
   system: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z M6 2v8h2V9h1V8h1V4H9V3H8V2z",
@@ -89,11 +90,11 @@ function showUploadScreen() {
         </div>
       </div>
       <footer class="keys">
-        <span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Fire</span>
+        <span id="move-keys"></span><span id="action-keys"></span>
         <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> Pause</span>
         <span><kbd>Esc</kbd> Menu</span>
       </footer>
-      <footer class="touch">Drag to move and fire · Tap Bomb to launch</footer>
+      <footer class="touch" id="touch-help"></footer>
       <dialog id="scores-dialog" aria-labelledby="board-title">
         <h2 id="board-title">Top heads</h2>
         <div id="leaderboard">Play a round to set the first score.</div>
@@ -179,9 +180,21 @@ function showUploadScreen() {
   });
 
   const start = document.getElementById("play-btn")!;
+  function showControls() {
+    const train = startingLevel === 4;
+    document.getElementById("move-keys")!.innerHTML = train
+      ? "<kbd>A/D</kbd> Speed <kbd>S</kbd> Duck" : "<kbd>WASD</kbd> Move";
+    document.getElementById("action-keys")!.innerHTML = train
+      ? "<kbd>Space</kbd> Jump <kbd>H</kbd> Whistle" : "<kbd>Space</kbd> Fire";
+    document.getElementById("touch-help")!.textContent = train
+      ? "Drag sideways for speed or down to duck · Hold Jump to leap"
+      : "Drag to move and fire · Tap Bomb to launch";
+  }
+  showControls();
   for (const option of uploadScreen.querySelectorAll<HTMLInputElement>('input[name="level"]')) {
     option.onchange = () => {
       startingLevel = Number(option.value) as Sim["sector"];
+      showControls();
     };
     option.onkeydown = (event) => {
       if (event.key === "Enter" && !event.repeat) start.click();

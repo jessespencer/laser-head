@@ -1,8 +1,9 @@
 const chapters = [
   [0, "FIRST SNOW", "SHOOT THE BOMBS TO START A CHAIN"],
-  [900, "UNION STATION", "SHOOT SUPPLY REINDEER FOR GIFTS"],
+  [900, "CIVIC CENTER", "SHOOT SUPPLY REINDEER FOR GIFTS"],
   [1800, "MIRACLE ON 16TH", "BLAST THE LOW GENERATOR TO CUT POWER"],
   [3600, "MIDNIGHT APPROACHES", "INTERCEPT BOMBS CLOSE TO KRAMPUS"],
+  [4500, "UNION STATION", "DEFEND THE PLATFORM"],
 ] as const;
 
 export function drawDenverChapter(
@@ -23,7 +24,7 @@ export function drawDenverChapter(
     ctx.fillText(win ? "DENVER SAVED" : "SECTOR 03 - DENVER", w / 2, y - 6, w - 36);
     ctx.fillStyle = "#bfffee";
     ctx.font = "16px Circuit,monospace";
-    ctx.fillText(win ? "MERRY CHRISTMAS!" : "CHRISTMAS CHAOS", w / 2, y + 25, w - 36);
+    ctx.fillText(win ? "UNION STATION" : "CHRISTMAS CHAOS", w / 2, y + 25, w - 36);
   } else if (!finale) {
     ctx.font = "12px Circuit,monospace";
     ctx.fillStyle = "#090822dc";

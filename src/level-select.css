@@ -14,9 +14,9 @@
 }
 .levels {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
-  width: min(100%, 550px);
+  width: min(100%, 740px);
   min-width: 0;
   margin: 0 0 clamp(16px, 3vh, 24px);
   padding: 0;
@@ -76,7 +76,7 @@
 .levels input:not(:checked) ~ .level-check {
   display: none;
 }
-@media (max-width: 570px) {
+@media (max-width: 754px) {
   .levels {
     gap: 8px;
   }
@@ -94,9 +94,19 @@
     width: min(17vw, 64px);
   }
 }
+@media (max-width: 480px) {
+  .levels {
+    grid-template-columns: repeat(2, 1fr);
+    width: min(100%, 350px);
+  }
+  .levels label {
+    gap: 4px;
+    padding-block: 9px;
+  }
+}
 @media (max-height: 570px) and (min-width: 481px) {
   .levels {
-    width: min(100%, 460px);
+    width: min(100%, 580px);
     gap: 12px;
     margin-bottom: 12px;
   }
@@ -106,8 +116,10 @@
     font-size: 11px;
   }
   .level-number {
-    position: static;
-    font-size: inherit;
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    font-size: 10px;
   }
   .landmark {
     width: 56px;

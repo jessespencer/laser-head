@@ -15,10 +15,13 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 
 ## Features
 
-- **Choose a starting level** — select Flatirons, Boulder or Denver on the title screen, then press **Start game**. With a level focused, use the arrow keys to switch and Enter to start. **Retry** keeps your selection.
+- **Choose a starting level** — select Flatirons, Boulder, Denver or Ski Train on the title screen, then press **Start game**. With a level focused, use the arrow keys to switch and Enter to start. **Retry** keeps your selection.
 - **Pixel portraits** — choose the default head or confirm permission to use a photo. Your browser isolates hair and face locally. Drag or use arrow keys to align your eyes, zoom and adjust the chin line and roundness. The small preview is the exact 44×44 sprite. If detection fails, retry or crop manually. This browser saves a thumbnail with local scores, even when you skip initials.
-- **Three sectors** — destroy the Flatiron Titan’s claws and core. After the eruption, select **Next level** to carry your score and recover up to two hearts. Fly over Pearl Street in downtown Boulder at night, blast turrets, detonate fuel tanks and break the Helioforge reactor’s four cooling nodes. Select **Next level** again for a full bomb and up to two more hearts.
-- **Denver · Christmas Chaos** — fly over Coors Field, Union Station, LoDo, the Daniels & Fisher Tower and the Cash Register skyline before fighting Krampus Prime at Civic Center. Shoot incoming bombs to chain explosions. In Denver, intercepted bombs and your own smart bomb scatter candy canes, presents and gold stars. Splitting, freezing, homing and arcing bombs have different fuses. Destroy generators to shut down paired guns. Target both sleigh engines before the exposed core, then dodge the chain and intercept bombs near Krampus for extra damage.
+- **Four sectors** — destroy the Flatiron Titan’s claws and core. After the eruption, select **Next level** to carry your score and recover up to two hearts. Fly over Pearl Street in downtown Boulder at night, blast turrets, detonate fuel tanks and break the Helioforge reactor’s four cooling nodes. Select **Next level** again for a full bomb and up to two more hearts.
+- **Denver · Christmas Chaos** — fly over Coors Field, Civic Center, LoDo, the Daniels & Fisher Tower and the Cash Register skyline before fighting Krampus Prime at Union Station. Shoot incoming bombs to chain explosions. In Denver, intercepted bombs and your own smart bomb scatter candy canes, presents and gold stars. Splitting, freezing, homing and arcing bombs have different fuses. Destroy generators to shut down paired guns. Target both sleigh engines before the exposed core, then dodge the chain and intercept bombs near Krampus for extra damage.
+- **Ski Train · Union Station to Winter Park** — after the Denver fireworks, choose **Next level** to board at Union Station. You keep your score and portrait, recover up to two hearts and start with a full bomb. Jump broken rails, duck low ice, whistle at goats and change speed to dodge falling rocks and cross traffic. Outrun the avalanche and hold Jump for the final leap into Moffat Tunnel.
+- **Moffat Tunnel** — detach to fly ahead of the train. Line up your eyes to shoot bats, drones and turrets. Explode coal carts to take out nearby enemies. Break both wheels on the Phantom Express, fire into the open furnace, then destroy the core before the 15-second collision timer runs out.
+- **Protect the train** — the ski car speeds bomb recharge, the dining car restores a heart every 18 seconds on the mountain and the passenger car boosts kill points by 50%. Each coach can take three hits, but the avalanche takes a whole car. Earn 2,500 points per surviving car at Winter Park.
 - **Holiday supplies** — shoot supply reindeer for gold (a bomb refill or a 15-second spare) or ten seconds of spread fire. Repair depots drop a heart.
 - **Spread fire** — destroy a supply ship and collect its drop to repair one missing heart and fire in three directions for 10 seconds. The timer turns gold for the final two seconds. Another pickup refreshes it.
 - **Smart bomb** — start with one bomb. Launch it ahead of you and let it burst automatically, or press X again for a closer blast. Its expanding circle destroys enemies, cancels shots and damages exposed boss parts. Eight kills recharge it. Boss hits also build charge.
@@ -59,10 +62,13 @@ pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 | Key | Action |
 |-----|--------|
 | Arrow Keys / WASD | Move |
-| Spacebar | Hold to fire eye lasers |
+| Spacebar | Hold to fire straight from your eyes in flight. On rails, tap to jump or hold for a longer leap. |
+| A / D, S | Brake, accelerate or duck on rails. Drag sideways or down on touchscreens. |
+| H or Whistle | Scare goats and boarders. Hold for a stronger blast. Speed refills steam and a short hop always works. |
+| Spacebar or Detach | Leave the cab at the Moffat Tunnel prompt. You return automatically after beating the Phantom Express. |
 | X | Launch a charged bomb, then optionally press again to detonate early |
 | M / N | Toggle sound effects / music |
-| Drag on the field | Move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
+| Drag on the field | In flight, move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
 | P | Pause / resume (Enter also resumes) |
 | Enter or Space | Confirm Next level between sectors |
 | ESC | Quit to menu |
@@ -76,11 +82,12 @@ run replays exactly.
 
 - `pnpm test` runs the suite on Node's own type stripping; there is no test
   framework to install.
-- `pnpm bench [seed]` flies three seeded scenes headless and prints the cost of a
+- `pnpm bench [seed]` flies five seeded scenes headless and prints the cost of a
   simulation tick, peak entity counts, and a digest of the run. A change that
   is meant to be behaviour-neutral should leave the digests unchanged.
 - On the dev server, `?playtest` preselects Denver and skips score submission. Use **1–6** for landmarks, **K** for Krampus, **0** for the campaign or **P** for the pause menu. Each jump resets the run.
-- `?bench=swarm`, `?bench=sector1`, `?bench=sector2` or `?bench=sector3` (optionally `&seed=3`) on the dev server
+- `?playtest=train` preselects the train. Use **T** for Union Station, **F** for the foothills, **C** for the climb, **V** for the avalanche, **U** for Moffat Tunnel or **B** for the Phantom Express. These shortcuts only run on the dev server.
+- `?bench=swarm`, `?bench=sector1`, `?bench=sector2`, `?bench=sector3` or `?bench=sector4` (optionally `&seed=3`) on the dev server
   flies the same scene on screen with live frame timings; the full report is
   `window.__laserHeadBench()` in the console. Nothing a bench plays reaches the
   leaderboard.

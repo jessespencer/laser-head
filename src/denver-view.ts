@@ -28,11 +28,11 @@ export function drawDenver(c: Context, tick: number, w: number, h: number, midni
   for (let x = -round(pan * 0.14 * scale % span); x < w; x += span) {
     c.drawImage(towers, x, h - round(234 * scale), span, round(234 * scale));
   }
-  // Frame Lincoln Street in chapter five, then clear the Capitol on phones.
+  // Frame Lincoln Street in chapter five, then clear Union Station on phones.
   const x = round(w * 0.52 - 52 * scale - (pan - 4050) * 0.24 * scale);
   c.drawImage(register, x, h - round(225 * scale), round(104 * scale), round(225 * scale));
   snowfall(c, tick, w, h, midnight, 1);
-  // One chapter every 15 seconds. Coast to a stop at Civic Center for
+  // One chapter every 15 seconds. Coast to a stop at Union Station for
   // the boss, and reuse warehouse blocks beyond the ends on wide screens.
   const position = pan / 900 - 0.5;
   const size = round(blockWidth * scale);
