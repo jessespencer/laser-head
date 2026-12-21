@@ -1,7 +1,8 @@
 import type { Boss } from "./boss";
-import { krampusPhase } from "./krampus";
+import { chainSwing, fanAngles, krampusPhase } from "./krampus";
 import { armor, chest, engine, helmet, ring, sleigh } from "./krampus-sprites-view";
 import { renderX, renderY } from "./motion";
+import { CANVAS_H, CANVAS_W } from "./types";
 import { reducedMotion } from "./flatirons-view";
 
 type Context = CanvasRenderingContext2D;
@@ -92,6 +93,64 @@ function drawSleigh(c: Context, b: Boss, tick: number) {
   }
 }
 
+function warnings(c: Context, b: Boss, phase: number) {
+  c.save();
+  for (const p of b.parts) {
+    if (p.hp <= 0 || !p.charging) continue;
+    const aim = Math.atan2(p.aimY, p.aimX);
+    for (const delta of phase === 3 ? fanAngles : [0]) {
+      const dx = Math.cos(aim + delta), dy = Math.sin(aim + delta);
+      for (let i = 0; i < 8; i++) {
+        const d = p.half + 12 + 13 * i;
+        const x = Math.round(renderX(p) + dx * d), y = Math.round(renderY(p) + dy * d);
+        c.fillStyle = armor.S;
+        c.fillRect(x - 4, y - 4, 8, 8);
+        c.fillStyle = armor.Y;
+        c.fillRect(x - 2, y - 2, 4, 4);
+      }
+    }
+  }
+  const chain = chainSwing(b);
+  if (chain && b.chain) {
+    c.beginPath();
+    c.rect(0, 65, CANVAS_W, CANVAS_H);
+    c.clip();
+    c.translate(chain.x, chain.y);
+    if (chain.warning) {
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.arc(0, 0, chain.reach, b.chain.angle - b.chain.arc, b.chain.angle + b.chain.arc);
+      c.closePath();
+      c.fillStyle = "#ff234944";
+      c.fill();
+      c.strokeStyle = armor.Y;
+      c.lineWidth = 3;
+      c.setLineDash([12, 9]);
+      c.stroke();
+    } else {
+      c.rotate(chain.angle);
+      c.fillStyle = armor.S;
+      c.fillRect(0, -4, chain.reach, 8);
+      for (let i = 0; i < chain.reach; i += 26) {
+        c.fillStyle = armor.T;
+        c.fillRect(i, -2, 26, 4);
+        c.fillStyle = armor.S;
+        c.fillRect(i, -10, 20, 20);
+        c.fillStyle = armor.T;
+        c.fillRect(i + 2, -8, 16, 16);
+        c.fillStyle = armor.W;
+        c.fillRect(i + 2, -8, 16, 4);
+        c.fillStyle = armor.D;
+        c.fillRect(i + 6, -4, 8, 8);
+        const spark = Math.sin(i + b.chain.age * 0.36) > 0 ? -15 : 12;
+        c.fillStyle = armor.W;
+        c.fillRect(i - 4, spark, 6, 3);
+      }
+    }
+  }
+  c.restore();
+}
+
 export function drawKrampus(c: Context, b: Boss) {
   if (b.dead && b.deathTicks >= 90) return;
   const phase = krampusPhase(b);
@@ -108,4 +167,5 @@ export function drawKrampus(c: Context, b: Boss) {
   for (const side of [-1, 1]) glow(c, side * 7, -20, 6, armor.F);
   drawHeart(c, b, phase, tick);
   c.restore();
+  if (!b.dead) warnings(c, b, phase);
 }
