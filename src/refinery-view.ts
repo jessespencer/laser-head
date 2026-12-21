@@ -2,7 +2,7 @@ import { geode, mirror, pixelSprite, sandstone } from "./guardians-view";
 import { drawBoulder } from "./boulder-view";
 import { drawNightRange, reducedMotion } from "./flatirons-view";
 import type {Refinery} from './refinery';
-import {CANVAS_H} from './types';
+import { CANVAS_H, CANVAS_W } from './types';
 import {renderX,renderY} from './motion';
 
 export function drawRefineryBackground(c:CanvasRenderingContext2D,t:number,w:number,h:number) {
@@ -115,6 +115,37 @@ function mount(c: CanvasRenderingContext2D, high: boolean, tick: number) {
   }
 }
 
+const reward = pixelSprite([
+  "......#####......",
+  ".....#WCCCT#.....",
+  "....#WCBBBCT#....",
+  "...#WCBBBBBCT#...",
+  "..#WCBBBBBWWCT#..",
+  ".#WCBBBBWWBBBCT#.",
+  "#WCBBBWWBBBBBBCT#",
+  "#CBBWWBBBBBBBBBC#",
+  "#CWWWWWWWWWWWWWC#",
+  "#CBBWWBBBBBBBBBC#",
+  "#TCBBBWWBBBBBBCT#",
+  ".#TCBBBBWWBBBCT#.",
+  "..#TCBBBBBWWCT#..",
+  "...#TCBBBBBCT#...",
+  "....#TCBBBCT#....",
+  ".....#TCCCT#.....",
+  "......#####......",
+], { ...geode, T: "#1b846d", C: "#56ffc6", B: "#154d49" });
+
+function caption(c: CanvasRenderingContext2D, text: string, x: number, y: number) {
+  c.font = "12px Circuit, monospace";
+  c.textAlign = "center";
+  const half = Math.ceil(c.measureText(text).width / 2) + 6;
+  const mid = Math.round(Math.max(half, Math.min(CANVAS_W - half, x)));
+  c.fillStyle = "#100921";
+  c.fillRect(mid - half, y - 13, half * 2, 17);
+  c.fillStyle = "#baffdf";
+  c.fillText(text, mid, y);
+}
+
 export function drawFacilities(c:CanvasRenderingContext2D,r:Refinery) {
   c.save();
   c.imageSmoothingEnabled = false;
@@ -139,11 +170,16 @@ export function drawFacilities(c:CanvasRenderingContext2D,r:Refinery) {
     if (u.kind !== "carrier") mount(c, y < CANVAS_H / 2, u.tick);
     if (u.kind === "carrier") {
       c.drawImage(supply, -44, -30, 88, 60);
-      c.fillStyle = "#baffdf";
-      c.textAlign = "center";
-      c.font = "10px Circuit, monospace";
-      c.fillText("SUPPLY", 0, -40);
+      if (u.hp <= u.maxHp / 3) {
+        c.fillStyle = sandstone.O;
+        c.fillRect(-28, 8, 8, 4);
+        c.fillRect(20, -4, 8, 4);
+      }
     } else if (u.kind === "fuel") {
+      if (u.fuse > 0) {
+        c.shadowBlur = 12;
+        c.shadowColor = sandstone.Y;
+      }
       c.drawImage(u.fuse ? litCell : fuelCell, -20, -26, 40, 52);
     } else {
       c.drawImage(turret, -31, -31, 63, 63);
@@ -160,13 +196,19 @@ export function drawFacilities(c:CanvasRenderingContext2D,r:Refinery) {
         }
       }
     }
-    if(u.kind!=='fuel') {c.fillStyle='#101821';c.fillRect(-28,36,56,3);c.fillStyle='#a5d0b6';c.fillRect(-28,36,56*u.hp/u.maxHp,3);}
+    if (u.kind !== "fuel") {
+      c.fillStyle = "#101821";
+      c.fillRect(-30, 34, 60, 7);
+      c.fillStyle = u.hp <= u.maxHp / 3 ? sandstone.M : "#baffdf";
+      c.fillRect(-28, 36, Math.round(56 * u.hp / u.maxHp), 3);
+    }
     c.restore();
+    if (u.kind === "carrier" && x > 0 && x < CANVAS_W) caption(c, "SUPPLY", x, Math.round(y - 40));
   }
-  if(r.pickup) {
-    const p=r.pickup;c.save();c.translate(p.x,p.y);c.rotate(Math.PI/4);c.fillStyle='#153e32';c.strokeStyle='#a3ffca';c.lineWidth=3;c.fillRect(-19,-19,38,38);c.strokeRect(-19,-19,38,38);c.restore();
-    c.fillStyle='#c3ffdb';c.font='bold 12px monospace';c.textAlign='center';c.fillText('SPREAD + REPAIR',p.x,p.y-36);
-    for(const dy of [-8,0,8]) {c.beginPath();c.moveTo(p.x-9,p.y);c.lineTo(p.x+10,p.y+dy);c.strokeStyle='#afffd0';c.stroke();}
+  if (r.pickup) {
+    const x = Math.round(r.pickup.x), y = Math.round(r.pickup.y);
+    c.drawImage(reward, x - 25, y - 25, 51, 51);
+    if (x > 0 && x < CANVAS_W) caption(c, "SPREAD + REPAIR", x, y - 36);
   }
   c.restore();
 }
