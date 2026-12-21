@@ -159,7 +159,7 @@ export const sleigh = pixelSprite([
 ], armor);
 
 // Ribs in a scorched steel frame sprout from the shoulder sockets.
-export const wing = pixelSprite([
+const wingRows = [
   "..........................##",
   ".........................#Y#",
   "........................#YG#",
@@ -190,4 +190,9 @@ export const wing = pixelSprite([
   "......##SS#.................",
   ".......#S#..................",
   ".......##...................",
-], armor);
+];
+
+export const wing = pixelSprite(wingRows, armor);
+export const burningWing = pixelSprite(wingRows, {
+  ...armor, L: armor.Y, M: armor.G, D: armor.B, B: armor.F, R: armor.H, F: armor.Y,
+});

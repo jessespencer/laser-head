@@ -1,6 +1,6 @@
 import type { Boss } from "./boss";
 import { chainSwing, fanAngles, krampusPhase } from "./krampus";
-import { armor, chest, engine, helmet, ring, sleigh, wing } from "./krampus-sprites-view";
+import { armor, burningWing, chest, engine, helmet, ring, sleigh, wing } from "./krampus-sprites-view";
 import { renderX, renderY } from "./motion";
 import { CANVAS_H, CANVAS_W } from "./types";
 import { reducedMotion } from "./flatirons-view";
@@ -94,7 +94,8 @@ function drawSleigh(c: Context, b: Boss, tick: number) {
 }
 
 function flight(c: Context, b: Boss, tick: number) {
-  const age = Math.max(0, b.tick - (b.coreStart ?? b.tick));
+  const age = Math.max(0, b.tick - (b.coreStart ?? b.midnight ?? b.tick));
+  const hot = krampusPhase(b) === 3;
   const deploy = reducedMotion.matches ? 1 : Math.min(1, age / 30);
   // The hull drops away while the wings unfurl.
   if (deploy < 1) {
@@ -107,11 +108,16 @@ function flight(c: Context, b: Boss, tick: number) {
     c.save();
     c.scale(side, 1);
     const lift = Math.round(6 * Math.sin(tick * 0.05));
-    c.drawImage(wing, 12, -24 + lift, 30 * deploy, 34 - lift);
+    c.drawImage(hot ? burningWing : wing, 12, -24 + lift, 30 * deploy, 34 - lift);
     const surge = Math.round(2 * Math.sin(tick * 0.11));
+    if (hot) {
+      glow(c, 27, -9, 19, armor.F);
+      glow(c, 12, 23, 14, armor.H);
+    }
+    const colors = hot ? [armor.F, armor.G, armor.Y] : [armor.M, armor.T, armor.W];
     for (let i = 0; i < 6; i++) {
-      c.fillStyle = i < 2 ? armor.M : i < 4 ? armor.T : armor.W;
-      c.fillRect(6 + i, 14, 12 - 2 * i, 8 + i + surge);
+      c.fillStyle = colors[Math.floor(i / 2)];
+      c.fillRect(6 + i, 14, 12 - 2 * i, (hot ? 14 : 8) + i + surge);
     }
     if (side > 0 || !b.chain) {
       for (let i = 0; i < 10; i++) {
@@ -196,13 +202,118 @@ export function drawKrampus(c: Context, b: Boss) {
   c.imageSmoothingEnabled = false;
   c.translate(Math.round(renderX(b)), Math.round(renderY(b)));
   c.scale(pixel, pixel);
-  glow(c, 0, -10, 37, phase === 3 ? armor.F : armor.T);
-  if (phase === 1) drawSleigh(c, b, tick);
-  else flight(c, b, tick);
+  if (!b.dead) glow(c, 0, -10, 37, phase === 3 ? armor.F : armor.T);
+  if (b.dead) breakApart(c, b, tick);
+  else {
+    if (phase === 1) drawSleigh(c, b, tick);
+    else flight(c, b, tick);
+    drawTorso(c, b, phase, tick, 0);
+  }
+  c.restore();
+  if (!b.dead) {
+    warnings(c, b, phase);
+    drawGauge(c, b, phase);
+  }
+}
+
+function drawGauge(c: Context, b: Boss, phase: number) {
+  const width = Math.min(CANVAS_W - 224, 412);
+  const mid = Math.round(CANVAS_W / 2);
+  const x = Math.round(mid - width / 2);
+  const active = phase === 1 ? b.parts.slice(1) : [b.parts[0]];
+  const warning = b.chain ? (chainSwing(b)?.warning ? "DODGE THE CHAIN" : "CHAIN SWEEP") : null;
+  const target = phase === 1 ? "BREAK ENGINES" : phase === 2 ? "CORE EXPOSED" : "MIDNIGHT";
+  c.save();
+  c.fillStyle = "#090822e8";
+  c.fillRect(x - 6, 65, width + 12, 43);
+  c.font = (width < 350 ? 11 : 13) + "px Circuit,monospace";
+  c.textAlign = "center";
+  c.fillStyle = warning ? armor.Y : armor.W;
+  c.fillText("KRAMPUS PRIME " + phase + "/3 - " + (warning ?? target), mid, 86, width);
+  const span = active.length === 1 ? width : Math.floor(width / 2) - 2;
+  active.forEach((part, i) => {
+    const left = x + i * (span + 4);
+    c.fillStyle = armor.D;
+    c.fillRect(left, 94, span, 7);
+    c.fillStyle = phase === 3 ? armor.F : phase === 2 ? armor.T : armor.G;
+    c.fillRect(left, 94, Math.ceil(span * part.hp / part.maxHp), 7);
+    if (phase === 2) {
+      c.fillStyle = armor.S;
+      c.fillRect(left + Math.round(55 * span / part.maxHp), 94, 3, 7);
+    }
+  });
+  c.restore();
+}
+
+function drawTorso(c: Context, b: Boss, phase: number, tick: number, age: number) {
+  c.save();
+  c.translate(0, Math.round(0.017 * age * age));
   c.drawImage(chest, -22, -11);
+  drawHeart(c, b, phase, tick);
+  c.translate(0, -Math.round(age * 0.95));
+  c.rotate(age * 0.009);
   c.drawImage(helmet, -24, -45);
   for (const side of [-1, 1]) glow(c, side * 7, -20, 6, armor.F);
-  drawHeart(c, b, phase, tick);
   c.restore();
-  if (!b.dead) warnings(c, b, phase);
+}
+
+// The blast starts at the two wing roots and culminates in a reactor
+// rupture. Derive every fragment from the simulation clock so pauses
+// freeze even the tiny sparks. The city goes dark on tick 92.
+function breakApart(c: Context, b: Boss, tick: number) {
+  const age = b.deathTicks;
+  c.save();
+  c.globalAlpha *= Math.max(0, Math.min(1, (71 - age) / 32));
+  if (reducedMotion.matches) {
+    flight(c, b, tick);
+    drawTorso(c, b, 3, tick, 0);
+    c.restore();
+    return;
+  }
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    const time = Math.max(0, age - (side < 0 ? 0 : 11));
+    c.translate(12 + time * 0.85, 0.024 * time * time - time * 0.72);
+    c.rotate(time * 0.044);
+    c.drawImage(burningWing, 0, -24, 30, 34);
+    c.restore();
+  }
+  drawTorso(c, b, 3, tick, Math.max(0, age - 25));
+  c.restore();
+
+  burst(c, -19, -6, age, 0.7);
+  burst(c, 19, -6, age - 11, 0.7);
+  burst(c, 0, -21, age - 22, 0.6);
+  burst(c, 0, 0, age - 34, 1.1);
+}
+
+function burst(c: Context, x: number, y: number, age: number, size: number) {
+  if (age < 0 || age >= 56) return;
+  c.save();
+  c.translate(x, y);
+  c.scale(size, size);
+  c.globalAlpha *= Math.min(1, (56 - age) / 28);
+  glow(c, 0, 0, 32 + age * 0.4, armor.F);
+  for (let i = 0; i < 36; i++) {
+    const angle = i * 2.4;
+    const r = (0.5 + (i % 9) * 0.21) * age;
+    const d = i % 5 === 0 ? 4 : 2;
+    c.fillStyle = d === 4 ? armor.D : i % 2 ? armor.G : armor.Y;
+    c.fillRect(Math.round(Math.cos(angle) * r), Math.round(Math.sin(angle) * r + 0.015 * age * age), d, d);
+  }
+  // Expanding pixel-edged shock front with a white-hot center.
+  if (age < 28) {
+    const r = Math.round(3 + 22 * Math.sin(Math.PI * age / 28));
+    for (let row = -r; row <= r; row++) {
+      const span = Math.round(Math.sqrt(r * r - row * row));
+      c.fillStyle = armor.H;
+      c.fillRect(-span, row, 2 * span, 1);
+      c.fillStyle = Math.abs(row) > r * 0.55 ? armor.G : armor.Y;
+      if (span > 2) c.fillRect(2 - span, row, 2 * span - 4, 1);
+      c.fillStyle = armor.W;
+      if (span > 0.76 * r) c.fillRect(-span + r * 0.4, row, 2 * span - r * 0.8, 1);
+    }
+  }
+  c.restore();
 }
