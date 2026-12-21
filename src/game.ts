@@ -37,7 +37,7 @@ import {
   type RunSummary,
   type LeaderboardEntry,
 } from "./leaderboard";
-import { createSim, stepSim, type Sim, type SimInput } from "./sim";
+import { BOSS_DEATH_TICKS, TRANSITION_TICKS, MAX_HEARTS, createSim, stepSim, type Sim, type SimInput } from "./sim";
 import { createFrameStats, type FrameReport } from "./frame-stats";
 import { particleCount } from "./effects";
 import { getEnemies } from "./enemies";
@@ -404,8 +404,16 @@ function renderGame() {
   ctx.fillStyle = BG_COLOR;
   ctx.fillRect(-10, -10, CANVAS_W + 20, CANVAS_H + 20);
 
-  if (sector===2) drawRefineryBackground(ctx,sectorFrame,CANVAS_W,CANVAS_H);
-  else drawFlatirons(ctx, CANVAS_W, CANVAS_H, sectorFrame, 0);
+  const defeat = sector === 1 && boss?.dead ? boss.deathTicks / BOSS_DEATH_TICKS : 0;
+  const blast = transition > 0 ? 1 - transition / TRANSITION_TICKS : 0;
+  if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H);
+  else drawFlatirons(ctx, CANVAS_W, CANVAS_H, sectorFrame, defeat, blast);
+  if (transition > 0) {
+    ctx.restore();
+    drawSectorClear(blast, state.lives);
+    drawCRT(ctx);
+    return;
+  }
   if (sector===2) drawFacilities(ctx,refinery);
   drawPlayer(ctx, sim);
   if (damageImmunity > 0) {
@@ -742,5 +750,27 @@ function drawGameOver() {
     CANVAS_W / 2,
     boardY + (boardH ? boardH + gap2 : 0)
   );
+  ctx.restore();
+}
+
+function drawSectorClear(t: number, lives: number) {
+  ctx.save();
+  const mid = CANVAS_W / 2;
+  const y = CANVAS_H * 0.83;
+  const size = Math.min(29, CANVAS_W / 19);
+  ctx.globalAlpha = Math.min(1, Math.max(0, (t - 0.26) * 9));
+  ctx.fillStyle = "#090822de";
+  ctx.fillRect(0, y - size * 1.5, CANVAS_W, size * 3.1);
+  ctx.fillStyle = "#ffe697";
+  ctx.font = size + "px Circuit, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("SECTOR 01 CLEARED", mid, y - size * 0.12);
+  ctx.fillStyle = "#fff7e5";
+  ctx.font = Math.round(size * 0.5) + "px Circuit, monospace";
+  const repair = lives === MAX_HEARTS ? "FULL HEALTH" : lives === MAX_HEARTS - 1 ? "+1 HEART" : "+2 HEARTS";
+  ctx.fillText("NEXT - HELIOFORGE   " + repair, mid, y + size * 0.93);
+  ctx.globalAlpha = Math.min(1, Math.max(0, (t - 0.86) / 0.13));
+  ctx.fillStyle = BG_COLOR;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   ctx.restore();
 }

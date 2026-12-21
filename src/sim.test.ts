@@ -7,6 +7,7 @@ import { getEnemies, detonateBomb } from './enemies.ts';
 import { getLasers, spawnLaser } from './laser.ts';
 import { getPowerUp, tryDropPowerUp } from './powerup.ts';
 import { spawnExplosion } from './effects.ts';
+import { REFINERY_BOSS_TICK } from "./refinery.ts";
 import { BOSS_ARRIVAL_TICK } from './boss.ts';
 import { POWER_TIERS } from './power.ts';
 import { ENEMY_TYPES, FIRE_RATE, MAX_ENEMY_SHOTS, setCanvasSize, type Enemy, type EnemyType } from './types.ts';
@@ -95,29 +96,57 @@ test('a boss arriving on an empty field awards nothing', () => {
   assert.equal(sim.state.combo, 0);
 });
 
-test('destroying the exposed core clears the sector and ends the run unharmed', () => {
+test("destroying the Flatiron Titan protects the pilot and carries the score into the refinery", () => {
   const sim = quietSim();
   sim.sectorFrame = BOSS_ARRIVAL_TICK - 1;
   stepSim(sim, idle());
   const boss = sim.boss!;
   const [core, gunA, gunB] = boss.parts;
   boss.tick = 200; // past the entry window in which the boss cannot be hit
-  boss.x = 1000;   // and on the field, where a laser can reach it
-  gunA.hp = 0; gunB.hp = 0; core.hp = 1;
+  boss.x = 1000; // and on the field, where a laser can reach it
+  gunA.hp = 0;
+  gunB.hp = 0;
+  core.hp = 1;
   stepSim(sim, idle()); // parts take up their positions
   spawnLaser(core.x, core.y);
   stepSim(sim, idle());
   assert.equal(boss.dead, true);
   assert.equal(sim.stageCleared, true);
   assert.equal(sim.state.score, 5000);
-  assert.equal(sim.state.gameOver, false, 'the death sequence plays out first');
+  assert.equal(sim.state.gameOver, false, "the death sequence plays out first");
 
-  place('scout', sim.player.x, sim.player.y); // a straggler cannot hurt a cleared run
-  let ticks = 0;
-  while (!sim.state.gameOver && ticks < 200) { stepSim(sim, idle()); ticks++; }
+  place("scout", sim.player.x, sim.player.y); // a straggler cannot hurt a cleared run
+  sim.state.lives = 5;
+  steps(sim, 90);
+  assert.equal(sim.transition, 150);
+  assert.equal(sim.state.lives, 5);
+  steps(sim, sim.transition);
+  assert.equal(sim.sector, 2);
+  assert.equal(sim.state.lives, 7);
+  assert.equal(sim.state.score, 5000);
+  assert.equal(sim.stageCleared, false);
+  assert.equal(sim.boss, null);
+  assert.equal(sim.state.gameOver, false);
+});
+
+test("only the last reactor ends a victorious run", () => {
+  const sim = quietSim();
+  sim.sector = 2;
+  sim.sectorFrame = REFINERY_BOSS_TICK - 1;
+  stepSim(sim, idle());
+  const boss = sim.boss!;
+  assert.equal(boss.variant, "refinery");
+  boss.tick = 200;
+  boss.x = 1000;
+  boss.parts.slice(1).forEach((p) => (p.hp = 0));
+  const core = boss.parts[0];
+  core.hp = 1;
+  stepSim(sim, idle());
+  spawnLaser(core.x, core.y);
+  stepSim(sim, idle());
+  steps(sim, 90);
+  assert.equal(sim.stageCleared, true);
   assert.equal(sim.state.gameOver, true);
-  assert.equal(ticks, 90);
-  assert.equal(sim.state.lives, 8);
 });
 
 // --- Mines ---

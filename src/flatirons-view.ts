@@ -1,4 +1,5 @@
 import { BOSS_ARRIVAL_TICK } from "./boss";
+import { drawEruption } from "./eruption-view";
 import { fxRandom } from "./rng";
 
 export const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -800,6 +801,7 @@ export function drawFlatirons(
   height: number,
   tick: number,
   defeat: number,
+  blast: number,
 ) {
   const p = document.documentElement.dataset.theme === "light" ? dawn : dusk;
   if (cache?.p !== p) cache = paint(p);
@@ -818,6 +820,7 @@ export function drawFlatirons(
   const tilt = reducedMotion.matches ? 0 : Math.round(terrainH * 0.23 * defeat * defeat * (3 - 2 * defeat));
   // Shift the whole landscape together, including the blast behind the ridge.
   const terrainTop = height - terrainH + Math.round(terrainH * 0.04) + tilt;
+  const base = terrainTop - lift + terrainH * 0.31;
   c.save();
   c.imageSmoothingEnabled = false;
   const night = nightfall(tick);
@@ -850,9 +853,14 @@ export function drawFlatirons(
   c.globalAlpha = night * 0.21;
   if (night > 0) scroll(cache.clouds, 0.025, 0, height);
   c.globalAlpha = 1;
+  const blastX = Math.min(left + span * 0.61, width * 0.58);
+  const blastWidth = Math.min(width * 1.16, height * (reducedMotion.matches ? 0.54 : 0.95));
+  if (blast > 0) drawEruption(c, blastX, base, blastWidth, blast, reducedMotion.matches);
   const extension = Math.round((approachWidth * span) / W);
   const speeds = [0.18, 0.36, 0.66, 1.12];
-  const shade = night;
+  // The fireball briefly brings the warm sandstone colors back.
+  const reflection = reducedMotion.matches ? 0 : Math.min(1, blast * 12) * Math.exp(-blast * 3.5);
+  const shade = night * (1 - reflection);
   function blend(strip: ReturnType<typeof lighting>, draw: (layer: HTMLCanvasElement) => void) {
     if (shade < 1) {
       c.globalAlpha = 1;
@@ -871,6 +879,20 @@ export function drawFlatirons(
     const offset = lift * Math.max(0, 1 - (i + 1) / 3);
     blend(strip, (layer) => scroll(layer, speeds[i], Math.round(terrainTop - offset), terrainH));
   });
+  if (blast > 0) {
+    const r = blastWidth * 0.65;
+    const light = c.createRadialGradient(blastX, base, 0, blastX, base, r);
+    light.addColorStop(0, "#ffe179");
+    light.addColorStop(0.6, "#ff6a2060");
+    light.addColorStop(1, "#ff481300");
+    c.globalCompositeOperation = "screen";
+    c.globalAlpha = reducedMotion.matches
+      ? Math.min(1, blast * 6) * 0.15
+      : Math.min(blast * 12, 1) * Math.exp(-blast * 2.7);
+    c.fillStyle = light;
+    c.fillRect(0, 0, width, height);
+    c.globalCompositeOperation = "source-over";
+  }
   c.globalAlpha = (1 - defeat) * (0.28 - 0.08 * night);
   c.fillStyle = p.veil;
   c.fillRect(0, 0, width, height);
