@@ -90,3 +90,57 @@ export function winterSky(p: Palette, w: number, h: number) {
   rect(c, p.ridge, 0, base + 56, w, h);
   return c.canvas;
 }
+
+// Alternating setbacks, lit offices and antenna beacons behind the route.
+export function skyline(p: Palette) {
+  const c = layer(912, 234);
+  for (let row = 0; row < 2; row++) {
+    for (let x = -2; x < c.canvas.width;) {
+      const w = round(16 + fxRandom() * 36);
+      const y = round((row ? 91 : 38) + fxRandom() * 81);
+      const body = row ? "#181930" : "#2b2951";
+      rect(c, body, x, y, w, 234 - y);
+      rect(c, p.crag, x, y, w);
+      rect(c, p.ridge, x, y + 1, 4, 234 - y);
+      rect(c, body, x + 6, y - 5, w - 10, 5);
+      if (w >= 36) {
+        rect(c, body, x + 9, y - 21, 1, 17);
+        rect(c, "#ff7893", x + 9, y - 21);
+        glow(c, "#ff557777", x + 9, y - 21, 5);
+      }
+      for (let j = y + 4; j < 204; j += 5) {
+        for (let i = x + 6; i < x + w - 2; i += 4) {
+          const chance = fxRandom();
+          rect(c, chance < 0.1 ? "#c38776" : chance < 0.33 ? "#71628c" : p.ridge, i, j, 2, 2);
+        }
+      }
+      x += w + 2;
+    }
+  }
+  return c.canvas;
+}
+
+// 1700 Lincoln's stepped, barrel-vaulted crown, warm granite and dark
+// horizontal ribbons of glass stand apart from the blue glass towers.
+export function cashRegister() {
+  const c = layer(104, 225);
+  for (let x = 0; x < 104; x++) {
+    const y = round(60 - Math.sqrt(60 ** 2 - (x - 44) ** 2));
+    rect(c, x < 72 ? "#784862" : "#492e53", x, y, 1, 225 - y);
+    rect(c, "#eeb19d", x, y, 1, 2);
+    if (x % 6 === 0) rect(c, "#422f4d", x, y + 2, 1, 60 - y);
+  }
+  for (let j = 10; j < 225; j += 6) {
+    const left = Math.max(0, 44 - round(Math.sqrt(3600 - Math.max(0, 59 - j) ** 2)));
+    const right = Math.min(104, 88 - left + 16);
+    rect(c, "#201b39", left, j, right - left, 4);
+    for (let i = left + 2; i < right - 2; i += 4) {
+      if (i % 12 === 2) rect(c, "#714056", i, j, 1, 4);
+      if (fxRandom() < 0.29) rect(c, "#cf8a73", i + 1, j + 1, 2, 2);
+    }
+    rect(c, "#a86472", left, j + 4, 72 - left);
+  }
+  rect(c, "#321c3b", 67, 18, 6, 206);
+  rect(c, "#af6879", 66, 18, 2, 206);
+  return c.canvas;
+}
