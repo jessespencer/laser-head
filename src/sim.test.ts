@@ -21,7 +21,7 @@ import { getLasers, getUltraLasers, spawnLaser } from "./laser.ts";
 import { getPowerUp, tryDropPowerUp } from "./powerup.ts";
 import { spawnExplosion } from "./effects.ts";
 import { enemyShotCount, spawnEnemyShot } from "./enemy-shots.ts";
-import { REFINERY_BOSS_TICK } from "./refinery.ts";
+import { addFacility, REFINERY_BOSS_TICK } from "./refinery.ts";
 import { BOSS_ARRIVAL_TICK } from "./boss.ts";
 import { POWER_TIERS } from "./power.ts";
 import {
@@ -217,6 +217,21 @@ test("only the last reactor ends a victorious run", () => {
 });
 
 // --- Supply ships ---
+
+test("laser destruction awards each facility once and leaves the carrier reward intact", () => {
+  const sim = quietSim();
+  sim.sector = 2;
+  const turret = addFacility(sim.refinery, "turret", 700, 300);
+  const carrier = addFacility(sim.refinery, "carrier", 780, 300);
+  turret.hp = carrier.hp = 1;
+  spawnLaser(turret.x, turret.y);
+  spawnLaser(carrier.x, carrier.y);
+  steps(sim, 3);
+  assert.equal(sim.state.kills, 2);
+  assert.equal(sim.refinery.units.length, 0);
+  assert.ok(sim.refinery.pickup);
+  assert.equal(sim.spreadTimer, 0);
+});
 
 test("spread fires for ten seconds, then the pilot returns to straight shots", () => {
   const sim = quietSim();

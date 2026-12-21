@@ -379,7 +379,22 @@ export function stepSim(sim: Sim, input: SimInput) {
     }
     for (const u of result.destroyed) {
       recordKill(sim, u.kind === "fuel" ? 200 : u.kind === "carrier" ? 700 : 500, 1);
-      spawnExplosion(u.x, u.y, "#ffca79");
+      // Fuel already has its damaging blast above. Turrets throw molten
+      // fragments, while carriers split around the collectible at the center.
+      if (u.kind === "fuel") {
+        spawnExplosion(u.x, u.y, "#ffca79");
+        continue;
+      }
+      if (u.kind === "turret") {
+        spawnBombExplosion(u.x, u.y);
+        spawnBlastRing(u.x, u.y, 96);
+      } else {
+        for (const side of [-1, 1]) {
+          spawnExplosion(u.x + side * 30, u.y - 8, "#63ffd6");
+          spawnExplosion(u.x + side * 22, u.y + 12, "#76cfff");
+        }
+      }
+      playSound("blast");
     }
     if (sim.sectorFrame < 65 * 60 && sim.sectorFrame % 480 === 180) {
       spawnWave(1 + Math.floor(sim.sectorFrame / 480), 1.1);
