@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createDenver, hitDenverUnit, stepDenver } from "./denver.ts";
+import { createDenver, spawnReindeer, hitDenverUnit, stepDenver } from "./denver.ts";
 
 const pilot = { x: 75, y: 240 };
 test("a frost bat wedge enters in three lanes and each bat scores only one kill", () => {
@@ -36,4 +36,18 @@ test("the first bomber drops three visible bombs even in the narrow flight corri
   }
   assert.equal(drops.length, 3);
   assert(drops.every((b) => b.dy > 0 && b.x > pilot.x));
+});
+
+test("supply reindeer alternate weapons and freeze while Krampus guards carry no gifts", () => {
+  const rewards = [4, 12, 22, 34, 46, 56, 64, 73, 82].map((second) => {
+    const d = createDenver();
+    stepDenver(d, pilot, 520, 480, second * 60);
+    return d.units.find((u) => u.kind === "reindeer")?.reward;
+  });
+  assert.deepEqual(rewards, ["gold", "freeze", "spread", "gold", "freeze", "spread", "gold", "freeze", "gold"]);
+  const d = createDenver();
+  spawnReindeer(d, 520, 480);
+  stepDenver(d, pilot, 520, 480, 5600);
+  assert.equal(d.units.length, 2);
+  assert(d.units.every((u) => u.kind === "guard" && !u.reward));
 });

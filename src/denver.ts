@@ -67,7 +67,21 @@ const ornaments = new Map<number, Bomb["kind"]>([
   [69, "split"], [74, "homing"], [77, "ice"], [81, "split"], [84, "red"],
 ]);
 
+const cargo = new Map<number, DenverUnit["reward"]>([
+  [4, "gold"], [12, "freeze"], [22, "spread"], [34, "gold"], [46, "freeze"],
+  [56, "spread"], [64, "gold"], [73, "freeze"], [82, "gold"],
+]);
+
+// Krampus's escort dives in from both sides of the sleigh. It carries
+// neither a gift nor the mint-colored supply harness.
+export function spawnReindeer(d: Denver, w: number, h: number) {
+  add(d, "guard", w + 44, 0.33, h);
+  add(d, "guard", w + 44, 0.68, h);
+}
+
 function spawnWave(d: Denver, w: number, h: number, tick: number) {
+  const reward = cargo.get(tick / 60);
+  if (reward) add(d, "reindeer", w + 46, tick % 180 ? 0.48 : 0.54, h).reward = reward;
   if ([15, 28, 49, 65, 78].includes(tick / 60)) add(d, "sleigh", w + 60, 0.26, h);
   if ([1, 8, 14, 24, 35, 48, 60, 71, 79, 83].includes(tick / 60)) {
     const lane = tick % 120 === 0 ? 0.58 : 0.4;
@@ -90,6 +104,13 @@ export function stepDenver(d: Denver, player: Point, w: number, h: number, tick:
     if (u.hp <= 0) continue;
     rememberPosition(u);
     u.age++;
+    if (u.kind === "reindeer" || u.kind === "guard") {
+      const guard = u.kind === "guard";
+      u.x -= guard ? Math.max(3.5, w / 240) : Math.max(1.8, w / 430);
+      const dive = guard ? (u.lane < 0.5 ? 1 : -1) * h * 0.19 : 38;
+      u.y = u.lane * h + Math.sin(u.age / (guard ? 60 : 44)) * dive;
+      continue;
+    }
     if (u.kind === "sleigh") {
       u.x -= Math.max(2, w / 380);
       u.y = Math.max(136, u.lane * h) + 8 * Math.sin(u.age / 20);

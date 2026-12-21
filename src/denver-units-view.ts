@@ -29,6 +29,31 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
+function stag(hostile: boolean) {
+  const rows = [
+    "....Y...Y..Y...........",
+    "..Y.Y.Y.Y..GGY.........",
+    "..GGG.G.GYYG...........",
+    "....GGGOOG...L.........",
+    "...YLLLLOG.LMS.........",
+    "..YLLM##MSMS...........",
+    "..YYM#RR#S.............",
+    "RYLLLMMMMG..........WW.",
+    "AOMMMSSMMG.WWIIWW.IIL..",
+    "..SS..SPPTLLMLLMLMMS...",
+    "......SGYTCBDCCBDLMS...",
+    ".......SGTBDICCBDSMS...",
+    "........SSMSBSSBMMS....",
+    "........LM...SS.LM.....",
+    ".......LM......LM......",
+    "......GB......GB.......",
+  ];
+  return sprite(hostile ? rows.map((r) => r.replace(/P/g, "R").replace(/T/g, "A").replace(/C/g, "O")) : rows);
+}
+const reindeer = stag(false);
+const escort = stag(true);
+const present = sprite([".GY.YG.", ".OGYGO.", "PPPYPPP", "TTTYTTT", "TPTGTPT", "TPTGTPT", "TTTGTTT"]);
+
 const sleigh = sprite([
   "..............YYYY....",
   "..........YYYOGGYOG...",
@@ -50,6 +75,20 @@ export function drawDenverUnits(c: CanvasRenderingContext2D, d: Denver) {
   for (const u of d.units) {
     const x = Math.round(renderX(u)), y = Math.round(renderY(u));
     const frame = reducedMotion.matches ? 0 : Math.floor(u.age / 9) % 2;
+    if (u.kind === "reindeer" || u.kind === "guard") {
+      c.fillStyle = u.reward ? paint.C : paint.O;
+      for (const dx of [-14, 10]) c.fillRect(x + dx, y + 20, 6, 8 + frame * 6);
+      c.drawImage(u.reward ? reindeer : escort, x - 36, y - 30, 75, 54);
+      if (u.reward) {
+        c.drawImage(present, x + 2, y - 32, 27, 27);
+        c.fillStyle = "#100921";
+        c.fillRect(x - 30, y - 52, 60, 16);
+        c.font = "10px Circuit, monospace";
+        c.textAlign = "center";
+        c.fillStyle = paint.P;
+        c.fillText(u.reward.toUpperCase(), x, y - 40);
+      }
+    }
     if (u.kind === "sleigh") {
       c.fillStyle = paint.B;
       c.fillRect(x + 30, y + 1, 16 + frame * 6, 7);
