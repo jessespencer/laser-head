@@ -202,13 +202,13 @@ export function drawKrampus(c: Context, b: Boss) {
   c.imageSmoothingEnabled = false;
   c.translate(Math.round(renderX(b)), Math.round(renderY(b)));
   c.scale(pixel, pixel);
-  glow(c, 0, -10, 37, phase === 3 ? armor.F : armor.T);
-  if (phase === 1) drawSleigh(c, b, tick);
-  else flight(c, b, tick);
-  c.drawImage(chest, -22, -11);
-  c.drawImage(helmet, -24, -45);
-  for (const side of [-1, 1]) glow(c, side * 7, -20, 6, armor.F);
-  drawHeart(c, b, phase, tick);
+  if (!b.dead) glow(c, 0, -10, 37, phase === 3 ? armor.F : armor.T);
+  if (b.dead) breakApart(c, b, tick);
+  else {
+    if (phase === 1) drawSleigh(c, b, tick);
+    else flight(c, b, tick);
+    drawTorso(c, b, phase, tick, 0);
+  }
   c.restore();
   if (!b.dead) {
     warnings(c, b, phase);
@@ -242,5 +242,78 @@ function drawGauge(c: Context, b: Boss, phase: number) {
       c.fillRect(left + Math.round(55 * span / part.maxHp), 94, 3, 7);
     }
   });
+  c.restore();
+}
+
+function drawTorso(c: Context, b: Boss, phase: number, tick: number, age: number) {
+  c.save();
+  c.translate(0, Math.round(0.017 * age * age));
+  c.drawImage(chest, -22, -11);
+  drawHeart(c, b, phase, tick);
+  c.translate(0, -Math.round(age * 0.95));
+  c.rotate(age * 0.009);
+  c.drawImage(helmet, -24, -45);
+  for (const side of [-1, 1]) glow(c, side * 7, -20, 6, armor.F);
+  c.restore();
+}
+
+// The blast starts at the two wing roots and culminates in a reactor
+// rupture. Derive every fragment from the simulation clock so pauses
+// freeze even the tiny sparks. The city goes dark on tick 92.
+function breakApart(c: Context, b: Boss, tick: number) {
+  const age = b.deathTicks;
+  c.save();
+  c.globalAlpha *= Math.max(0, Math.min(1, (71 - age) / 32));
+  if (reducedMotion.matches) {
+    flight(c, b, tick);
+    drawTorso(c, b, 3, tick, 0);
+    c.restore();
+    return;
+  }
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    const time = Math.max(0, age - (side < 0 ? 0 : 11));
+    c.translate(12 + time * 0.85, 0.024 * time * time - time * 0.72);
+    c.rotate(time * 0.044);
+    c.drawImage(burningWing, 0, -24, 30, 34);
+    c.restore();
+  }
+  drawTorso(c, b, 3, tick, Math.max(0, age - 25));
+  c.restore();
+
+  burst(c, -19, -6, age, 0.7);
+  burst(c, 19, -6, age - 11, 0.7);
+  burst(c, 0, -21, age - 22, 0.6);
+  burst(c, 0, 0, age - 34, 1.1);
+}
+
+function burst(c: Context, x: number, y: number, age: number, size: number) {
+  if (age < 0 || age >= 56) return;
+  c.save();
+  c.translate(x, y);
+  c.scale(size, size);
+  c.globalAlpha *= Math.min(1, (56 - age) / 28);
+  glow(c, 0, 0, 32 + age * 0.4, armor.F);
+  for (let i = 0; i < 36; i++) {
+    const angle = i * 2.4;
+    const r = (0.5 + (i % 9) * 0.21) * age;
+    const d = i % 5 === 0 ? 4 : 2;
+    c.fillStyle = d === 4 ? armor.D : i % 2 ? armor.G : armor.Y;
+    c.fillRect(Math.round(Math.cos(angle) * r), Math.round(Math.sin(angle) * r + 0.015 * age * age), d, d);
+  }
+  // Expanding pixel-edged shock front with a white-hot center.
+  if (age < 28) {
+    const r = Math.round(3 + 22 * Math.sin(Math.PI * age / 28));
+    for (let row = -r; row <= r; row++) {
+      const span = Math.round(Math.sqrt(r * r - row * row));
+      c.fillStyle = armor.H;
+      c.fillRect(-span, row, 2 * span, 1);
+      c.fillStyle = Math.abs(row) > r * 0.55 ? armor.G : armor.Y;
+      if (span > 2) c.fillRect(2 - span, row, 2 * span - 4, 1);
+      c.fillStyle = armor.W;
+      if (span > 0.76 * r) c.fillRect(-span + r * 0.4, row, 2 * span - r * 0.8, 1);
+    }
+  }
   c.restore();
 }
