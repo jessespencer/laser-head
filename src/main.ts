@@ -1,89 +1,16 @@
-import { portrait, spriteImage } from "./avatar-view";
 import { startGame } from "./game";
 import { isSceneName } from "./stress";
-import {
-  getPlayerToken,
-  fetchTop,
-  type LeaderboardEntry,
-} from "./leaderboard";
-import {
-  LASER_HEAD_ASCII,
-  ALIGN_FACE_ASCII,
-  CONTROLS_ASCII,
-  BANNER_FONT_SIZE,
-  BANNER_LINE_HEIGHT,
-  BANNER_COLOR,
-  BANNER_GLOW,
-} from "./asciiTitle";
+import { showBoard } from "./board-view";
+import { fetchTop } from "./leaderboard";
+import { drawMarquee } from "./marquee-view";
+import { portrait, spriteImage } from "./avatar-view";
+import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic } from "./audio";
 
 const uploadScreen = document.getElementById("upload-screen")!;
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
 let loadedImage: HTMLImageElement | null = null;
 let userUploadedImage: HTMLImageElement | null = null;
-
-// Escape a string for safe interpolation into an HTML attribute value.
-function escapeAttr(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-// Escape for HTML text content.
-function escapeHtml(s: string): string {
-  return escapeAttr(s).replace(/'/g, "&#39;");
-}
-
-// The top-board list for the upload screen — mirrors the canvas game-over
-// panel: heading, then one row per run (rank, avatar head, name, score) with
-// the current player's rows highlighted.
-function leaderboardHTML(entries: LeaderboardEntry[], me: string): string {
-  const rows = entries
-    .map((e) => {
-      const isMe = e.playerToken === me;
-      const rankColor = e.rank === 1 ? BANNER_COLOR : "#778";
-      const head = e.avatarThumb
-        ? `<img src="${escapeAttr(e.avatarThumb)}" style="width:34px;height:34px;flex-shrink:0;" />`
-        : `<div style="width:34px;height:34px;border-radius:50%;background:#223;flex-shrink:0;"></div>`;
-      return `
-        <div style="
-          display:flex; align-items:center; gap:16px;
-          padding:6px 8px; border-radius:6px;
-          background:${isMe ? "rgba(102,204,255,0.10)" : "transparent"};
-        ">
-          <span style="width:34px; color:${rankColor}; font-weight:bold; font-size:16px;">#${e.rank}</span>
-          ${head}
-          <span style="flex:1; color:${isMe ? "#9df" : "#ccd"}; font-weight:bold; font-size:14px;">${escapeHtml(e.name)}</span>
-          <span style="color:#fff; font-weight:bold; font-size:14px;">${e.score.toString().padStart(6, "0")}</span>
-        </div>`;
-    })
-    .join("");
-
-  return `
-    <div style="color:#556; font-size:12px; letter-spacing:2px; text-align:center; margin-bottom:12px;">— TOP HEADS —</div>
-    <div style="display:flex; flex-direction:column; gap:4px;">${rows}</div>
-  `;
-}
-
-// Red DOS Rebel block-art banner, shared across screens. Sits in the normal flow
-// at the top of each screen's centered stack, at a fixed size so it reads the
-// same everywhere — including the canvas game-over screen (see drawBanner in
-// game.ts).
-function asciiTitle(art: string): string {
-  return `<pre style="
-    margin: 0;
-    color: ${BANNER_COLOR};
-    font-family: 'Roboto Mono', monospace;
-    font-size: ${BANNER_FONT_SIZE}px;
-    line-height: ${BANNER_LINE_HEIGHT};
-    letter-spacing: 0;
-    white-space: pre;
-    text-shadow: ${BANNER_GLOW};
-    user-select: none;
-  ">${art}</pre>`;
-}
 
 // ── Background Removal ─────────────────────────────────────────────
 
@@ -99,275 +26,223 @@ async function removeBackground(img: HTMLImageElement): Promise<HTMLImageElement
   const url = URL.createObjectURL(blob);
   return new Promise((resolve, reject) => {
     const result = new Image();
-    result.onload = () => { URL.revokeObjectURL(url); resolve(result); };
-    result.onerror = (event) => { URL.revokeObjectURL(url); reject(event); };
+    result.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(result);
+    };
+    result.onerror = (event) => {
+      URL.revokeObjectURL(url);
+      reject(event);
+    };
     result.src = url;
   });
 }
 
 function showLoadingState(message: string) {
-  uploadScreen.innerHTML = `
-    <div style="display:flex; flex-direction:column; align-items:center; gap:12px;">
-      <p style="
-        color: #889;
-        font-family: 'Roboto Mono', monospace;
-        font-size: 18px;
-        text-align: center;
-        margin: 0;
-      ">${message}</p>
-      <div id="progress-bar" style="width:280px; height:6px; background:#222; border-radius:3px; overflow:hidden">
-        <div id="progress-fill" style="width:0%; height:100%; background:linear-gradient(90deg,#ff2020,#ff6600); transition:width 0.2s"></div>
-      </div>
-    </div>
-  `;
+  uploadScreen.innerHTML = `<div class="panel"><p>${message}</p><progress max="1"></progress></div>`;
 }
 
 function updateProgress(fraction: number) {
-  const fill = document.getElementById("progress-fill");
-  if (fill) fill.style.width = `${Math.round(fraction * 100)}%`;
+  const bar = uploadScreen.querySelector("progress");
+  if (bar) bar.value = fraction;
 }
+
+const themeIcons: Record<string, string> = {
+  system: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z M6 2v8h2V9h1V8h1V4H9V3H8V2z",
+  light:
+    "M5 0h2v2H5z M5 10h2v2H5z M0 5h2v2H0z M10 5h2v2h-2z M1 1h2v2H1z M9 1h2v2H9z M1 9h2v2H1z M9 9h2v2H9z M4 3h4v1h1v4H8v1H4V8H3V4h1z",
+  dark: "M4 1h3v1H5v4h1v1h1v1h3V7h1v2h-1v1H8v1H4v-1H2V8H1V4h1V2h2z M9 1h1v1h1v1h-1v1H9V3H8V2h1z",
+};
+const themes = Object.keys(themeIcons);
+const preference = matchMedia("(prefers-color-scheme: light)");
+let theme = "system";
+try {
+  const saved = localStorage.getItem("laserhead.theme");
+  if (saved && themes.includes(saved)) theme = saved;
+} catch {
+  /* session only */
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme =
+    theme === "system" ? (preference.matches ? "light" : "dark") : theme;
+}
+preference.addEventListener("change", applyTheme);
+
+const original = new Image();
+original.src = `${import.meta.env.BASE_URL}default-head.png`;
+const defaultSprite = original.decode().then(async () => {
+  const img = spriteImage(portrait(original));
+  img.dataset.pilot = "default";
+  await img.decode();
+  return img;
+});
 
 function showUploadScreen() {
   canvas.style.display = "none";
-  uploadScreen.style.display = "flex";
-
+  uploadScreen.style.display = "grid";
   uploadScreen.innerHTML = `
-    <div style="
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 24px;
-      user-select: none;
-    ">
-      ${asciiTitle(LASER_HEAD_ASCII)}
-
-      <p style="
-        color: #556;
-        font-family: 'Roboto Mono', monospace;
-        font-size: 14px;
-        margin: 0;
-      ">Shoot lasers from your eyes.</p>
-
-      <div style="
-        display: flex;
-        gap: 32px;
-        align-items: stretch;
-      ">
-        <!-- Left: Play with default -->
-        <div id="default-zone" style="
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 16px;
-          padding: 24px;
-          border: 2px solid #222;
-          border-radius: 12px;
-          width: 220px;
-          cursor: pointer;
-          transition: border-color 0.2s;
-        ">
-          <img src="${import.meta.env.BASE_URL}default-preview.gif" style="
-            width: 140px;
-            height: 140px;
-            object-fit: contain;
-          " />
-          <button id="play-btn" style="
-            font-family: 'Roboto Mono', monospace;
-            font-size: 16px;
-            font-weight: bold;
-            padding: 12px 40px;
-            background: linear-gradient(180deg, #ff3a3a, #cc1100);
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            letter-spacing: 4px;
-            width: 100%;
-            box-shadow: 0 4px 0 #8a0a00, 0 6px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.3);
-            transition: transform 0.05s, box-shadow 0.05s;
-          ">PLAY</button>
-        </div>
-
-        ${userUploadedImage ? `
-        <!-- Middle: Play with uploaded head -->
-        <div id="uploaded-zone" style="
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 16px;
-          padding: 24px;
-          border: 2px solid #222;
-          border-radius: 12px;
-          width: 220px;
-        ">
-          <img src="${userUploadedImage.src}" style="
-            width: 140px;
-            height: 140px;
-            object-fit: contain;
-          " />
-          <button id="play-uploaded-btn" style="
-            font-family: 'Roboto Mono', monospace;
-            font-size: 16px;
-            font-weight: bold;
-            padding: 12px 40px;
-            background: linear-gradient(180deg, #ff3a3a, #cc1100);
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            letter-spacing: 4px;
-            width: 100%;
-            box-shadow: 0 4px 0 #8a0a00, 0 6px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.3);
-            transition: transform 0.05s, box-shadow 0.05s;
-          ">PLAY</button>
-        </div>
-        ` : ''}
-
-        <!-- Right: Use your own -->
-        <div id="drop-zone" style="
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 16px;
-          padding: 24px;
-          border: 2px dashed #333;
-          border-radius: 12px;
-          width: 220px;
-          cursor: pointer;
-          transition: border-color 0.2s;
-        ">
-          <p style="
-            color: #556;
-            font-family: 'Roboto Mono', monospace;
-            font-size: 12px;
-            margin: 0;
-            pointer-events: none;
-            text-align: center;
-            flex: 1;
-            display: flex;
-            align-items: center;
-          ">Drop image here<br/>or click to browse</p>
-          <button id="upload-btn" style="
-            font-family: 'Roboto Mono', monospace;
-            font-size: 14px;
-            font-weight: bold;
-            padding: 12px 24px;
-            background: linear-gradient(180deg, #f0ece4, #d8d4cc);
-            color: #667;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            letter-spacing: 2px;
-            width: 100%;
-            pointer-events: none;
-            box-shadow: 0 4px 0 #a8a49c, 0 6px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.5);
-            transition: transform 0.05s, box-shadow 0.05s, color 0.2s;
-          ">UPLOAD</button>
+    <section class="cabinet">
+      <div class="backdrop" aria-hidden="true"></div>
+      <header>
+        <button id="scores" aria-haspopup="dialog">HI SCORE 000000</button>
+        <nav aria-label="Cabinet settings">
+          <button id="sound"></button>
+          <button id="music"></button>
+          <button id="theme">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd"/></svg>
+            <span role="tooltip"></span>
+          </button>
+        </nav>
+      </header>
+      <div class="stage">
+        <h1 class="scene" aria-label="Laser Head">
+          <picture>
+            <source media="(prefers-reduced-motion: reduce)">
+            <img class="pilot" alt="Selected pilot">
+          </picture>
+          <canvas id="logo" aria-hidden="true"></canvas>
+        </h1>
+        <div class="actions">
+          <button class="primary" id="play-btn">
+            <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h1v1h2v1h2v1h2v2H6v1H4v1H2v1H1z"/></svg>
+            Start game
+          </button>
+          <button id="drop-zone">
+            <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M3 0h2v3h3v2H5v3H3V5H0V3h3z"/></svg>
+            Use my face
+          </button>
+          ${userUploadedImage ? '<button id="swap"></button>' : ""}
         </div>
       </div>
+      <footer class="keys">
+        <span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Fire</span>
+        <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> Pause</span>
+        <span><kbd>Esc</kbd> Menu</span>
+      </footer>
+      <input type="file" id="file-input" accept="image/*" hidden />
+      <dialog aria-labelledby="board-title">
+        <h2 id="board-title">Top heads</h2>
+        <div id="leaderboard">Play a round to set the first score.</div>
+        <form method="dialog"><button>Back</button></form>
+      </dialog>
+    </section>`;
 
-      <div id="leaderboard" style="
-        width: 472px;
-        max-width: 90vw;
-        font-family: 'Roboto Mono', monospace;
-      "></div>
-
-      <input type="file" id="file-input" accept="image/*" style="display:none" />
-    </div>
-  `;
-
-  // Style the upload screen container. Anchor to the top with padding (rather
-  // than vertically centering) so a full top-10 board scrolls instead of
-  // clipping the banner.
-  uploadScreen.style.cssText = `
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    min-height: 100vh;
-    width: 100%;
-    padding: 40px 0;
-    box-sizing: border-box;
-    overflow-y: auto;
-  `;
-
-  // Top board — same data as the game-over panel, rendered in the DOM here.
-  const boardEl = document.getElementById("leaderboard")!;
-  const me = getPlayerToken();
-  fetchTop().then((entries) => {
-    boardEl.innerHTML = entries.length ? leaderboardHTML(entries, me) : "";
-  });
-
-  const fileInput = document.getElementById("file-input") as HTMLInputElement;
-  const uploadBtn = document.getElementById("upload-btn")!;
-  const defaultZone = document.getElementById("default-zone")!;
-
-  defaultZone.addEventListener("mouseenter", () => { defaultZone.style.borderColor = "#f22"; });
-  defaultZone.addEventListener("mouseleave", () => { defaultZone.style.borderColor = "#222"; });
-
-  // Play with default head — entire container is clickable
-  const playDefault = () => {
-    selectedSector = 1;
-    const img = new Image();
-    img.onload = () => {
-      const sprite = spriteImage(portrait(img));
-      sprite.dataset.pilot = "default";
-      loadedImage = sprite;
-      sprite.onload = () => showControlsScreen(() => launchGame());
-    };
-    img.src = `${import.meta.env.BASE_URL}default-head.png`;
-  };
-  defaultZone.addEventListener("click", playDefault);
-
-  // Play with previously uploaded head
-  const playUploadedBtn = document.getElementById("play-uploaded-btn");
-  if (playUploadedBtn) {
-    playUploadedBtn.addEventListener("click", () => {
-      selectedSector = 1;
-      loadedImage = userUploadedImage;
-      showControlsScreen(() => launchGame());
-    });
+  drawMarquee(document.querySelector("#logo")!);
+  const pilot = document.querySelector<HTMLImageElement>(".pilot")!;
+  const still = document.querySelector<HTMLSourceElement>(".scene source")!;
+  const swap = document.getElementById("swap");
+  function select(image: HTMLImageElement) {
+    loadedImage = image;
+    const custom = image === userUploadedImage;
+    if (custom) still.removeAttribute("srcset");
+    else still.srcset = original.src;
+    pilot.src = custom ? image.src : `${import.meta.env.BASE_URL}default-preview.gif`;
+    if (swap) swap.textContent = custom ? "Use default head" : "Use saved face";
   }
-
-  // Upload your own — entire container is the target
-  const dropZone = document.getElementById("drop-zone")!;
-  dropZone.addEventListener("click", () => fileInput.click());
-
-  // Hover state
-  dropZone.addEventListener("mouseenter", () => {
-    dropZone.style.borderColor = "#f44";
-    uploadBtn.style.color = "#000";
-  });
-  dropZone.addEventListener("mouseleave", () => {
-    dropZone.style.borderColor = "#333";
-    uploadBtn.style.color = "#667";
+  defaultSprite.then((img) => {
+    if (!pilot.isConnected) return;
+    select(loadedImage ?? img);
+    if (swap) swap.onclick = () => select(loadedImage === img ? userUploadedImage! : img);
   });
 
-  // File input change
-  fileInput.addEventListener("change", () => {
-    if (fileInput.files?.[0]) handleFile(fileInput.files[0]);
+  const themeButton = document.getElementById("theme")!;
+  const sound = document.getElementById("sound")!;
+  const music = document.getElementById("music")!;
+  function labels() {
+    themeButton.setAttribute("aria-label", `Change theme, currently ${theme}`);
+    themeButton.querySelector("path")!.setAttribute("d", themeIcons[theme]);
+    themeButton.querySelector("span")!.textContent = `Theme · ${theme}`;
+    sound.textContent = soundMuted() ? "SFX off" : "SFX on";
+    music.textContent = musicMuted() ? "Music off" : "Music on";
+  }
+  labels();
+  themeButton.onpointerenter = themeButton.onfocus = () => themeButton.removeAttribute("data-dismissed");
+  themeButton.onclick = () => {
+    theme = themes[(themes.indexOf(theme) + 1) % themes.length];
+    try {
+      localStorage.setItem("laserhead.theme", theme);
+    } catch {
+      /* session only */
+    }
+    applyTheme();
+    labels();
+  };
+  sound.onclick = () => {
+    unlockAudio();
+    toggleSound();
+    labels();
+  };
+  music.onclick = () => {
+    toggleMusic();
+    labels();
+  };
+
+  const scores = document.getElementById("scores")!;
+  const board = document.getElementById("leaderboard")!;
+  const dialog = document.querySelector("dialog")!;
+  scores.onclick = () => dialog.showModal();
+  fetchTop().then((entries) => {
+    if (!entries.length) return;
+    scores.textContent = "Hi score " + String(entries[0].score).padStart(6, "0");
+    showBoard(board, entries);
   });
 
-  // Drag & drop
-  dropZone.addEventListener("dragover", (e) => {
+  const start = document.getElementById("play-btn")!;
+  start.onclick = () => {
+    unlockAudio();
+    if (loadedImage) launchGame();
+    else
+      defaultSprite.then((img) => {
+        if (start.isConnected) {
+          select(img);
+          launchGame();
+        }
+      });
+  };
+  const file = document.querySelector<HTMLInputElement>("#file-input")!;
+  const drop = document.getElementById("drop-zone")!;
+  drop.onclick = () => file.click();
+  file.onchange = () => {
+    if (file.files?.[0]) handleFile(file.files[0]);
+  };
+  drop.ondragover = (e) => {
     e.preventDefault();
-    dropZone.style.borderColor = "#f44";
-  });
-  dropZone.addEventListener("dragleave", () => {
-    dropZone.style.borderColor = "#333";
-  });
-  dropZone.addEventListener("drop", (e) => {
+    drop.classList.add("drag");
+  };
+  drop.ondragleave = () => drop.classList.remove("drag");
+  drop.ondrop = (e) => {
     e.preventDefault();
-    dropZone.style.borderColor = "#333";
-    if (e.dataTransfer?.files?.[0]) handleFile(e.dataTransfer.files[0]);
-  });
+    drop.classList.remove("drag");
+    if (e.dataTransfer?.files[0]) handleFile(e.dataTransfer.files[0]);
+  };
 }
 
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") document.getElementById("theme")?.setAttribute("data-dismissed", "");
+  if (e.key === "Enter" && !e.repeat && e.target === document.body)
+    document.getElementById("play-btn")?.click();
+});
+
 function handleFile(file: File) {
-  if (!file.type.startsWith("image/")) return;
+  showLoadingState("Reading photo...");
 
   const reader = new FileReader();
+  const failed = () => {
+    showLoadingState("That image could not be read.");
+    const back = document.createElement("button");
+    back.textContent = "Back";
+    back.onclick = showUploadScreen;
+    uploadScreen.querySelector("progress")!.replaceWith(back);
+  };
+  if (!file.type.startsWith("image/")) {
+    failed();
+    return;
+  }
+  reader.onerror = failed;
   reader.onload = () => {
     const img = new Image();
+    img.onerror = failed;
     img.onload = async () => {
       showLoadingState("Removing background...");
       try {
@@ -389,8 +264,6 @@ const PREVIEW_SIZE = 300;
 
 function showAlignScreen(img: HTMLImageElement) {
   canvas.style.display = "none";
-  uploadScreen.style.display = "flex";
-
   // Initial scale: fit the smaller dimension to the preview
   const minDim = Math.min(img.width, img.height);
   let scale = PREVIEW_SIZE / minDim;
@@ -398,64 +271,15 @@ function showAlignScreen(img: HTMLImageElement) {
   let offsetY = (PREVIEW_SIZE - img.height * scale) / 2;
 
   uploadScreen.innerHTML = `
-    <div style="
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 20px;
-      user-select: none;
-    ">
-      ${asciiTitle(ALIGN_FACE_ASCII)}
-
-      <p style="
-        color: #556;
-        font-family: 'Roboto Mono', monospace;
-        font-size: 14px;
-        margin: 0;
-      ">Align your eyes with the red zone</p>
-
-      <p style="
-        color: #556;
-        font-family: 'Roboto Mono', monospace;
-        font-size: 11px;
-        margin: 0;
-      ">Drag to pan · Scroll to zoom</p>
-
-      <canvas id="align-canvas" width="${PREVIEW_SIZE}" height="${PREVIEW_SIZE}" style="
-        width: ${PREVIEW_SIZE}px;
-        height: ${PREVIEW_SIZE}px;
-        border: 2px solid #ff4422;
-        border-radius: 12px;
-        cursor: grab;
-        background: #111;
-        display: block;
-      "></canvas>
-
-      <button id="lock-in-btn" style="
-        font-family: 'Roboto Mono', monospace;
-        font-size: 18px;
-        font-weight: bold;
-        padding: 12px 48px;
-        background: linear-gradient(180deg, #ff2020, #cc1100);
-        color: #fff;
-        border: none;
-        border-radius: 8px;
-        cursor: pointer;
-        letter-spacing: 4px;
-        box-shadow: 0 4px 0 #8a0a00, 0 6px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.3);
-        transition: transform 0.05s, box-shadow 0.05s;
-      ">LOCK IN</button>
-    </div>
-  `;
-
-  uploadScreen.style.cssText = `
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-    width: 100%;
-  `;
-
+    <section class="panel">
+      <h2>Align eyes</h2>
+      <p>Drag your eyes onto the two targets.</p>
+      <canvas id="align-canvas" width="300" height="300"></canvas>
+      <input type="range" aria-label="Zoom" min="-100" max="200" value="0">
+      <button id="lock-in-btn" class="primary">Lock in</button>
+      <button id="back">Back</button>
+    </section>`;
+  const slider = uploadScreen.querySelector("input")!;
   const alignCanvas = document.getElementById("align-canvas") as HTMLCanvasElement;
   const alignCtx = alignCanvas.getContext("2d")!;
 
@@ -468,12 +292,8 @@ function showAlignScreen(img: HTMLImageElement) {
     alignCtx.fillStyle = "#05060f";
     alignCtx.fillRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
 
-    // Draw user photo with current pan/zoom
-    alignCtx.drawImage(
-      img,
-      offsetX, offsetY,
-      img.width * scale, img.height * scale
-    );
+    alignCtx.imageSmoothingEnabled = false;
+    alignCtx.drawImage(preview(), 0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
 
     // ── Template overlay ──
 
@@ -487,13 +307,15 @@ function showAlignScreen(img: HTMLImageElement) {
       PREVIEW_SIZE * 0.46,
       PREVIEW_SIZE * 0.28,
       PREVIEW_SIZE * 0.38,
-      0, 0, Math.PI * 2
+      0,
+      0,
+      Math.PI * 2,
     );
     alignCtx.stroke();
     alignCtx.restore();
 
     // Red eye-zone band (40–59% of preview height)
-    const bandTop = PREVIEW_SIZE * 0.40;
+    const bandTop = PREVIEW_SIZE * 0.4;
     const bandBottom = PREVIEW_SIZE * 0.59;
     alignCtx.fillStyle = "rgba(255, 30, 0, 0.18)";
     alignCtx.fillRect(0, bandTop, PREVIEW_SIZE, bandBottom - bandTop);
@@ -509,17 +331,18 @@ function showAlignScreen(img: HTMLImageElement) {
     alignCtx.stroke();
 
     // Eye crosshair dots
-    const eyeY = (bandTop + bandBottom) / 2;
+    const eyeY = PREVIEW_SIZE / 2;
     const leftEyeX = PREVIEW_SIZE * 0.38;
     const rightEyeX = PREVIEW_SIZE * 0.62;
-    alignCtx.fillStyle = "rgba(255, 80, 40, 0.6)";
+    alignCtx.fillStyle = "#fffbc4";
     for (const ex of [leftEyeX, rightEyeX]) {
       alignCtx.beginPath();
       alignCtx.arc(ex, eyeY, 4, 0, Math.PI * 2);
       alignCtx.fill();
 
       // Crosshair lines
-      alignCtx.strokeStyle = "rgba(255, 80, 40, 0.35)";
+      alignCtx.strokeStyle = "#fffaaf";
+      alignCtx.lineWidth = 2;
       alignCtx.lineWidth = 1;
       alignCtx.beginPath();
       alignCtx.moveTo(ex - 10, eyeY);
@@ -530,6 +353,15 @@ function showAlignScreen(img: HTMLImageElement) {
     }
   }
 
+  alignCanvas.tabIndex = 0;
+  alignCanvas.setAttribute("aria-label", "Adjust portrait with arrow keys");
+  alignCanvas.onkeydown = (e) => {
+    if (!e.key.startsWith("Arrow")) return;
+    e.preventDefault();
+    offsetX += 2 * (Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft"));
+    offsetY += 2 * (Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp"));
+    draw();
+  };
   draw();
 
   // ── Drag to pan ──
@@ -550,62 +382,82 @@ function showAlignScreen(img: HTMLImageElement) {
   });
 
   const alignmentEvents = new AbortController();
-  window.addEventListener("mousemove", (e) => {
-    if (!dragging) return;
-    offsetX = startOffsetX + (e.clientX - dragStartX);
-    offsetY = startOffsetY + (e.clientY - dragStartY);
-    draw();
-  }, { signal: alignmentEvents.signal });
+  window.addEventListener(
+    "mousemove",
+    (e) => {
+      if (!dragging) return;
+      offsetX = startOffsetX + (e.clientX - dragStartX);
+      offsetY = startOffsetY + (e.clientY - dragStartY);
+      draw();
+    },
+    { signal: alignmentEvents.signal },
+  );
 
-  window.addEventListener("mouseup", () => {
-    dragging = false;
-    alignCanvas.style.cursor = "grab";
-  }, { signal: alignmentEvents.signal });
+  window.addEventListener(
+    "mouseup",
+    () => {
+      dragging = false;
+      alignCanvas.style.cursor = "grab";
+    },
+    { signal: alignmentEvents.signal },
+  );
 
   // ── Scroll to zoom ──
 
-  alignCanvas.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-
-    // Zoom centered on the preview center
-    const cx = PREVIEW_SIZE / 2;
-    const cy = PREVIEW_SIZE / 2;
-
-    offsetX = cx - (cx - offsetX) * zoomFactor;
-    offsetY = cy - (cy - offsetY) * zoomFactor;
-    scale *= zoomFactor;
-
+  function zoom() {
+    const next = (PREVIEW_SIZE / minDim) * 2 ** (Number(slider.value) / 100);
+    const center = PREVIEW_SIZE / 2;
+    offsetX = center - ((center - offsetX) * next) / scale;
+    offsetY = center - ((center - offsetY) * next) / scale;
+    scale = next;
     draw();
-  }, { passive: false });
+  }
+  slider.oninput = zoom;
+  alignCanvas.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      slider.value = String(Number(slider.value) - Math.sign(e.deltaY) * 10);
+      zoom();
+    },
+    { passive: false },
+  );
 
   // ── Touch support for drag ──
 
   let touchId: number | null = null;
 
-  alignCanvas.addEventListener("touchstart", (e) => {
-    if (touchId !== null) return;
-    const touch = e.touches[0];
-    touchId = touch.identifier;
-    dragStartX = touch.clientX;
-    dragStartY = touch.clientY;
-    startOffsetX = offsetX;
-    startOffsetY = offsetY;
-    e.preventDefault();
-  }, { passive: false });
+  alignCanvas.addEventListener(
+    "touchstart",
+    (e) => {
+      if (touchId !== null) return;
+      const touch = e.touches[0];
+      touchId = touch.identifier;
+      dragStartX = touch.clientX;
+      dragStartY = touch.clientY;
+      startOffsetX = offsetX;
+      startOffsetY = offsetY;
+      e.preventDefault();
+    },
+    { passive: false },
+  );
 
-  alignCanvas.addEventListener("touchmove", (e) => {
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      const touch = e.changedTouches[i];
-      if (touch.identifier === touchId) {
-        offsetX = startOffsetX + (touch.clientX - dragStartX);
-        offsetY = startOffsetY + (touch.clientY - dragStartY);
-        draw();
-        e.preventDefault();
-        break;
+  alignCanvas.addEventListener(
+    "touchmove",
+    (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        if (touch.identifier === touchId) {
+          offsetX = startOffsetX + (touch.clientX - dragStartX);
+          offsetY = startOffsetY + (touch.clientY - dragStartY);
+          draw();
+          e.preventDefault();
+          break;
+        }
       }
-    }
-  }, { passive: false });
+    },
+    { passive: false },
+  );
 
   alignCanvas.addEventListener("touchend", (e) => {
     for (let i = 0; i < e.changedTouches.length; i++) {
@@ -616,173 +468,26 @@ function showAlignScreen(img: HTMLImageElement) {
     }
   });
 
-  // ── Lock in ──
-
-  document.getElementById("lock-in-btn")!.addEventListener("click", () => {
-    const cropped = spriteImage(portrait(img, offsetX / PREVIEW_SIZE, offsetY / PREVIEW_SIZE, img.width * scale / PREVIEW_SIZE, img.height * scale / PREVIEW_SIZE));
-    cropped.onload = () => {
-      alignmentEvents.abort();
-      loadedImage = cropped;
-      userUploadedImage = cropped;
-      showControlsScreen(() => launchGame());
-    };
-  });
-}
-
-function showControlsScreen(onDone: () => void) {
-  canvas.style.display = "none";
-  uploadScreen.style.display = "flex";
-
-  const keyStyle = `
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'Roboto Mono', monospace;
-    font-weight: bold;
-    font-size: 14px;
-    color: #1a1a2e;
-    background: linear-gradient(180deg, #f0ece4, #d8d4cc);
-    border-radius: 8px;
-    box-shadow: 0 4px 0 #a8a49c, 0 6px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.5);
-    width: 52px;
-    height: 52px;
-    flex-shrink: 0;
-  `;
-  const accentKeyStyle = `
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'Roboto Mono', monospace;
-    font-weight: bold;
-    font-size: 14px;
-    color: #fff;
-    background: linear-gradient(180deg, #ff3a3a, #cc1100);
-    border-radius: 8px;
-    box-shadow: 0 4px 0 #8a0a00, 0 6px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.3);
-    width: 52px;
-    height: 52px;
-    flex-shrink: 0;
-  `;
-  const labelStyle = `
-    color: #667;
-    font-family: 'Roboto Mono', monospace;
-    font-size: 12px;
-    margin: 0;
-    text-align: center;
-  `;
-
-  uploadScreen.innerHTML = `
-    <div style="
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 36px;
-      user-select: none;
-    ">
-      ${asciiTitle(CONTROLS_ASCII)}
-
-      <div style="display: flex; flex-direction: column; gap: 24px; align-items: center;">
-        <!-- Arrows cluster -->
-        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <p style="${labelStyle}">Move</p>
-          <div style="
-            background: #1a1a2e;
-            border-radius: 14px;
-            padding: 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            align-items: center;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.4);
-          ">
-            <div style="display: flex; gap: 6px; justify-content: center;">
-              <div style="${keyStyle}">&#9650;</div>
-            </div>
-            <div style="display: flex; gap: 6px;">
-              <div style="${keyStyle}">&#9664;</div>
-              <div style="${keyStyle}">&#9660;</div>
-              <div style="${keyStyle}">&#9654;</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Spacebar -->
-        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <p style="${labelStyle}">Shoot</p>
-          <div style="
-            background: #1a1a2e;
-            border-radius: 14px;
-            padding: 10px;
-            display: inline-flex;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.4);
-          ">
-            <div style="${accentKeyStyle} width: 180px;">SPACE</div>
-          </div>
-        </div>
-
-        <!-- P -->
-        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <p style="${labelStyle}">Pause</p>
-          <div style="
-            background: #1a1a2e;
-            border-radius: 14px;
-            padding: 10px;
-            display: inline-flex;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.4);
-          ">
-            <div style="${keyStyle}">P</div>
-          </div>
-        </div>
-
-        <!-- ESC -->
-        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <p style="${labelStyle}">Quit</p>
-          <div style="
-            background: #1a1a2e;
-            border-radius: 14px;
-            padding: 10px;
-            display: inline-flex;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.4);
-          ">
-            <div style="${keyStyle} font-size: 11px;">ESC</div>
-          </div>
-        </div>
-      </div>
-
-      <p style="
-        color: #445;
-        font-family: 'Roboto Mono', monospace;
-        font-size: 14px;
-        margin: 0;
-        animation: blink 1.2s step-end infinite;
-      ">Press any key to start</p>
-
-      <style>
-        @keyframes blink {
-          50% { opacity: 0; }
-        }
-      </style>
-    </div>
-  `;
-
-  uploadScreen.style.cssText = `
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-    width: 100%;
-  `;
-
-  function dismiss() {
-    window.removeEventListener("keydown", dismiss);
-    uploadScreen.removeEventListener("click", dismiss);
-    onDone();
+  function preview() {
+    return portrait(
+      img,
+      offsetX / PREVIEW_SIZE,
+      offsetY / PREVIEW_SIZE,
+      (img.width * scale) / PREVIEW_SIZE,
+      (img.height * scale) / PREVIEW_SIZE,
+    );
   }
-  window.addEventListener("keydown", dismiss);
-  uploadScreen.addEventListener("click", dismiss);
+  document.getElementById("back")!.onclick = () => {
+    alignmentEvents.abort();
+    showUploadScreen();
+  };
+  document.getElementById("lock-in-btn")!.onclick = () => {
+    alignmentEvents.abort();
+    userUploadedImage = loadedImage = spriteImage(preview());
+    showUploadScreen();
+  };
 }
 
-let selectedSector: 1 | 2 = 1;
 function launchGame() {
   if (!loadedImage) return;
   uploadScreen.style.display = "none";
@@ -792,7 +497,7 @@ function launchGame() {
     loadedImage,
     () => launchGame(), // restart
     () => showUploadScreen(), // back to upload (ESC skips align screen)
-    selectedSector
+    1,
   );
 }
 
@@ -804,15 +509,12 @@ function bootBench(): boolean {
   const name = params.get("bench");
   if (!isSceneName(name)) return false;
   const seed = Number(params.get("seed") ?? 1) || 1;
-  const img = new Image();
-  img.onload = () => {
+  defaultSprite.then((img) => {
     uploadScreen.style.display = "none";
     canvas.style.display = "block";
-    img.dataset.pilot = "default";
     const start = () => startGame(img, start, start, 1, { name, seed });
     start();
-  };
-  img.src = `${import.meta.env.BASE_URL}default-head.png`;
+  });
   return true;
 }
 
