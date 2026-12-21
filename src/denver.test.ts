@@ -16,3 +16,13 @@ test("a frost bat wedge enters in three lanes and each bat scores only one kill"
   stepDenver(d, pilot, 520, 480, 61);
   assert.equal(d.units.includes(bat), false);
 });
+
+test("ornaments teach interception before introducing split, ice and homing attacks", () => {
+  const d = createDenver();
+  const launches = [2, 19, 52, 63].map((time) => stepDenver(d, pilot, 520, 480, time * 60).bombs[0]);
+  assert.deepEqual(launches.map((b) => b.kind), ["red", "split", "ice", "homing"]);
+  for (const b of launches) {
+    assert(b.dx < 0);
+    assert(Math.abs(Math.hypot(b.dx, b.dy) - 3) < 1e-6);
+  }
+});

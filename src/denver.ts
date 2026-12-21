@@ -51,6 +51,21 @@ export function hitDenverUnit(_d: Denver, u: DenverUnit, damage: number) {
   return true;
 }
 
+function direction(from: Point, to: Point) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const distance = Math.hypot(dx, dy);
+  return distance ? { dx: dx / distance, dy: dy / distance } : { dx: -1, dy: 0 };
+}
+
+// These fly in from outside the buildings. Start with single targets, then
+// stagger pairs close enough to catch both with one intercepted blast.
+const ornaments = new Map<number, Bomb["kind"]>([
+  [2, "red"], [5, "red"], [10, "red"], [11, "red"], [16, "red"],
+  [19, "split"], [26, "red"], [30, "split"], [39, "red"], [40, "red"],
+  [47, "split"], [52, "ice"], [57, "ice"], [63, "homing"], [68, "red"],
+  [69, "split"], [74, "homing"], [77, "ice"], [81, "split"], [84, "red"],
+]);
+
 function spawnWave(d: Denver, w: number, h: number, tick: number) {
   if ([1, 8, 14, 24, 35, 48, 60, 71, 79, 83].includes(tick / 60)) {
     const lane = tick % 120 === 0 ? 0.58 : 0.4;
@@ -60,9 +75,15 @@ function spawnWave(d: Denver, w: number, h: number, tick: number) {
   }
 }
 
-export function stepDenver(d: Denver, _player: Point, w: number, h: number, tick: number): Volley {
+export function stepDenver(d: Denver, player: Point, w: number, h: number, tick: number): Volley {
   const volley: Volley = { shots: [], bombs: [] };
   spawnWave(d, w, h, tick);
+  const kind = ornaments.get(tick / 60);
+  if (kind) {
+    const start = { x: w + 18, y: h * (Math.floor(tick / 120) % 2 ? 0.4 : 0.61) };
+    const { dx, dy } = direction(start, player);
+    volley.bombs.push({ ...start, dx: dx * 3, dy: dy * 3, kind });
+  }
   for (const u of d.units) {
     if (u.hp <= 0) continue;
     rememberPosition(u);
