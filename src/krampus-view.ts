@@ -1,6 +1,6 @@
 import type { Boss } from "./boss";
 import { chainSwing, fanAngles, krampusPhase } from "./krampus";
-import { armor, chest, engine, helmet, ring, sleigh } from "./krampus-sprites-view";
+import { armor, chest, engine, helmet, ring, sleigh, wing } from "./krampus-sprites-view";
 import { renderX, renderY } from "./motion";
 import { CANVAS_H, CANVAS_W } from "./types";
 import { reducedMotion } from "./flatirons-view";
@@ -93,6 +93,42 @@ function drawSleigh(c: Context, b: Boss, tick: number) {
   }
 }
 
+function flight(c: Context, b: Boss, tick: number) {
+  const age = Math.max(0, b.tick - (b.coreStart ?? b.tick));
+  const deploy = reducedMotion.matches ? 1 : Math.min(1, age / 30);
+  // The hull drops away while the wings unfurl.
+  if (deploy < 1) {
+    c.save();
+    c.globalAlpha *= 1 - deploy;
+    c.drawImage(sleigh, -38, 7 + Math.round(deploy * deploy * 85));
+    c.restore();
+  }
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    const lift = Math.round(6 * Math.sin(tick * 0.05));
+    c.drawImage(wing, 12, -24 + lift, 30 * deploy, 34 - lift);
+    const surge = Math.round(2 * Math.sin(tick * 0.11));
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = i < 2 ? armor.M : i < 4 ? armor.T : armor.W;
+      c.fillRect(6 + i, 14, 12 - 2 * i, 8 + i + surge);
+    }
+    if (side > 0 || !b.chain) {
+      for (let i = 0; i < 10; i++) {
+        const x = 17 + Math.round(i * 0.4 * Math.sin(tick * 0.04 + i * 0.16));
+        const y = 3 + i * 3;
+        c.fillStyle = armor.S;
+        c.fillRect(x - 2, y, 5, 5);
+        c.fillStyle = i % 2 === 0 ? armor.L : armor.C;
+        c.fillRect(x - 1, y + 1, 3, 3);
+        c.fillStyle = armor.S;
+        c.fillRect(x, y + 2, 1, 1);
+      }
+    }
+    c.restore();
+  }
+}
+
 function warnings(c: Context, b: Boss, phase: number) {
   c.save();
   for (const p of b.parts) {
@@ -162,6 +198,7 @@ export function drawKrampus(c: Context, b: Boss) {
   c.scale(pixel, pixel);
   glow(c, 0, -10, 37, phase === 3 ? armor.F : armor.T);
   if (phase === 1) drawSleigh(c, b, tick);
+  else flight(c, b, tick);
   c.drawImage(chest, -22, -11);
   c.drawImage(helmet, -24, -45);
   for (const side of [-1, 1]) glow(c, side * 7, -20, 6, armor.F);
