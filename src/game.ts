@@ -577,7 +577,7 @@ function renderGame() {
     if (finale) ctx.globalAlpha = Math.max(0, 1 - finale * 5);
   } else if (boss) drawBoss(ctx, boss);
   drawPlayer(ctx, sim);
-  if (damageImmunity > 0) {
+  if (damageImmunity > 0 && !finale) {
     ctx.save();
     ctx.strokeStyle = "#8ef";
     ctx.globalAlpha = 0.45 + 0.35 * Math.sin(damageImmunity);
