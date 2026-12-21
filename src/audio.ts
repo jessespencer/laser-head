@@ -284,6 +284,26 @@ function winterBeat(step: number, delay: number, boss: boolean, finale: boolean)
   if (finale) voice(music, "sine", f * 3, f * 3, 0.45, 0.2, delay);
 }
 
+// Offbeat bells over a galloping bass. The same rhythm turns into a
+// lower, faster chase theme when the Yeti comes over the ridge.
+function downhillBeat(step: number, delay: number, chase: boolean) {
+  const bar = Math.floor(beat / 16) % 4;
+  const root = (chase ? [55, 55, 43.65, 41.2] : [65.41, 49, 55, 43.65])[bar];
+  const third = chase || bar === 2 ? 3 : 4;
+  if (step % 2 === 0) {
+    const bass = root * (step % 8 === 6 ? 2 : 1);
+    voice(music, "triangle", bass, bass, 0.18, 0.64, delay);
+  }
+  if (step % 4 === 0) voice(music, "sine", 142, 37, 0.16, 0.68, delay);
+  if (step % 8 === 4) voice(music, "noise", 2200, 480, 0.14, 0.38, delay);
+  if (step % 4 === 2 || (chase && step % 2)) voice(music, "noise", 7400, 3900, 0.06, 0.19, delay);
+  const melody = [0, -1, 7, 12, -1, -1, third, -1, 7, 12, -1, 12 + third, -1, -1, 7, -1];
+  if (melody[step] < 0) return;
+  const note = root * (chase ? 2 : 4) * 2 ** (melody[step] / 12);
+  voice(music, "square", note, note, 0.13, 0.095, delay);
+  voice(music, "sine", note * 2, note * 2, 0.28, 0.14, delay + 0.05);
+}
+
 // Schedule sixteenths against the audio clock, never against display FPS.
 // Skip missed beats after suspending the tab instead of playing a backlog.
 export function scoreMusic(sector: number, boss: boolean, combo: number, finale = false) {
@@ -293,6 +313,12 @@ export function scoreMusic(sector: number, boss: boolean, combo: number, finale 
   while (nextBeat < now + 0.09) {
     const delay = nextBeat - now,
       step = beat % 16;
+    if (sector === 5) {
+      downhillBeat(step, delay, boss);
+      beat++;
+      nextBeat += 15 / (boss ? 168 : 146);
+      continue;
+    }
     if (sector === 4 && !boss) {
       const root = [73.42, 98, 87.31, 65.41][Math.floor(beat / 16) % 4];
       if (!(step % 2)) voice(music, "triangle", root, root, 0.17, 0.7, delay);
