@@ -20,6 +20,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 - **Smart bomb** — start with one bomb. Launch it ahead of you and let it burst automatically, or press X again for a closer blast. Its expanding circle destroys enemies, cancels shots and damages exposed boss parts. Eight kills recharge it. Boss hits also build charge.
 - **Heart drops** — while hurt, destroy five enemies to uncover a heart, then fly into it to recover one of your eight hearts. Regular drops have a ten-second cooldown. Destroying a boss weapon can also reveal a heart. Weapon cores drop independently.
 - **Arcade soundtrack** — synthesized drums, bass and lead lines respond to combos, sector changes and boss fights. Music and effects have separate switches.
+- **Cabinet themes** — cycle System, Light and Dark from the title screen. Theme and audio settings persist locally.
 - **Mountain enemies** — dodge fireflies and crystal bats, detonate geode mines, and watch the stone sentinels and crystal golems light up before they fire.
 - **Combo System** — consecutive kills build a multiplier up to 8x
 - **Tiered Power-Ups** — cores are hidden in the wreckage of the enemies that shoot back: destroy a shooter and it may leave one behind. They climb a two-tier ladder: Overdrive (amber, ~9s of the full-rate laser) and Plasma (cyan, ~7s of faster cyan bolts). Each core offers the rung above the best you have reached this run, and a lower tier never downgrades an active higher one

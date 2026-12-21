@@ -105,6 +105,146 @@ button.primary:hover {
 button.primary:active {
   transform: translateY(3px);
 }
+#upload-screen {
+  height: 100dvh;
+  overflow: auto;
+  display: grid;
+  justify-items: center;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+}
+.cabinet {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(var(--sky), var(--horizon) 69%, var(--afterglow));
+  width: 100%;
+  min-height: max(570px, 100dvh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(18px, env(safe-area-inset-top)) clamp(12px, 2.5vw, 44px) max(20px, env(safe-area-inset-bottom));
+}
+header,
+nav,
+footer,
+.actions,
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+header {
+  width: 100%;
+  justify-content: space-between;
+}
+header button {
+  font-size: 12px;
+}
+#scores {
+  color: var(--accent);
+}
+#theme {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}
+#theme svg,
+.actions svg {
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+#theme svg {
+  width: 24px;
+  height: 24px;
+}
+#theme [role="tooltip"] {
+  position: absolute;
+  right: -2px;
+  top: calc(100% + 12px);
+  white-space: nowrap;
+  padding: 8px 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--edge);
+  box-shadow: 0 3px var(--shadow);
+  pointer-events: none;
+  visibility: hidden;
+}
+#theme:is(:hover, :focus-visible):not([data-dismissed]) [role="tooltip"] {
+  visibility: visible;
+  transition: visibility 0s 350ms;
+}
+.stage {
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+}
+.scene {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1%;
+  width: min(92vw, 150vh, 1180px);
+  margin: 0 0 clamp(24px, 5vh, 56px);
+}
+.scene picture {
+  width: 14%;
+}
+.pilot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.pilot:not([src^="data:"]) {
+  image-rendering: auto;
+}
+#logo {
+  width: 85%;
+}
+.actions {
+  flex-direction: column;
+  gap: 16px;
+  width: min(300px, 87vw);
+}
+.actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 12px;
+  font-size: 18px;
+}
+.actions svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+footer {
+  background: var(--surface);
+  padding: 10px 16px;
+  gap: 24px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: bold;
+}
+footer span {
+  white-space: nowrap;
+}
+kbd {
+  color: var(--accent);
+  font-size: 13px;
+}
 dialog,
 .panel {
   background: var(--surface);
@@ -161,6 +301,86 @@ dialog button {
 progress {
   width: 100%;
   accent-color: var(--edge);
+}
+@media (min-width: 741px) and (min-height: 571px) {
+  .actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: min(78vw, 550px);
+  }
+  .actions:has(#swap) {
+    width: min(95%, 800px);
+  }
+  .actions:has(#swap) button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 740px) {
+  header button {
+    padding: 6px;
+    font-size: 10px;
+  }
+  nav,
+  header {
+    gap: 5px;
+  }
+  footer {
+    gap: 8px 16px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  kbd {
+    font-size: 11px;
+  }
+  .scene {
+    width: min(100%, 150vh);
+  }
+}
+@media (max-width: 480px) {
+  header {
+    flex-direction: column-reverse;
+    gap: 12px;
+  }
+  nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #scores {
+    font-size: 12px;
+  }
+  #theme [role="tooltip"] {
+    top: calc(100% + 68px);
+  }
+  .actions {
+    width: min(270px, 88vw);
+  }
+}
+@media (max-width: 340px) {
+  .actions button {
+    font-size: 16px;
+  }
+}
+@media (max-height: 570px) and (min-width: 481px) {
+  .cabinet {
+    min-height: 355px;
+    padding-block: 6px;
+  }
+  .actions {
+    flex-direction: row;
+    width: auto;
+  }
+  .actions button {
+    width: auto;
+    font-size: 13px;
+  }
+  .scene {
+    width: min(96%, 152vh);
+    margin-bottom: 3vh;
+  }
+  footer {
+    padding: 4px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
