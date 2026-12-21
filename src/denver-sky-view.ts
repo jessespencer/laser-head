@@ -72,22 +72,26 @@ export function winterSky(p: Palette, w: number, h: number) {
     }
   }
   const base = h * 0.64;
-  for (let x = -60; x < w + 45; x += 57) {
-    const top = base - 31 - round(fxRandom() * 44);
-    let drift = 0;
-    for (let y = 0; y < 96; y++) {
-      drift += fxRandom() * 2 - 1;
-      const span = round(y * 1.25 + fxRandom() * 3), ridge = x - y * 0.22 + drift;
-      rect(c, p.ridge, x - span, top + y, span * 2, 2);
-      rect(c, p.crag, x - span, top + y, round(span + ridge - x), 2);
-      if (y < 34) {
-        const r = Math.min(span, round((34 - y) * fxRandom()));
-        rect(c, p.peak, x - span, top + y, r);
-        rect(c, p.peak, ridge, top + y, round(r * 0.45));
+  // Offset successive peaks and carve broken snowfields down the west face.
+  for (let x = -35; x < w + 40; x += round(42 + fxRandom() * 65)) {
+    const top = round(base - 32 - fxRandom() * 51);
+    let left = x - 1, right = x + 1, ridge = x;
+    const slope = 0.82 + fxRandom() * 0.7;
+    for (let y = 0; y < 109; y++) {
+      left -= round(slope * 3 * fxRandom());
+      right += round(3 * fxRandom());
+      ridge += round(fxRandom() * 3 - 1.65);
+      ridge = Math.max(left, Math.min(right, ridge));
+      rect(c, p.ridge, left, top + y, right - left);
+      rect(c, p.crag, left, top + y, ridge - left);
+      if (y < 33) {
+        const r = round(Math.min(ridge - left, (33 - y) * (0.35 + 0.52 * fxRandom())));
+        rect(c, p.peak, left, top + y, r);
+        rect(c, p.peak, ridge, top + y, Math.min(right - ridge, round(r * 0.3)));
       }
     }
   }
-  rect(c, p.ridge, 0, base + 56, w, h);
+  rect(c, p.ridge, 0, base + 20, w, h);
   return c.canvas;
 }
 

@@ -125,6 +125,7 @@ export function makeBlock(index: number) {
     }
     garland(c, lights, j * 80, ground - 29 - floors * 18, 79, 6);
   }
+  if (index === 2) rect(c, ink, blockWidth - 2, 55, 2, 75);
   if (index === 0) coors(c, lights);
   if (index === 1) union(c, lights);
   if (index === 3) {
