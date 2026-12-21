@@ -231,7 +231,7 @@ function handleFile(file: File) {
       const crop = document.createElement("button");
       crop.className = "primary";
       crop.textContent = "Crop original";
-      crop.onclick = () => showAlignScreen(img);
+      crop.onclick = () => showAlignScreen(img, true);
       const retry = document.createElement("button");
       retry.textContent = "Retry";
       retry.onclick = () => handleFile(file);
@@ -249,7 +249,7 @@ function handleFile(file: File) {
 
 const PREVIEW_SIZE = 300;
 
-function showAlignScreen(img: HTMLImageElement) {
+function showAlignScreen(img: HTMLImageElement, manual = false) {
   canvas.style.display = "none";
   // Initial scale: fit the smaller dimension to the preview
   const minDim = Math.min(img.width, img.height);
@@ -260,7 +260,7 @@ function showAlignScreen(img: HTMLImageElement) {
   uploadScreen.innerHTML = `
     <section class="panel portrait-editor">
       <h2>Shape your pilot</h2>
-      <p>Drag your eyes onto the targets, then trim the shoulders.</p>
+      <p>Drag your eyes onto the targets. ${manual ? "Use roundness to trim all sides." : "Trim the shoulders below."}</p>
       <canvas id="align-canvas" width="300" height="300"></canvas>
       <label>Zoom <input id="zoom" type="range" min="-100" max="200" value="0"></label>
       <label>Chin line <input id="chin" type="range" min="65" max="100" value="84"></label>
@@ -395,7 +395,7 @@ function showAlignScreen(img: HTMLImageElement) {
       offsetY / PREVIEW_SIZE,
       (img.width * scale) / PREVIEW_SIZE,
       (img.height * scale) / PREVIEW_SIZE,
-      { chin: chin.valueAsNumber, roundness: roundness.valueAsNumber },
+      { chin: chin.valueAsNumber, roundness: roundness.valueAsNumber, manual },
     );
   }
   document.getElementById("back")!.onclick = () => {

@@ -36,3 +36,14 @@ test("a straight cut can also keep the entire original silhouette", () => {
     assert.equal(data[alpha(col, 33)], 0);
   }
 });
+
+test("manual fallback rounds the background above the eyes and can be turned off", () => {
+  const data = new Uint8ClampedArray(size * size * 4).fill(255);
+  trimPortrait(data, size, { chin: 100, roundness: 0, manual: true });
+  assert.ok(data.every((value) => value === 255));
+  trimPortrait(data, size, { chin: 84, roundness: 90, manual: true });
+  assert.equal(data[alpha(4, 4)], 0);
+  assert.equal(data[alpha(22, 4)], 255);
+  assert.equal(data[alpha(16, 22)], 255);
+  assert.equal(data[alpha(27, 22)], 255);
+});
