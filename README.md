@@ -15,8 +15,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 
 ## Features
 
-- **Custom Avatars** — upload a photo with automatic ML-based background removal, or use the default head
-- **Eye Alignment Tool** — pan and zoom to position your eyes for accurate laser origin
+- **Pixel portraits** — use the default head or upload a photo. Background removal runs in your browser, then a 32-color palette turns the crop into a 44×44 sprite. Drag and zoom to line up your eyes before locking it in.
 - **Two sectors** — destroy the Flatiron Titan’s claws and core to reach Helioforge with up to two hearts restored. Detonate fuel tanks, collect spread fire and repairs from supply ships, and break the reactor’s four cooling nodes.
 - **Smart bomb** — start with one bomb. Launch it ahead of you and let it burst automatically, or press X again for a closer blast. Its expanding circle destroys enemies, cancels shots and damages exposed boss parts. Eight kills recharge it. Boss hits also build charge.
 - **Heart drops** — while hurt, destroy five enemies to uncover a heart, then fly into it to recover one of your eight hearts. Regular drops have a ten-second cooldown. Destroying a boss weapon can also reveal a heart. Weapon cores drop independently.

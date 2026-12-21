@@ -1,6 +1,6 @@
+import { portrait, spriteImage } from "./avatar-view";
 import { startGame } from "./game";
 import { isSceneName } from "./stress";
-import { PLAYER_SIZE } from "./types";
 import {
   getPlayerToken,
   fetchTop,
@@ -309,9 +309,10 @@ function showUploadScreen() {
     selectedSector = 1;
     const img = new Image();
     img.onload = () => {
-      img.dataset.pilot = "default";
-      loadedImage = img;
-      showControlsScreen(() => launchGame());
+      const sprite = spriteImage(portrait(img));
+      sprite.dataset.pilot = "default";
+      loadedImage = sprite;
+      sprite.onload = () => showControlsScreen(() => launchGame());
     };
     img.src = `${import.meta.env.BASE_URL}default-head.png`;
   };
@@ -618,7 +619,7 @@ function showAlignScreen(img: HTMLImageElement) {
   // ── Lock in ──
 
   document.getElementById("lock-in-btn")!.addEventListener("click", () => {
-    const cropped = cropImage(img, offsetX, offsetY, scale);
+    const cropped = spriteImage(portrait(img, offsetX / PREVIEW_SIZE, offsetY / PREVIEW_SIZE, img.width * scale / PREVIEW_SIZE, img.height * scale / PREVIEW_SIZE));
     cropped.onload = () => {
       alignmentEvents.abort();
       loadedImage = cropped;
@@ -626,33 +627,6 @@ function showAlignScreen(img: HTMLImageElement) {
       showControlsScreen(() => launchGame());
     };
   });
-}
-
-function cropImage(
-  img: HTMLImageElement,
-  offsetX: number,
-  offsetY: number,
-  scale: number
-): HTMLImageElement {
-  const cropCanvas = document.createElement("canvas");
-  cropCanvas.width = PLAYER_SIZE;
-  cropCanvas.height = PLAYER_SIZE;
-  const ctx = cropCanvas.getContext("2d")!;
-
-  // Map the preview-space transform to the crop canvas
-  // The preview is PREVIEW_SIZE x PREVIEW_SIZE, crop is PLAYER_SIZE x PLAYER_SIZE
-  const ratio = PLAYER_SIZE / PREVIEW_SIZE;
-  ctx.drawImage(
-    img,
-    offsetX * ratio,
-    offsetY * ratio,
-    img.width * scale * ratio,
-    img.height * scale * ratio
-  );
-
-  const result = new Image();
-  result.src = cropCanvas.toDataURL();
-  return result;
 }
 
 function showControlsScreen(onDone: () => void) {
