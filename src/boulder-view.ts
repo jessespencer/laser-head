@@ -118,6 +118,59 @@ function shop(c: Context, p: Palette, x: number, w: number, floors: number, styl
   }
 }
 
+// Pearl Street's courthouse tower and a vertical theater marquee. The letters
+// sit on the same grid as the brickwork, independent of font load timing.
+function courthouse(c: Context, p: Palette, x: number) {
+  block(c, p.ink, x - 34, 60, 68, 80);
+  for (let tier = 0; tier < 4; tier++) {
+    const half = 31 - tier * 7;
+    const y = 60 - tier * 10;
+    block(c, p.trim[4], x - half, y, half * 2, 11);
+    block(c, p.brick[4], x + half - 4, y, 4, 11);
+    block(c, p.glass[1], x - half, y, half * 2, 1);
+    block(c, p.rooftops, x - half, y + 2, half * 2, 2);
+  }
+  block(c, p.ink, x - 30, 71, 60, 69);
+  for (let i = -27; i <= 27; i += 9) {
+    block(c, p.trim[4], x + i - 2, 71, 4, 69);
+    block(c, p.brick[4], x + i, 71, 2, 69);
+    if (i < 27) {
+      for (let y = 74; y < 138; y += 13) block(c, p.glass[1], x + i + 3, y, 3, 9);
+    }
+  }
+  block(c, p.ink, x - 1, 18, 2, 12);
+  for (let i = -6; i <= 6; i++) {
+    const r = Math.round(Math.sqrt(40 - i * i));
+    block(c, p.ink, x - r - 1, 51 + i, 2 * r + 3, 1);
+    block(c, p.glass[0], x - r, 51 + i, 2 * r + 1, 1);
+  }
+  block(c, p.ink, x, 47, 1, 5);
+  block(c, p.ink, x, 51, 4, 1);
+}
+
+function theater(c: Context, p: Palette, x: number) {
+  const letters = ["65756", "25552", "55557", "44447", "65556", "74647", "65655"];
+  const neon = "#ff9c8e";
+  block(c, p.ink, x - 8, 32, 16, 87);
+  block(c, p.awning[0], x - 6, 36, 12, 81);
+  for (const dx of [-6, 5]) block(c, neon, x + dx, 36, 1, 81);
+  for (let i = 0; i < letters.length; i++) {
+    for (let row = 0; row < 5; row++) {
+      for (let col = 0; col < 3; col++) {
+        if (Number(letters[i][row]) & (4 >> col)) {
+          block(c, neon, x - 3 + col * 2, 37 + i * 11 + row * 2, 2, 2);
+        }
+      }
+    }
+  }
+  block(c, p.ink, x - 31, 114, 62, 11);
+  block(c, p.glass[0], x - 29, 117, 58, 5);
+  for (let i = -27; i <= 27; i += 3) {
+    block(c, neon, x + i, 115, 1, 1);
+    block(c, p.brick[4], x + i, 119, 2, 1);
+  }
+}
+
 function street(p: Palette) {
   const c = strip();
   block(c, p.ink, 0, pavement, width, height - pavement);
@@ -129,6 +182,9 @@ function street(p: Palette) {
     shop(c, p, x, widths[i], floors[i], (i * 3) % p.brick.length);
     x += widths[i];
   }
+  theater(c, p, 97);
+  courthouse(c, p, 593);
+  theater(c, p, 1007);
   return c.canvas;
 }
 
