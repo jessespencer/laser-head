@@ -95,6 +95,9 @@ export function spawnReindeer(d: Denver, w: number, h: number) {
 }
 
 function spawnWave(d: Denver, w: number, h: number, tick: number) {
+  if ([7, 29, 40, 62, 85].includes(tick / 60)) {
+    add(d, "depot", w + 38, 0.76, h).reward = "heart";
+  }
   if ([25, 41, 59, 74].includes(tick / 60)) {
     // The low, exposed generator enters first. Both shielded guns sit
     // above it so a horizontal shot can always reach the power source.
@@ -138,7 +141,7 @@ function battery(u: DenverUnit, player: Point, last: Point, w: number, h: number
   u.x -= speed;
   u.y = u.lane * h;
   u.charge = 0;
-  if (u.kind === "fuel" || u.kind === "generator" || u.disabled) return;
+  if (u.kind === "fuel" || u.kind === "generator" || u.kind === "depot" || u.disabled) return;
   if (u.x > w - 42 || u.x < 96) return;
   const time = u.clock++ % 164;
   if (time === 0) u.aim = u.kind === "mortar" ? arc(u, player, last, speed) : direction(u, player);

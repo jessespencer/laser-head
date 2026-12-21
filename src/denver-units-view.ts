@@ -29,6 +29,12 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
+const depot = sprite([
+  "....WWWW", "...WIIIL", "..WIYGGG", ".WIYRSSS", "WIYRARRR",
+  "ILGGGGGG", "LMGMSSSS", "MLGSRRSS", "LLGRWRRR", "MLGRRRRR", "LLGSRRRA",
+  "MLGSSARA", "LLGSSSAA", "MMGSSSSS", "MMYYYYYY", "SSSSSSSS",
+].map(mirror));
+
 const dynamo = sprite([
   ".....WWII.....",
   ".LL..CLLC..LL.",
@@ -125,6 +131,7 @@ const base = sprite([
 
 function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
   if (u.kind !== "tank") c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind === "depot") c.drawImage(depot, -36, -36, 72, 72);
   if (u.kind === "generator") c.drawImage(dynamo, -32, -32, 64, 64);
   if (u.kind === "fuel") c.drawImage(fuel, -22, -28, 44, 60);
   if (u.kind === "factory") {

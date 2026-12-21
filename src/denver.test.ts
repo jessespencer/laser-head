@@ -135,3 +135,11 @@ test("destroying a generator drops both shields and cancels attacks already char
   }
   assert.equal(hitDenverUnit(d, gun, 8), true);
 });
+
+test("armored depots provide late repairs before the final boss", () => {
+  const d = createDenver();
+  stepDenver(d, pilot, 520, 480, 85 * 60);
+  assert.equal(d.units[0].kind, "depot");
+  assert.equal(d.units[0].reward, "heart");
+  assert(d.units[0].hp > 1);
+});
