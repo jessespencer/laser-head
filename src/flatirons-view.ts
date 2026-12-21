@@ -813,7 +813,8 @@ export function drawNightRange(c: Context, width: number, height: number, tick: 
   const moon = Math.round(Math.min(width * 0.47, height * 0.42));
   c.save();
   c.imageSmoothingEnabled = false;
-  c.drawImage(scene.night, left, 0, span, height);
+  // Cool the band of sunset glow that usually hides behind the closer peaks.
+  c.drawImage(scene.night, left, 0, span, Math.round(height * 1.28));
   c.drawImage(scene.moon, Math.round(width * 0.24 - moon / 2), Math.round(height * 0.28 - moon / 2), moon, moon);
   c.globalAlpha = 0.18;
   const cloudX = -Math.round(((time * 0.025 * span) / W) % span);
@@ -821,6 +822,15 @@ export function drawNightRange(c: Context, width: number, height: number, tick: 
   c.drawImage(scene.clouds, cloudX + span, 0, span, height);
   c.globalAlpha = 1;
   c.drawImage(scene.ridge.night, left - extension, height - terrain, span + extension, terrain);
+  // Two speeds separate the wooded foothills from the rooftops. Use
+  // the same cached pines as the first sector, with the meadows cropped.
+  for (let i = 0; i < 2; i++) {
+    const forest = scene.layers[i + 1].night;
+    const offset = -Math.round(((time * (i ? 0.36 : 0.12) * span) / W) % span);
+    const top = Math.round(height * (i ? 0.77 : 0.69) - terrain * (i ? 0.825 : 0.74));
+    c.drawImage(forest, offset, top, span, terrain);
+    c.drawImage(forest, offset + span, top, span, terrain);
+  }
   c.fillStyle = scene.p.veil;
   c.fillRect(0, 0, width, height);
   c.restore();
