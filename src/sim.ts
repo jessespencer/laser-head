@@ -1,12 +1,34 @@
-import { createRefinery, stepRefinery, hitFacility, collectRefineryPickup, REFINERY_BOSS_TICK, type Refinery } from "./refinery";
+import {
+  createRefinery,
+  stepRefinery,
+  hitFacility,
+  collectRefineryPickup,
+  REFINERY_BOSS_TICK,
+  type Refinery,
+} from "./refinery";
 import { playSound } from "./audio";
-import { createBoss, stepBoss, createRefineryBoss, stepRefineryBoss, damageBossPart, BOSS_ARRIVAL_TICK, type Boss } from "./boss";
+import {
+  createBoss,
+  stepBoss,
+  createRefineryBoss,
+  stepRefineryBoss,
+  damageBossPart,
+  BOSS_ARRIVAL_TICK,
+  type Boss,
+} from "./boss";
 import { resolveBlast } from "./blast";
-import { spawnEnemyShot, clearEnemyShots, updateEnemyShots, enemyShotHits } from "./enemy-shots";
+import {
+  clearShotsInRadius,
+  spawnEnemyShot,
+  clearEnemyShots,
+  updateEnemyShots,
+  enemyShotHits,
+} from "./enemy-shots";
 import { combatPace, encounterKind, WAVE_NAMES } from "./formations";
 import { shotHits, rememberPosition } from "./motion";
 import { random, fxRandom } from "./rng";
 import {
+  type Laser,
   type GameState,
   type Player,
   CANVAS_W,
@@ -33,7 +55,16 @@ import {
   updateShake,
 } from "./effects";
 import { createPlayer, updatePlayer, getEyePositions } from "./player";
-import { spawnLaser, updateLasers, getLasers, clearLasers, spawnUltraLaser, updateUltraLasers, getUltraLasers, clearUltraLasers } from "./laser";
+import {
+  spawnLaser,
+  updateLasers,
+  getLasers,
+  clearLasers,
+  spawnUltraLaser,
+  updateUltraLasers,
+  getUltraLasers,
+  clearUltraLasers,
+} from "./laser";
 import {
   setCombatAggression,
   spawnWave,
@@ -64,15 +95,43 @@ export interface SimInput {
   keys: Set<string>;
   /** A fire tap since the last tick, so a quick press between ticks still shoots. */
   fireRequested: boolean;
+  bombRequested?: boolean;
 }
 
-export interface Notice { x: number; y: number; life: number; text: string }
+export interface Notice {
+  x: number;
+  y: number;
+  life: number;
+  text: string;
+}
 
 export const BOSS_DEATH_TICKS = 90;
 export const TRANSITION_TICKS = 150;
+export const BOMB_CAPACITY = 8;
 export const MAX_HEARTS = 8;
+export const FUSE_TICKS = 22;
+export const BLAST_TICKS = 26;
+export const FADE_TICKS = 10;
+
+export interface Detonator {
+  x: number;
+  y: number;
+  speed: number;
+  fuse: number;
+  age: number;
+  radius: number;
+  maxRadius: number;
+  hit: Set<object>;
+  points: number;
+}
+
+export function bombReady(sim: Sim) {
+  return !sim.stageCleared && (sim.bomb ? sim.bomb.fuse > 0 : sim.bombCharge === BOMB_CAPACITY);
+}
 
 export interface Sim {
+  bombCharge: number;
+  bomb: Detonator | null;
   flash: number;
   state: GameState;
   player: Player;
@@ -101,11 +160,13 @@ export interface Sim {
  * set the canvas size (and any RNG seed) before calling. */
 export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1, defaultHead = true): Sim {
   const sim: Sim = {
-    flash: 0,
     player: createPlayer(image),
+    bombCharge: BOMB_CAPACITY,
+    bomb: null,
+    flash: 0,
     state: {
       score: 0,
-      lives: 8,
+      lives: MAX_HEARTS,
       combo: 0,
       multiplier: 1,
       comboTimer: 0,
@@ -163,9 +224,16 @@ function recordKill(sim: Sim, basePoints: number, killCount: number) {
   state.score += basePoints * state.multiplier;
   state.difficulty = Math.floor(state.score / DIFFICULTY_INTERVAL);
 
+  chargeBomb(sim, killCount);
   playSound("kill", state.multiplier);
   state.kills += killCount;
   if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+}
+
+function chargeBomb(sim: Sim, amount: number) {
+  if (sim.bomb || sim.bombCharge >= BOMB_CAPACITY) return;
+  sim.bombCharge = Math.min(BOMB_CAPACITY, sim.bombCharge + amount);
+  if (sim.bombCharge === BOMB_CAPACITY) playSound("ready");
 }
 
 /** Advance the run by one tick. Sets `state.gameOver` when the run ends; the
@@ -175,10 +243,15 @@ export function stepSim(sim: Sim, input: SimInput) {
   const keys = input.keys;
   if (sim.damageImmunity > 0) sim.damageImmunity--;
   state.frame++;
+  const activate = input.bombRequested;
+  input.bombRequested = false;
   if (sim.flash > 0) sim.flash--;
   if (sim.transition > 0) {
     input.fireRequested = false;
-    updateStarfield(); updateParticles(); updateBlastRings(); updateShake();
+    updateStarfield();
+    updateParticles();
+    updateBlastRings();
+    updateShake();
     if (--sim.transition === 0) beginRefinery(sim);
     return;
   }
@@ -192,7 +265,7 @@ export function stepSim(sim: Sim, input: SimInput) {
 
   // Alternate coordinated formations with independently arriving raiders.
   if (sim.waveBanner > 0) sim.waveBanner--;
-  sim.chainNotices = sim.chainNotices.filter(n => --n.life > 0);
+  sim.chainNotices = sim.chainNotices.filter((n) => --n.life > 0);
   if (!sim.boss && sim.sectorFrame >= (sim.sector === 1 ? BOSS_ARRIVAL_TICK : REFINERY_BOSS_TICK)) {
     sim.boss = sim.sector === 1 ? createBoss(CANVAS_W, CANVAS_H) : createRefineryBoss(CANVAS_W, CANVAS_H);
     sim.refinery.units = [];
@@ -202,20 +275,27 @@ export function stepSim(sim: Sim, input: SimInput) {
     const caught = getEnemies();
     if (caught.length > 0) {
       for (const e of caught) spawnExplosion(e.x, e.y, ENEMY_TYPES[e.type].color);
-      recordKill(sim, caught.reduce((sum, e) => sum + ENEMY_TYPES[e.type].points, 0), caught.length);
+      recordKill(
+        sim,
+        caught.reduce((sum, e) => sum + ENEMY_TYPES[e.type].points, 0),
+        caught.length,
+      );
       spawnBlastRing(sim.boss.x, sim.boss.y, CANVAS_W * 1.2);
       triggerShake(30);
       playSound("blast");
     }
-    clearEnemies(); clearEnemyShots();
-    sim.randomRemaining = 0; sim.waveBanner = 0;
+    clearEnemies();
+    clearEnemyShots();
+    sim.randomRemaining = 0;
+    sim.waveBanner = 0;
     playSound("warning");
   }
   const boss = sim.boss;
   if (boss) {
     rememberPosition(boss);
     for (const part of boss.parts) rememberPosition(part);
-    for (const shot of (sim.sector === 1 ? stepBoss : stepRefineryBoss)(boss, player, CANVAS_W, CANVAS_H)) spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy);
+    for (const shot of (sim.sector === 1 ? stepBoss : stepRefineryBoss)(boss, player, CANVAS_W, CANVAS_H))
+      spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy);
     if (boss.dead && boss.deathTicks % 15 === 0 && boss.deathTicks < BOSS_DEATH_TICKS) {
       spawnBombExplosion(boss.x + (fxRandom() - 0.5) * 100, boss.y + (fxRandom() - 0.5) * 170);
       playSound("blast");
@@ -237,7 +317,12 @@ export function stepSim(sim: Sim, input: SimInput) {
     sim.randomRemaining--;
     sim.randomTimer = Math.max(18, Math.round((30 + random() * 24) / pace));
   }
-  if (sim.sector === 1 && !boss && sim.randomRemaining === 0 && !getEnemies().some(e => e.type !== "bomb")) {
+  if (
+    sim.sector === 1 &&
+    !boss &&
+    sim.randomRemaining === 0 &&
+    !getEnemies().some((e) => e.type !== "bomb")
+  ) {
     if (--sim.waveRest <= 0) {
       sim.waveNumber++;
       if (encounterKind(sim.waveNumber) === "formation") {
@@ -258,28 +343,48 @@ export function stepSim(sim: Sim, input: SimInput) {
     const refinery = sim.refinery;
     for (const u of refinery.units) rememberPosition(u);
     const result = stepRefinery(refinery, player, CANVAS_W, CANVAS_H);
-    for (const shot of result.shots) spawnEnemyShot(shot.x,shot.y,shot.dx,shot.dy);
+    for (const shot of result.shots) spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy);
     for (const blast of result.blasts) {
-      spawnBombExplosion(blast.x,blast.y);spawnBlastRing(blast.x,blast.y,165);triggerShake(10);playSound('blast');
-      const victims=getEnemies().filter(e=>e.type!=='bomb'&&Math.hypot(e.x-blast.x,e.y-blast.y)<165);
-      for(const e of victims){spawnExplosion(e.x,e.y,'#ffd08a');recordKill(sim,ENEMY_TYPES[e.type].points,1);removeEnemy(getEnemies().indexOf(e));}
+      spawnBombExplosion(blast.x, blast.y);
+      spawnBlastRing(blast.x, blast.y, 165);
+      triggerShake(10);
+      playSound("blast");
+      const victims = getEnemies().filter(
+        (e) => e.type !== "bomb" && Math.hypot(e.x - blast.x, e.y - blast.y) < 165,
+      );
+      for (const e of victims) {
+        spawnExplosion(e.x, e.y, "#ffd08a");
+        recordKill(sim, ENEMY_TYPES[e.type].points, 1);
+        removeEnemy(getEnemies().indexOf(e));
+      }
     }
-    for (const u of result.destroyed) { recordKill(sim,u.kind==='fuel'?200:u.kind==='carrier'?700:500,1);spawnExplosion(u.x,u.y,'#ffca79'); }
-    if (sim.sectorFrame < 65*60 && sim.sectorFrame%480===180) {
-      spawnWave(1+Math.floor(sim.sectorFrame/480),1.1);
+    for (const u of result.destroyed) {
+      recordKill(sim, u.kind === "fuel" ? 200 : u.kind === "carrier" ? 700 : 500, 1);
+      spawnExplosion(u.x, u.y, "#ffca79");
     }
-    if (sim.sectorFrame===35*60 || sim.sectorFrame===55*60) spawnAttackTank(1.1);
+    if (sim.sectorFrame < 65 * 60 && sim.sectorFrame % 480 === 180) {
+      spawnWave(1 + Math.floor(sim.sectorFrame / 480), 1.1);
+    }
+    if (sim.sectorFrame === 35 * 60 || sim.sectorFrame === 55 * 60) spawnAttackTank(1.1);
   }
-  if(sim.sector===2) {
+  if (sim.sector === 2) {
     const refinery = sim.refinery;
     // Late carrier rewards remain available when the guardian arrives.
-    if(boss && refinery.pickup) {
-      refinery.pickup.x-=1.8;
-      if(--refinery.pickup.life<=0 || refinery.pickup.x < -30)refinery.pickup=null;
+    if (boss && refinery.pickup) {
+      refinery.pickup.x -= 1.8;
+      if (--refinery.pickup.life <= 0 || refinery.pickup.x < -30) refinery.pickup = null;
     }
-    if(collectRefineryPickup(refinery,player)) {
-      sim.spread=true;state.lives=Math.min(8,state.lives+1);playSound('pickup');
-      sim.chainNotices.push({x:player.x,y:player.y,life:100,text:'SPREAD ONLINE · SHIELD REPAIRED'});
+    if (collectRefineryPickup(refinery, player)) {
+      sim.spread = true;
+      const injured = state.lives < MAX_HEARTS;
+      state.lives = Math.min(MAX_HEARTS, state.lives + 1);
+      playSound("pickup");
+      sim.chainNotices.push({
+        x: player.x,
+        y: player.y,
+        life: 100,
+        text: injured ? "SPREAD ONLINE +1 HEART" : "SPREAD ONLINE",
+      });
     }
   }
   updateEnemies(state.frame, player);
@@ -297,7 +402,12 @@ export function stepSim(sim: Sim, input: SimInput) {
     // whether or not this power is still running when that core drops.
     if (tierRank(collected) > tierRank(state.peakTier)) state.peakTier = collected;
     playSound("pickup");
-    sim.chainNotices.push({x:player.x,y:player.y,life:90,text:`${POWER_TIERS[next.tier].label} ONLINE`});
+    sim.chainNotices.push({
+      x: player.x,
+      y: player.y,
+      life: 90,
+      text: `${POWER_TIERS[next.tier].label} ONLINE`,
+    });
   }
   if (state.powerTimer > 0) {
     state.powerTimer--;
@@ -305,7 +415,11 @@ export function stepSim(sim: Sim, input: SimInput) {
     if (state.powerTimer === 0) state.powerTier = null;
   }
 
-  // Immediate first shot, then a steady stream while held. Ultra doubles cadence.
+  if (!sim.stageCleared) {
+    stepBomb(sim, !!activate);
+  }
+
+  // Immediate first shot, then a steady stream while held.
   if (sim.shotCooldown > 0) sim.shotCooldown--;
   if (!sim.stageCleared && (firing || input.fireRequested) && sim.shotCooldown === 0) {
     const [leftEye, rightEye] = getEyePositions(player);
@@ -338,90 +452,14 @@ export function stepSim(sim: Sim, input: SimInput) {
     }
   }
 
-  // Collisions: lasers vs enemies
-  const lasers = getLasers();
   const enemies = getEnemies();
-
-  for (let li = lasers.length - 1; li >= 0; li--) {
-    const l = lasers[li];
-    if (hitFacilityShot(sim, l) || hitBoss(sim, l)) { lasers.splice(li, 1); continue; }
-    for (let ei = enemies.length - 1; ei >= 0; ei--) {
-      const e = enemies[ei];
-      const halfSize = e.size * 0.5;
-      if (
-        shotHits(l, e, halfSize, halfSize * 1.2)
-      ) {
-        // Hit!
-        lasers.splice(li, 1);
-
-        // Bombs trigger detonation instead of taking damage
-        if (e.type === "bomb") {
-          if (e.detonateTimer === undefined) {
-            detonateBomb(ei);
-          }
-          break;
-        }
-
-        playSound("hit");
-        e.hp--;
-        e.flashFrames = 4;
-
-        if (e.hp <= 0) {
-          // Destroyed
-          const def = ENEMY_TYPES[e.type];
-          spawnExplosion(e.x, e.y, def.color);
-
-          recordKill(sim, def.points, 1);
-          // Cores are hidden in the wreckage: you find them by killing the
-          // things that shoot back, not by waiting for one to drift past.
-          tryDropPowerUp(e.x, e.y, state.difficulty, e.type, state.peakTier);
-
-          removeEnemy(ei);
-        }
-        break;
-      }
-    }
-  }
-
-  // Collisions: ultra lasers vs enemies
-  const uLasers = getUltraLasers();
-  for (let li = uLasers.length - 1; li >= 0; li--) {
-    const l = uLasers[li];
-    if (hitFacilityShot(sim, l) || hitBoss(sim, l)) { uLasers.splice(li, 1); continue; }
-    for (let ei = enemies.length - 1; ei >= 0; ei--) {
-      const e = enemies[ei];
-      const halfSize = e.size * 0.5;
-      if (
-        shotHits(l, e, halfSize, halfSize * 1.2)
-      ) {
-        uLasers.splice(li, 1);
-
-        if (e.type === "bomb") {
-          if (e.detonateTimer === undefined) {
-            detonateBomb(ei);
-          }
-          break;
-        }
-
-        spawnExplosion(l.x, l.y, "#67efff");
-        playSound("hit");
-        e.hp--;
-        e.flashFrames = 4;
-
-        if (e.hp <= 0) {
-          const def = ENEMY_TYPES[e.type];
-          spawnExplosion(e.x, e.y, "#67efff");
-          recordKill(sim, def.points, 1);
-          tryDropPowerUp(e.x, e.y, state.difficulty, e.type, state.peakTier);
-          removeEnemy(ei);
-        }
-        break;
-      }
-    }
-  }
+  resolveShots(sim, getLasers(), false);
+  resolveShots(sim, getUltraLasers(), true);
 
   // Snapshot ready mines so secondary fuses cannot explode in the same update.
-  const readyMines = enemies.filter(e => e.type === "bomb" && e.detonateTimer !== undefined && e.detonateTimer <= 0);
+  const readyMines = enemies.filter(
+    (e) => e.type === "bomb" && e.detonateTimer !== undefined && e.detonateTimer <= 0,
+  );
   for (const e of readyMines) {
     if (!enemies.includes(e)) continue;
     const blast = resolveBlast(enemies, e, BOMB_BLAST_RADIUS);
@@ -429,9 +467,13 @@ export function stepSim(sim: Sim, input: SimInput) {
       spawnExplosion(victim.x, victim.y, ENEMY_TYPES[victim.type].color);
       tryDropPowerUp(victim.x, victim.y, state.difficulty, victim.type, state.peakTier);
     }
-    recordKill(sim, ENEMY_TYPES.bomb.points + blast.victims.length * BOMB_KILL_BONUS + blast.bonus, 1 + blast.victims.length);
+    recordKill(
+      sim,
+      ENEMY_TYPES.bomb.points + blast.victims.length * BOMB_KILL_BONUS + blast.bonus,
+      1 + blast.victims.length,
+    );
     if (blast.bonus > 0) {
-      sim.chainNotices.push({x:e.x,y:e.y,life:70,text:`CHAIN +${blast.bonus * state.multiplier}`});
+      sim.chainNotices.push({ x: e.x, y: e.y, life: 70, text: `CHAIN +${blast.bonus * state.multiplier}` });
       if (sim.chainNotices.length > 6) sim.chainNotices.shift();
     }
     playSound("blast");
@@ -467,44 +509,204 @@ export function stepSim(sim: Sim, input: SimInput) {
   updateShake();
 }
 
-function beginRefinery(sim: Sim) {
-  const { state, player } = sim;
-  sim.sector=2;sim.sectorFrame=0;sim.boss=null;sim.stageCleared=false;sim.refinery=createRefinery();
-  clearEnemies();clearEnemyShots();clearLasers();clearUltraLasers();clearPowerUp();
-  clearParticles();clearBlastRings();
-  state.lives=Math.min(8,state.lives+2);state.combo=0;state.multiplier=1;state.comboTimer=0;
-  sim.damageImmunity=120;sim.shotCooldown=0;sim.waveBanner=0;state.powerTier=null;state.powerTimer=0;
-  player.x=CANVAS_W*0.15;player.y=CANVAS_H/2;rememberPosition(player);
+function resolveShots(sim: Sim, shots: Laser[], plasma: boolean) {
+  const enemies = getEnemies();
+  for (let li = shots.length - 1; li >= 0; li--) {
+    const l = shots[li];
+    if (hitFacilityShot(sim, l) || hitBoss(sim, l)) {
+      shots.splice(li, 1);
+      continue;
+    }
+    for (let ei = enemies.length - 1; ei >= 0; ei--) {
+      const e = enemies[ei];
+      if (!shotHits(l, e, e.size * 0.5, e.size * 0.6)) continue;
+      shots.splice(li, 1);
+      if (plasma && e.type !== "bomb") spawnExplosion(l.x, l.y, "#67efff");
+      hitEnemy(sim, ei, plasma);
+      break;
+    }
+  }
 }
 
-function hitFacilityShot(sim: Sim, shot:{x:number;y:number}) {
-  if(sim.sector!==2 || sim.boss) return false;
-  for(const u of sim.refinery.units) {
-    if(u.dead || u.fuse>0)continue;
-    if(!shotHits(shot,u,u.kind==='fuel'?18:u.kind==='carrier'?44:28,u.kind==='carrier'?28:u.kind==='fuel'?24:28))continue;
-    hitFacility(u);spawnExplosion(shot.x,shot.y,'#b4ffdb');playSound('hit');return true;
+function hitEnemy(sim: Sim, index: number, plasma: boolean, blast?: Detonator) {
+  const e = getEnemies()[index];
+  if (e.type === "bomb") {
+    if (e.detonateTimer === undefined) detonateBomb(index);
+    return;
+  }
+  e.flashFrames = 4;
+  e.hp = blast ? 0 : e.hp - 1;
+  if (e.hp > 0) {
+    playSound("hit");
+    return;
+  }
+  const def = ENEMY_TYPES[e.type];
+  spawnExplosion(e.x, e.y, plasma ? "#67efff" : def.color);
+  recordKill(sim, def.points, 1);
+  const points = def.points * sim.state.multiplier;
+  if (blast) blast.points += points;
+  else sim.chainNotices.push({ x: e.x, y: e.y, life: 40, text: "+" + points });
+  if (sim.chainNotices.length > 8) sim.chainNotices.shift();
+  tryDropPowerUp(e.x, e.y, sim.state.difficulty, e.type, sim.state.peakTier);
+  removeEnemy(index);
+}
+
+// The launch locks in the lane. X again during flight shortens the fuse.
+// Damage and the visible front use exactly the same expanding circle.
+function stepBomb(sim: Sim, activate: boolean) {
+  const { player, boss } = sim;
+  if (activate && bombReady(sim)) {
+    if (sim.bomb) sim.bomb.fuse = 1;
+    else {
+      sim.bombCharge = 0;
+      sim.bomb = {
+        x: player.x + 24,
+        y: player.y,
+        speed: (CANVAS_W * 0.42) / FUSE_TICKS,
+        fuse: FUSE_TICKS,
+        age: 0,
+        radius: 0,
+        maxRadius: Math.min(CANVAS_W * 0.46, CANVAS_H * 0.72),
+        hit: new Set(),
+        points: 0,
+      };
+      playSound("launch");
+      return;
+    }
+  }
+  const bomb = sim.bomb;
+  if (!bomb) return;
+  if (bomb.fuse > 0) {
+    rememberPosition(bomb);
+    const limit = CANVAS_W - 32;
+    if (bomb.fuse > 1) bomb.x = Math.min(limit, bomb.x + bomb.speed);
+    if (--bomb.fuse > 0 && bomb.x < limit) return;
+    bomb.fuse = 0;
+    spawnBombExplosion(bomb.x, bomb.y);
+    triggerShake(13);
+    playSound("bomb");
+  }
+  bomb.age++;
+  if (bomb.age > BLAST_TICKS) {
+    if (bomb.age >= BLAST_TICKS + FADE_TICKS) sim.bomb = null;
+    return;
+  }
+  bomb.radius = bomb.maxRadius * (1 - (1 - bomb.age / BLAST_TICKS) ** 2);
+  clearShotsInRadius(bomb.x, bomb.y, bomb.radius);
+  const reaches = (target: { x: number; y: number }, half: number) => {
+    if (
+      bomb.hit.has(target) ||
+      target.x > CANVAS_W + half ||
+      Math.hypot(target.x - bomb.x, target.y - bomb.y) > bomb.radius + half
+    )
+      return false;
+    bomb.hit.add(target);
+    return true;
+  };
+  const enemies = getEnemies();
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (e.flight && e.flight.age < 0) continue;
+    if (reaches(e, e.size / 2)) hitEnemy(sim, i, false, bomb);
+  }
+  for (const unit of sim.refinery.units) {
+    if (reaches(unit, unit.kind === "fuel" ? 20 : 28)) hitFacility(unit, 12);
+  }
+  if (bomb.age === BLAST_TICKS && bomb.points > 0) {
+    sim.chainNotices.push({ x: bomb.x, y: bomb.y, life: 55, text: "+" + bomb.points });
+  }
+  if (boss && boss.tick >= 120 && !boss.dead) {
+    for (const part of boss.parts) {
+      if (part.hp > 0 && reaches(part, part.half)) strikeBoss(sim, boss, part, part, 12);
+    }
+  }
+}
+
+function beginRefinery(sim: Sim) {
+  const { state, player } = sim;
+  sim.sector = 2;
+  sim.sectorFrame = 0;
+  sim.boss = null;
+  sim.stageCleared = false;
+  sim.refinery = createRefinery();
+  clearEnemies();
+  clearEnemyShots();
+  clearLasers();
+  clearUltraLasers();
+  clearPowerUp();
+  clearParticles();
+  clearBlastRings();
+  state.lives = Math.min(MAX_HEARTS, state.lives + 2);
+  state.combo = 0;
+  state.multiplier = 1;
+  state.comboTimer = 0;
+  sim.bomb = null;
+  sim.chainNotices = [];
+  sim.damageImmunity = 120;
+  sim.shotCooldown = 0;
+  sim.waveBanner = 0;
+  state.powerTier = null;
+  state.powerTimer = 0;
+  player.x = CANVAS_W * 0.15;
+  player.y = CANVAS_H / 2;
+  rememberPosition(player);
+}
+
+function hitFacilityShot(sim: Sim, shot: { x: number; y: number }) {
+  if (sim.sector !== 2 || sim.boss) return false;
+  for (const u of sim.refinery.units) {
+    if (u.dead || u.fuse > 0) continue;
+    if (
+      !shotHits(
+        shot,
+        u,
+        u.kind === "fuel" ? 18 : u.kind === "carrier" ? 44 : 28,
+        u.kind === "carrier" ? 28 : u.kind === "fuel" ? 24 : 28,
+      )
+    )
+      continue;
+    hitFacility(u);
+    spawnExplosion(shot.x, shot.y, "#b4ffdb");
+    playSound("hit");
+    return true;
   }
   return false;
 }
 
-function hitBoss(sim: Sim, shot: {x:number;y:number}) {
+function hitBoss(sim: Sim, shot: { x: number; y: number }) {
   const boss = sim.boss;
   if (!boss || boss.dead || boss.tick < 120) return false;
   for (const part of boss.parts) {
     if (part.hp <= 0 || !shotHits(shot, part, part.half, part.half)) continue;
-    const result = damageBossPart(boss, part);
-    playSound("hit");
-    if (result === "destroyed") {
-      spawnBombExplosion(part.x, part.y); triggerShake(18); playSound("blast");
-      recordKill(sim, part.kind === "core" ? 5000 : 1000, 1);
-      if (boss.dead) {
-        sim.stageCleared = true; clearEnemyShots(); clearEnemies();
-        playSound("victory");
-      }
-    } else if (result !== "shield") spawnExplosion(shot.x, shot.y, "#9effff");
+    strikeBoss(sim, boss, part, shot);
     return true;
   }
   return false;
+}
+
+function strikeBoss(
+  sim: Sim,
+  boss: Boss,
+  part: Boss["parts"][number],
+  shot: { x: number; y: number },
+  damage = 1,
+) {
+  const result = damageBossPart(boss, part, damage);
+  if (result !== "shield") chargeBomb(sim, 1 / 8);
+  playSound("hit");
+  if (result === "destroyed") {
+    spawnBombExplosion(part.x, part.y);
+    triggerShake(18);
+    playSound("blast");
+    recordKill(sim, part.kind === "core" ? 5000 : 1000, 1);
+    if (boss.dead) {
+      sim.stageCleared = true;
+      sim.bomb = null;
+      clearEnemyShots();
+      clearEnemies();
+      playSound("victory");
+    }
+  } else if (result !== "shield") spawnExplosion(shot.x, shot.y, "#9effff");
 }
 
 function damagePlayer(sim: Sim) {
@@ -513,7 +715,9 @@ function damagePlayer(sim: Sim) {
   playSound("damage");
   state.lives--;
   sim.damageImmunity = 45;
-  state.combo = 0; state.multiplier = 1; state.comboTimer = 0;
+  state.combo = 0;
+  state.multiplier = 1;
+  state.comboTimer = 0;
   triggerShake(15);
   spawnExplosion(player.x, player.y, "#ff7038");
   if (state.lives <= 0) state.gameOver = true;

@@ -1,3 +1,4 @@
+import { drawDetonator } from "./ordnance-view";
 import { refineryChapter } from './refinery';
 import { drawRefineryBackground, drawFacilities } from './refinery-view';
 import { unlockAudio, toggleSound, soundMuted, pauseAudio, toggleMusic, scoreMusic } from "./audio";
@@ -174,6 +175,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (e.key !== "Escape") return;
   }
   keys.add(e.key.toLowerCase());
+  if (e.key.toLowerCase() === "x" && !state.gameOver) input.bombRequested = true;
 
   if (e.key === " " && !state.gameOver) {
     input.fireRequested = true;
@@ -414,6 +416,7 @@ function renderGame() {
     drawCRT(ctx);
     return;
   }
+  if (!sim.bomb?.fuse) drawDetonator(ctx, sim);
   if (sector===2) drawFacilities(ctx,refinery);
   drawPlayer(ctx, sim);
   if (damageImmunity > 0) {
@@ -430,6 +433,7 @@ function renderGame() {
   drawLasers(ctx, glow);
   drawUltraLasers(ctx, glow);
   drawEnemies(ctx, state.frame);
+  if (sim.bomb?.fuse) drawDetonator(ctx, sim);
   drawPowerUp(ctx, state.frame);
   drawParticles(ctx);
   drawBlastRings(ctx);

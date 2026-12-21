@@ -1,16 +1,33 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { createSim, stepSim, type Sim, type SimInput } from './sim.ts';
-import { runScene } from './stress.ts';
-import { seedRandom } from './rng.ts';
-import { getEnemies, detonateBomb } from './enemies.ts';
-import { getLasers, spawnLaser } from './laser.ts';
-import { getPowerUp, tryDropPowerUp } from './powerup.ts';
-import { spawnExplosion } from './effects.ts';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  BOMB_CAPACITY,
+  FUSE_TICKS,
+  BLAST_TICKS,
+  FADE_TICKS,
+  createSim,
+  stepSim,
+  type Sim,
+  type SimInput,
+} from "./sim.ts";
+import { runScene } from "./stress.ts";
+import { seedRandom } from "./rng.ts";
+import { getEnemies, detonateBomb } from "./enemies.ts";
+import { getLasers, spawnLaser } from "./laser.ts";
+import { getPowerUp, tryDropPowerUp } from "./powerup.ts";
+import { spawnExplosion } from "./effects.ts";
+import { enemyShotCount, spawnEnemyShot } from "./enemy-shots.ts";
 import { REFINERY_BOSS_TICK } from "./refinery.ts";
-import { BOSS_ARRIVAL_TICK } from './boss.ts';
-import { POWER_TIERS } from './power.ts';
-import { ENEMY_TYPES, FIRE_RATE, MAX_ENEMY_SHOTS, setCanvasSize, type Enemy, type EnemyType } from './types.ts';
+import { BOSS_ARRIVAL_TICK } from "./boss.ts";
+import { POWER_TIERS } from "./power.ts";
+import {
+  ENEMY_TYPES,
+  FIRE_RATE,
+  MAX_ENEMY_SHOTS,
+  setCanvasSize,
+  type Enemy,
+  type EnemyType,
+} from "./types.ts";
 
 const IMAGE = {} as HTMLImageElement;
 const idle = (): SimInput => ({ keys: new Set(), fireRequested: false });
@@ -27,7 +44,17 @@ function quietSim(): Sim {
 /** Put a stationary enemy on the field, bypassing the spawners. */
 function place(type: EnemyType, x: number, y: number): Enemy {
   const def = ENEMY_TYPES[type];
-  const enemy: Enemy = { x, y, type, hp: def.hp, maxHp: def.hp, flashFrames: 0, sineOffset: 0, speed: 0, size: def.size };
+  const enemy: Enemy = {
+    x,
+    y,
+    type,
+    hp: def.hp,
+    maxHp: def.hp,
+    flashFrames: 0,
+    sineOffset: 0,
+    speed: 0,
+    size: def.size,
+  };
   getEnemies().push(enemy);
   return enemy;
 }
@@ -38,55 +65,60 @@ function steps(sim: Sim, count: number, input = idle()) {
 
 // --- Replay ---
 
-test('the same seed replays the same run, tick for tick', () => {
-  const a = runScene({ scene: 'sector1', seed: 11, ticks: 1500 });
-  const b = runScene({ scene: 'sector1', seed: 11, ticks: 1500 });
+test("the same seed replays the same run, tick for tick", () => {
+  const a = runScene({ scene: "sector1", seed: 11, ticks: 1500 });
+  const b = runScene({ scene: "sector1", seed: 11, ticks: 1500 });
   assert.equal(a.digest, b.digest);
   assert.equal(a.score, b.score);
   assert.equal(a.kills, b.kills);
-  assert.ok(a.kills > 0, 'the pilot should be destroying things, or the digest proves little');
+  assert.ok(a.kills > 0, "the pilot should be destroying things, or the digest proves little");
 });
 
-test('a different seed plays out differently', () => {
-  const a = runScene({ scene: 'sector1', seed: 11, ticks: 1500 });
-  const b = runScene({ scene: 'sector1', seed: 12, ticks: 1500 });
+test("a different seed plays out differently", () => {
+  const a = runScene({ scene: "sector1", seed: 11, ticks: 1500 });
+  const b = runScene({ scene: "sector1", seed: 12, ticks: 1500 });
   assert.notEqual(a.digest, b.digest);
 });
 
-test('cosmetic randomness cannot change how a run plays out', () => {
-  const plain = runScene({ scene: 'sector1', seed: 5, ticks: 1200 });
+test("cosmetic randomness cannot change how a run plays out", () => {
+  const plain = runScene({ scene: "sector1", seed: 5, ticks: 1200 });
   // Extra sparks every tick draw from the effects stream only.
-  const sparkly = runScene({ scene: 'sector1', seed: 5, ticks: 1200, onTick: () => spawnExplosion(0, 0, '#fff') });
+  const sparkly = runScene({
+    scene: "sector1",
+    seed: 5,
+    ticks: 1200,
+    onTick: () => spawnExplosion(0, 0, "#fff"),
+  });
   assert.equal(sparkly.digest, plain.digest);
   assert.equal(sparkly.score, plain.score);
 });
 
-test('the swarm scene crowds the field without breaking the entity caps', () => {
-  const result = runScene({ scene: 'swarm', seed: 3, ticks: 900 });
+test("the swarm scene crowds the field without breaking the entity caps", () => {
+  const result = runScene({ scene: "swarm", seed: 3, ticks: 900 });
   assert.equal(result.ticksRun, 900);
   assert.ok(result.peak.enemies >= 40, `expected a crowd, saw ${result.peak.enemies}`);
   assert.ok(result.peak.enemyShots <= MAX_ENEMY_SHOTS);
   assert.ok(result.peak.particles <= 700);
-  assert.equal(result.lives, 8, 'an immortal scene keeps its shields');
+  assert.equal(result.lives, 8, "an immortal scene keeps its shields");
 });
 
 // --- Boss arrival ---
 
-test('the boss arrival shockwave pays out every enemy it destroys', () => {
+test("the boss arrival shockwave pays out every enemy it destroys", () => {
   const sim = quietSim();
-  place('scout', 900, 100);
-  place('drone', 900, 300);
-  place('tank', 900, 500);
+  place("scout", 900, 100);
+  place("drone", 900, 300);
+  place("tank", 900, 500);
   sim.sectorFrame = BOSS_ARRIVAL_TICK - 1;
   stepSim(sim, idle());
-  assert.ok(sim.boss, 'the boss should have arrived');
+  assert.ok(sim.boss, "the boss should have arrived");
   assert.equal(getEnemies().length, 0);
   assert.equal(sim.state.score, 100 + 250 + 500);
   assert.equal(sim.state.kills, 3);
-  assert.equal(sim.state.combo, 1, 'one shockwave is one combo event, however many it catches');
+  assert.equal(sim.state.combo, 1, "one shockwave is one combo event, however many it catches");
 });
 
-test('a boss arriving on an empty field awards nothing', () => {
+test("a boss arriving on an empty field awards nothing", () => {
   const sim = quietSim();
   sim.sectorFrame = BOSS_ARRIVAL_TICK - 1;
   stepSim(sim, idle());
@@ -151,53 +183,58 @@ test("only the last reactor ends a victorious run", () => {
 
 // --- Mines ---
 
-test('a mine chain scores each mine and each victim exactly once', () => {
+test("a mine chain scores each mine and each victim exactly once", () => {
   const sim = quietSim();
-  const first = place('bomb', 800, 300);
-  place('bomb', 1000, 300);   // inside the first blast: a delayed secondary
-  place('scout', 850, 350);   // caught by the first blast
-  place('scout', 1200, 300);  // out of the first blast, inside the second
+  const first = place("bomb", 800, 300);
+  place("bomb", 1000, 300); // inside the first blast: a delayed secondary
+  place("scout", 850, 350); // caught by the first blast
+  place("scout", 1200, 300); // out of the first blast, inside the second
   detonateBomb(getEnemies().indexOf(first));
 
   steps(sim, 18); // the fuse
-  assert.equal(sim.state.score, 750 + 150, 'mine plus one victim, no chain bonus yet');
+  assert.equal(sim.state.score, 750 + 150, "mine plus one victim, no chain bonus yet");
   assert.equal(sim.state.kills, 2);
-  assert.equal(getEnemies().length, 2, 'the secondary mine and the far scout are still alive');
+  assert.equal(getEnemies().length, 2, "the secondary mine and the far scout are still alive");
 
   steps(sim, 10); // the secondary's staggered fuse
   // Second blast: mine + victim + one chain depth, at the 2x combo it just reached.
   assert.equal(sim.state.score, 900 + (750 + 150 + 250) * 2);
   assert.equal(sim.state.kills, 4);
   assert.equal(getEnemies().length, 0);
-  assert.deepEqual(sim.chainNotices.map(n => n.text), ['CHAIN +500']);
+  assert.deepEqual(
+    sim.chainNotices.map((n) => n.text),
+    ["CHAIN +500"],
+  );
 
   steps(sim, 240);
-  assert.equal(sim.state.score, 3200, 'nothing left to score, however long we wait');
+  assert.equal(sim.state.score, 3200, "nothing left to score, however long we wait");
   assert.equal(sim.state.kills, 4);
 });
 
 // --- Damage ---
 
-test('a hit costs one shield and grants a recovery window', () => {
+test("a hit costs one shield and grants a recovery window", () => {
   const sim = quietSim();
-  sim.state.combo = 6; sim.state.multiplier = 4; sim.state.comboTimer = 100;
-  place('scout', sim.player.x, sim.player.y);
+  sim.state.combo = 6;
+  sim.state.multiplier = 4;
+  sim.state.comboTimer = 100;
+  place("scout", sim.player.x, sim.player.y);
   stepSim(sim, idle());
   assert.equal(sim.state.lives, 7);
-  assert.equal(getEnemies().length, 0, 'the rammer is destroyed');
-  assert.deepEqual([sim.state.combo, sim.state.multiplier], [0, 1], 'a hit breaks the combo');
+  assert.equal(getEnemies().length, 0, "the rammer is destroyed");
+  assert.deepEqual([sim.state.combo, sim.state.multiplier], [0, 1], "a hit breaks the combo");
 
-  place('scout', sim.player.x, sim.player.y);
+  place("scout", sim.player.x, sim.player.y);
   steps(sim, 44);
-  assert.equal(sim.state.lives, 7, 'still recovering');
+  assert.equal(sim.state.lives, 7, "still recovering");
   stepSim(sim, idle());
-  assert.equal(sim.state.lives, 6, 'the window has closed');
+  assert.equal(sim.state.lives, 6, "the window has closed");
 });
 
-test('losing the last shield ends the run', () => {
+test("losing the last shield ends the run", () => {
   const sim = quietSim();
   sim.state.lives = 1;
-  place('scout', sim.player.x, sim.player.y);
+  place("scout", sim.player.x, sim.player.y);
   stepSim(sim, idle());
   assert.equal(sim.state.lives, 0);
   assert.equal(sim.state.gameOver, true);
@@ -205,53 +242,133 @@ test('losing the last shield ends the run', () => {
 
 // --- Firing ---
 
-test('holding fire shoots at once, then at the base cadence', () => {
+test("holding fire shoots at once, then at the base cadence", () => {
   const sim = quietSim();
-  const held: SimInput = { keys: new Set([' ']), fireRequested: false };
+  const held: SimInput = { keys: new Set([" "]), fireRequested: false };
   stepSim(sim, held);
-  assert.equal(getLasers().length, 2, 'one bolt per eye on the first tick');
+  assert.equal(getLasers().length, 2, "one bolt per eye on the first tick");
   steps(sim, FIRE_RATE - 1, held);
   assert.equal(getLasers().length, 2);
   stepSim(sim, held);
   assert.equal(getLasers().length, 4);
 });
 
-test('a tap between ticks still fires, once', () => {
+test("a tap between ticks still fires, once", () => {
   const sim = quietSim();
   const input: SimInput = { keys: new Set(), fireRequested: true };
   stepSim(sim, input);
   assert.equal(getLasers().length, 2);
-  assert.equal(input.fireRequested, false, 'the tap is consumed');
+  assert.equal(input.fireRequested, false, "the tap is consumed");
   steps(sim, 20, input);
   assert.equal(getLasers().length, 2);
 });
 
 // --- Power-ups ---
 
-test('a collected core powers up the run and its rank outlives the power', () => {
+test("a collected core powers up the run and its rank outlives the power", () => {
   const sim = quietSim();
   // Tanks drop a core about a third of the time; keep killing until one does.
-  for (let i = 0; i < 500 && !getPowerUp(); i++) tryDropPowerUp(sim.player.x, sim.player.y, 1, 'tank', null);
-  assert.equal(getPowerUp()?.tier, 'overdrive', 'only the first rung is unlocked at difficulty 1');
+  for (let i = 0; i < 500 && !getPowerUp(); i++) tryDropPowerUp(sim.player.x, sim.player.y, 1, "tank", null);
+  assert.equal(getPowerUp()?.tier, "overdrive", "only the first rung is unlocked at difficulty 1");
 
   stepSim(sim, idle());
-  assert.equal(sim.state.powerTier, 'overdrive');
-  assert.equal(sim.state.peakTier, 'overdrive');
+  assert.equal(sim.state.powerTier, "overdrive");
+  assert.equal(sim.state.peakTier, "overdrive");
   assert.equal(getPowerUp(), null);
 
   steps(sim, POWER_TIERS.overdrive.duration);
-  assert.equal(sim.state.powerTier, null, 'the power has run out');
-  assert.equal(sim.state.peakTier, 'overdrive', 'the high-water mark has not');
+  assert.equal(sim.state.powerTier, null, "the power has run out");
+  assert.equal(sim.state.peakTier, "overdrive", "the high-water mark has not");
 });
 
-test('an active power fires at its own, faster cadence', () => {
+test("an active power fires at its own, faster cadence", () => {
   const sim = quietSim();
-  sim.state.powerTier = 'overdrive';
+  sim.state.powerTier = "overdrive";
   sim.state.powerTimer = 600;
-  const held: SimInput = { keys: new Set([' ']), fireRequested: false };
+  const held: SimInput = { keys: new Set([" "]), fireRequested: false };
   steps(sim, 1 + POWER_TIERS.overdrive.fireRate, held);
   assert.equal(getLasers().length, 4);
-  assert.ok(getLasers().every(l => l.hot), 'overdrive bolts are the hot variant');
+  assert.ok(
+    getLasers().every((l) => l.hot),
+    "overdrive bolts are the hot variant",
+  );
+});
+
+const launch = () => ({ ...idle(), bombRequested: true });
+
+test("a smart bomb flies forward, then the circle clears enemies and shots only as it reaches them", () => {
+  const sim = quietSim();
+  const y = sim.player.y;
+  place("scout", 680, y);
+  place("drone", 680, y + 220);
+  place("scout", 50, y);
+  spawnEnemyShot(680, y - 230, 0, 0);
+  spawnEnemyShot(50, y - 230, 0, 0);
+  const input = launch();
+  stepSim(sim, input);
+  assert.equal(input.bombRequested, false);
+  assert.equal(sim.bombCharge, 0);
+  const start = sim.bomb!.x;
+  steps(sim, FUSE_TICKS - 1);
+  assert.ok(sim.bomb!.x > start + 400);
+  assert.equal(sim.state.kills, 0);
+  stepSim(sim, idle());
+  assert.equal(sim.state.kills, 1);
+  assert.equal(enemyShotCount(), 2);
+  steps(sim, BLAST_TICKS + FADE_TICKS);
+  assert.equal(sim.state.kills, 2);
+  assert.equal(enemyShotCount(), 1);
+  assert.equal(sim.bomb, null);
+  assert.equal(sim.bombCharge, 0);
+  assert.equal(sim.state.lives, 8);
+});
+
+test("a second press bursts the detonator nearby while the eye lasers keep firing", () => {
+  const sim = quietSim();
+  const input = launch();
+  input.keys.add(" ");
+  stepSim(sim, input);
+  assert.equal(getLasers().length, 2);
+  steps(sim, 3);
+  const x = sim.bomb!.x;
+  place("scout", x, sim.player.y + 30);
+  stepSim(sim, launch());
+  assert.equal(sim.bomb!.x, x);
+  assert.equal(sim.bomb!.fuse, 0);
+  assert.equal(sim.state.kills, 1);
+  steps(sim, BLAST_TICKS + FADE_TICKS);
+  stepSim(sim, launch());
+  assert.equal(sim.bomb, null);
+  for (let i = 0; i < BOMB_CAPACITY; i++) {
+    place("scout", 600, 100);
+    spawnLaser(590, 100);
+    stepSim(sim, idle());
+  }
+  assert.equal(sim.bombCharge, BOMB_CAPACITY);
+  assert.equal(sim.bomb, null, "an uncharged request is not queued");
+});
+
+test("each boss gun takes one blast hit and the locked core is protected", () => {
+  const sim = quietSim();
+  sim.sectorFrame = BOSS_ARRIVAL_TICK - 1;
+  stepSim(sim, idle());
+  const boss = sim.boss!;
+  boss.tick = 120;
+  boss.x = 1000;
+  sim.state.lives = 6;
+  const [core, a, b] = boss.parts;
+  a.hp = 10;
+  stepSim(sim, launch());
+  steps(sim, FUSE_TICKS + BLAST_TICKS + FADE_TICKS);
+  assert.equal(a.hp, 0);
+  assert.equal(b.hp, b.maxHp - 12);
+  assert.equal(core.hp, core.maxHp);
+  assert.equal(sim.bombCharge, 0);
+  b.hp = 0;
+  sim.bombCharge = BOMB_CAPACITY;
+  stepSim(sim, launch());
+  steps(sim, FUSE_TICKS + BLAST_TICKS);
+  assert.equal(core.hp, core.maxHp - 12);
 });
 
 test("normal waves no longer spawn hovering mines", () => {
