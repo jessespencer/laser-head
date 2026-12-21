@@ -1,8 +1,8 @@
-import { makeBlock, blockWidth } from "./denver-street-view";
+import { twinkle, makeBlock, blockWidth } from "./denver-street-view";
 import { reducedMotion } from "./flatirons-view";
 import { skyline, cashRegister, dark, light, round, winterSky, type Context, type Palette } from "./denver-sky-view";
 
-const blocks = new Map<number, HTMLCanvasElement>();
+const blocks = new Map<number, ReturnType<typeof makeBlock>>();
 let towers: HTMLCanvasElement, register: HTMLCanvasElement;
 let sky: { palette: Palette; sheet: HTMLCanvasElement } | undefined;
 
@@ -38,8 +38,12 @@ export function drawDenver(c: Context, tick: number, w: number, h: number, _midn
       block = makeBlock(key);
       blocks.set(key, block);
     }
-    const height = round(block.height * scale);
-    c.drawImage(block, left + i * size, h - height, size, height);
+    c.save();
+    c.translate(left + i * size, h - round(block.canvas.height * scale));
+    c.scale(size / blockWidth, scale);
+    c.drawImage(block.canvas, 0, 0);
+    if (!reducedMotion.matches) twinkle(c, block.lights, time);
+    c.restore();
   }
   c.restore();
 }

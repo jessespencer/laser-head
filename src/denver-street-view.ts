@@ -1,4 +1,4 @@
-import { rect, round, layer, type Context } from "./denver-sky-view";
+import { glow, rect, round, layer, type Context } from "./denver-sky-view";
 import { fxRandom } from "./rng";
 
 export const blockWidth = 480;
@@ -61,10 +61,60 @@ function warehouse(c: Context, x: number, width: number, floors: number, index: 
   snow(c, x + 1, ground - 25, width - 4);
 }
 
+const bulbs = ["#ff475b", "#51eca0", "#ffd888", "#4fa7ff", "#fff4bc"];
+type Light = { x: number; y: number; color: string };
+
+function bulb(c: Context, lights: Light[], x: number, y: number, i: number) {
+  const color = bulbs[i % bulbs.length];
+  rect(c, color, x, y, 2, 2);
+  glow(c, color + "7a", x + 1, y + 1, 6);
+  if (i % 3 === 1) lights.push({ x, y, color });
+}
+
+function garland(c: Context, lights: Light[], x: number, y: number, width: number, sag: number) {
+  for (let j = 0; j < width; j++) {
+    const t = j / width;
+    const top = y + round(4 * sag * t * (1 - t));
+    rect(c, ink, x + j, top);
+    if (j % 5 === 0) bulb(c, lights, x + j, top + 1, j / 5);
+  }
+}
+
+function fir(c: Context, lights: Light[], x: number, base: number, height: number) {
+  rect(c, ink, x - 2, base - 10, 5, 10);
+  for (let y = 0; y < height - 5; y++) {
+    const radius = Math.floor(1 + y * 0.23 + y % 9 * 0.68);
+    const row = base - height + y;
+    rect(c, "#092433", x - radius, row, radius * 2 + 1);
+    rect(c, "#176057", x - radius, row, radius + round(fxRandom() * 3));
+    if (y % 9 < 2) rect(c, "#78b8b5", x - radius, row, radius + 1);
+    if (y % 6 === 2) {
+      for (let j = -radius; j < radius; j += 6) {
+        bulb(c, lights, x + j, row + round((j + radius) * 0.12), y + j + height);
+      }
+    }
+  }
+  const top = base - height;
+  glow(c, "#ffbd54b0", x, top, 10);
+  rect(c, "#ffdd72", x - 3, top - 1, 7, 2);
+  rect(c, "#fff6bc", x, top - 4, 1, 8);
+}
+
+export function twinkle(c: Context, lights: Light[], tick: number) {
+  for (const { x, y, color } of lights) {
+    if ((Math.floor(tick / 22) + x + y) % 5 !== 0) continue;
+    rect(c, color, x - 1, y, 4, 1);
+    rect(c, "#fff8cb", x + 1, y - 1, 1, 4);
+  }
+}
+
 export function makeBlock(index: number) {
   const c = layer(blockWidth, 186);
+  const lights: Light[] = [];
   for (let j = 0; j < 6; j++) {
-    warehouse(c, j * 80, 80, 1 + ((j + index * 2) % 3), j + index);
+    const floors = 1 + ((j + index * 2) % 3);
+    warehouse(c, j * 80, 80, floors, j + index);
+    garland(c, lights, j * 80, ground - 29 - floors * 18, 79, 6);
   }
   rect(c, ice, 0, ground, blockWidth, 5);
   rect(c, frost, 0, ground, blockWidth);
@@ -73,5 +123,9 @@ export function makeBlock(index: number) {
     rect(c, "#423151", x, ground + 13, 12);
     rect(c, ice, x, ground + 21 - fxRandom() * 2, 24, 4);
   }
-  return c.canvas;
+  for (let j = 0; j < 3; j++) {
+    fir(c, lights, 25 + j * 160, ground + 2, 30 + j * 6);
+    fir(c, lights, 76 + j * 160, ground + 2, 34 - j * 3);
+  }
+  return { canvas: c.canvas, lights };
 }
