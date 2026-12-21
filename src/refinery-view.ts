@@ -1,6 +1,6 @@
 import { geode, mirror, pixelSprite, sandstone } from "./guardians-view";
 import { drawBoulder } from "./boulder-view";
-import { drawNightRange } from "./flatirons-view";
+import { drawNightRange, reducedMotion } from "./flatirons-view";
 import type {Refinery} from './refinery';
 import {CANVAS_H} from './types';
 import {renderX,renderY} from './motion';
@@ -66,27 +66,77 @@ const turret = pixelSprite([
   ".....###.",
 ].map(mirror), { ...sandstone, C: geode.C, T: geode.T });
 
+const wreckage = pixelSprite([
+  "...##..........",
+  "..#BB#..##..#..",
+  ".#MTB###MB##T#.",
+  "#BB#R#BBO#RBB#.",
+  "#B#O#B#R#BB#B##",
+  ".#BB#TB###BB##.",
+  "..##BBB#BB##...",
+  "....######.....",
+], { ...geode, R: sandstone.R, O: sandstone.O });
+
+const skiff = pixelSprite([
+  "..##########",
+  ".#MMMLLLLLLL",
+  "#CBBB#BMMB##",
+  "#TTTBB#BB#BB",
+  ".##BBTTB#BBB",
+  "...#########",
+  "...#TCCCT#..",
+  "....#####...",
+].map(mirror), geode);
+
+function mount(c: CanvasRenderingContext2D, high: boolean, tick: number) {
+  if (high) {
+    // Upper banks ride little crystal skiffs, each with two exhaust ports.
+    c.drawImage(skiff, -36, 21, 72, 24);
+    const thrust = reducedMotion.matches ? 6 : 6 + Math.round(3 * Math.sin(tick * 0.3));
+    for (const x of [-17, 17]) {
+      c.fillStyle = geode.T;
+      c.fillRect(x - 5, 43, 10, thrust);
+      c.fillStyle = geode.C;
+      c.fillRect(x - 2, 43, 4, thrust + 3);
+    }
+    return;
+  }
+  c.fillStyle = "#100e29";
+  c.fillRect(-22, 23, 44, 62);
+  c.fillStyle = "#433059";
+  c.fillRect(-19, 30, 38, 52);
+  c.fillStyle = "#80577e";
+  c.fillRect(-22, 27, 44, 3);
+  for (let y = 44; y <= 68; y += 8) {
+    c.fillStyle = "#100e29";
+    c.fillRect(-12, y, 24, 5);
+    c.fillStyle = "#80577e";
+    c.fillRect(-12, y, 24, 1);
+  }
+}
+
 export function drawFacilities(c:CanvasRenderingContext2D,r:Refinery) {
   c.save();
-  for(const wreck of r.wrecks) {
-    c.fillStyle='#111a21';c.fillRect(wreck.x-30,wreck.y-24,60,48);
-    c.strokeStyle='#614332';c.lineWidth=2;c.beginPath();c.moveTo(wreck.x-23,wreck.y-18);c.lineTo(wreck.x+12,wreck.y+8);c.lineTo(wreck.x-14,wreck.y+20);c.stroke();
-    if(wreck.life>660){c.fillStyle='rgba(255,144,67,0.6)';c.fillRect(wreck.x+8,wreck.y-5,4,3);}
+  c.imageSmoothingEnabled = false;
+  for (const wreck of r.wrecks) {
+    c.save();
+    c.translate(Math.round(wreck.x), Math.round(wreck.y));
+    c.globalAlpha = Math.min(1, wreck.life / 800);
+    c.drawImage(wreckage, -30, -6, 60, 32);
+    if (wreck.life > 780) {
+      c.fillStyle = sandstone.O;
+      for (let i = 0; i < 3; i++) {
+        const rise = reducedMotion.matches ? 4 : (900 - wreck.life + i * 11) % 23;
+        c.fillRect(i * 11 - 10, -rise, 3, 3);
+      }
+    }
+    c.restore();
   }
   for(const u of r.units) {
     const x=renderX(u),y=renderY(u);
-    // High banks hover over town. Low banks sit on the roof line.
-    if (u.kind !== "carrier" && y > CANVAS_H / 2) {
-      c.fillStyle = "#100e29";
-      c.fillRect(x - 18, y + 24, 36, 51);
-      c.fillStyle = "#433059";
-      c.fillRect(x - 16, y + 30, 32, 41);
-      c.fillStyle = "#80577e";
-      c.fillRect(x - 18, y + 27, 36, 2);
-    }
     c.save();
     c.translate(Math.round(x), Math.round(y));
-    c.imageSmoothingEnabled = false;
+    if (u.kind !== "carrier") mount(c, y < CANVAS_H / 2, u.tick);
     if (u.kind === "carrier") {
       c.drawImage(supply, -44, -30, 88, 60);
       c.fillStyle = "#baffdf";
@@ -101,9 +151,13 @@ export function drawFacilities(c:CanvasRenderingContext2D,r:Refinery) {
       c.fillStyle = u.charging ? "#fff" : "#100921";
       c.fillRect(Math.round(u.aimX * 4) - 3, Math.round(u.aimY * 4) - 5, 6, 10);
       if (u.charging) {
-        c.fillStyle = "#fff29f";
-        for (let d = 12; d < 160; d += 12)
-          c.fillRect(Math.round(u.aimX * d) - 2, Math.round(u.aimY * d) - 2, 4, 4);
+        for (let d = 12; d < 160; d += 12) {
+          const dx = Math.round(u.aimX * d), dy = Math.round(u.aimY * d);
+          c.fillStyle = "#100921";
+          c.fillRect(dx - 3, dy - 3, 6, 6);
+          c.fillStyle = "#fff29f";
+          c.fillRect(dx - 2, dy - 2, 4, 4);
+        }
       }
     }
     if(u.kind!=='fuel') {c.fillStyle='#101821';c.fillRect(-28,36,56,3);c.fillStyle='#a5d0b6';c.fillRect(-28,36,56*u.hp/u.maxHp,3);}
