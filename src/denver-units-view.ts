@@ -29,6 +29,13 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
+const launcher = sprite([
+  ".YY...YY......", "..YG.GY....I..", "RROGGORRR.CCI.",
+  "ARRYYRRRR.BCC.", "RRAOORARA.BBD.", "A.OGGAAAR.LMS.", "A.AYGRRRA.MDS.",
+  ".SLSLLLLLSMSS.", ".MSLSMSLGSDDG.", ".SSSMSMSSSSSS.", ".LGGLSSGLGGGS.",
+  "WWIIIIIIIIILML", "ILSSSSDDSSMMSM", "MLMGGMSDGGMLLS", "SSSSSSSSSSSSSS",
+]);
+
 const mortar = sprite([
   ".WWWWIII........",
   "WIICBBBBI.......",
@@ -60,6 +67,7 @@ const base = sprite([
 
 function drawBattery(c: CanvasRenderingContext2D, u: DenverUnit) {
   c.drawImage(base, -40, 24, 80, 32);
+  if (u.kind === "launcher") c.drawImage(launcher, -32, -36, 64, 68);
   if (u.kind === "mortar") c.drawImage(mortar, -36, -36, 72, 72);
   if (u.kind === "nutcracker") {
     c.drawImage(soldier, -24, -39, 48, 66);

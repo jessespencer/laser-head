@@ -87,3 +87,11 @@ test("mortars lead vertical movement at lock time even when the player has no ve
   assert(lock(-2) < lock(0));
   assert(lock(2) > lock(0));
 });
+
+test("the tower launcher releases its wrapped missile along its sight line", () => {
+  const d = createDenver();
+  const launches = [];
+  for (let tick = 2670; tick < 2800; tick++) launches.push(...stepDenver(d, pilot, 520, 480, tick).bombs);
+  const missile = launches.find((b) => b.kind === "present")!;
+  assert(missile.dx < 0 && missile.dy < 0);
+});
