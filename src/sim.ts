@@ -108,6 +108,7 @@ export interface Notice {
 
 export const BOSS_DEATH_TICKS = 90;
 export const TRANSITION_TICKS = 150;
+export const SPREAD_TICKS = 10 * 60;
 export const BOMB_CAPACITY = 8;
 export const MAX_HEARTS = 8;
 export const FUSE_TICKS = 22;
@@ -146,7 +147,8 @@ export interface Sim {
   sectorFrame: number;
   /** Ticks left on the between-sector card; 0 when not transitioning. */
   transition: number;
-  spread: boolean;
+  /** Supply-ship spread is independent of the weapon tier. */
+  spreadTimer: number;
   refinery: Refinery;
   waveNumber: number;
   formationNumber: number;
@@ -193,7 +195,7 @@ export function createSim(image: HTMLImageElement, initialSector: 1 | 2 = 1, def
     sector: initialSector,
     sectorFrame: 0,
     transition: 0,
-    spread: false,
+    spreadTimer: 0,
     refinery: createRefinery(),
     waveNumber: 0,
     formationNumber: 0,
@@ -374,6 +376,8 @@ export function stepSim(sim: Sim, input: SimInput) {
     }
     if (sim.sectorFrame === 35 * 60 || sim.sectorFrame === 55 * 60) spawnAttackTank(1.1);
   }
+  // Count the collection tick as the first full tick of spread fire.
+  if (sim.spreadTimer > 0) sim.spreadTimer--;
   if (sim.sector === 2) {
     const refinery = sim.refinery;
     // Late carrier rewards remain available when the guardian arrives.
@@ -382,7 +386,7 @@ export function stepSim(sim: Sim, input: SimInput) {
       if (--refinery.pickup.life <= 0 || refinery.pickup.x < -30) refinery.pickup = null;
     }
     if (collectRefineryPickup(refinery, player)) {
-      sim.spread = true;
+      sim.spreadTimer = SPREAD_TICKS;
       const injured = state.lives < MAX_HEARTS;
       state.lives = Math.min(MAX_HEARTS, state.lives + 1);
       playSound("pickup");
@@ -441,7 +445,7 @@ export function stepSim(sim: Sim, input: SimInput) {
     playSound(state.powerTier ?? "laser");
     spawn(leftEye.x, leftEye.y - 5);
     spawn(rightEye.x, rightEye.y + 5);
-    if (sim.spread) {
+    if (sim.spreadTimer > 0) {
       spawn(leftEye.x, leftEye.y, -5);
       spawn(rightEye.x, rightEye.y, 5);
     }
@@ -671,6 +675,7 @@ function beginRefinery(sim: Sim) {
   sim.boss = null;
   sim.stageCleared = false;
   sim.refinery = createRefinery();
+  sim.spreadTimer = 0;
   clearEnemies();
   clearEnemyShots();
   clearLasers();

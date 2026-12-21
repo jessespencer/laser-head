@@ -81,7 +81,7 @@ function pilot(sim: Sim, input: SimInput) {
 function flood(sim: Sim, tick: number) {
   sim.state.powerTier = "plasma";
   sim.state.powerTimer = 2;
-  sim.spread = true;
+  sim.spreadTimer = 2;
   if (sim.boss) return;
   if (tick % 2 === 0) spawnRandomEnemy(6, 1.5);
   if (tick % 90 === 0) spawnWave(6 + Math.floor(tick / 90), 1.5);

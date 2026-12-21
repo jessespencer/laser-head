@@ -442,7 +442,7 @@ function renderGame() {
     sector,
     sectorFrame,
     refinery,
-    spread,
+    spreadTimer,
     transition,
     chainNotices,
     waveBanner,
@@ -528,9 +528,9 @@ function renderGame() {
     ctx.fillStyle = "#b2e8dc";
     ctx.fillText(refineryChapter(sectorFrame), CANVAS_W / 2, 86);
     ctx.textAlign = "left";
-    ctx.fillStyle = spread ? "#b4ffcd" : "#c1dadb";
+    ctx.fillStyle = spreadTimer ? "#b4ffcd" : "#c1dadb";
     ctx.fillText(
-      spread ? "SPREAD ONLINE" : "DESTROY SUPPLY SHIPS FOR SPREAD + REPAIR",
+      spreadTimer ? "SPREAD ONLINE" : "DESTROY SUPPLY SHIPS FOR SPREAD + REPAIR",
       16,
       CANVAS_H - (matchMedia("(pointer:coarse)").matches ? 90 : 22),
       CANVAS_W - 32,

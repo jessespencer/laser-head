@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BOMB_CAPACITY,
+  SPREAD_TICKS,
   FUSE_TICKS,
   BLAST_TICKS,
   FADE_TICKS,
@@ -13,7 +14,7 @@ import {
 import { runScene } from "./stress.ts";
 import { seedRandom } from "./rng.ts";
 import { getEnemies, detonateBomb } from "./enemies.ts";
-import { getLasers, spawnLaser } from "./laser.ts";
+import { getLasers, getUltraLasers, spawnLaser } from "./laser.ts";
 import { getPowerUp, tryDropPowerUp } from "./powerup.ts";
 import { spawnExplosion } from "./effects.ts";
 import { enemyShotCount, spawnEnemyShot } from "./enemy-shots.ts";
@@ -196,6 +197,40 @@ test("only the last reactor ends a victorious run", () => {
   steps(sim, 90);
   assert.equal(sim.stageCleared, true);
   assert.equal(sim.state.gameOver, true);
+});
+
+// --- Supply ships ---
+
+test("spread fires for ten seconds, then the pilot returns to straight shots", () => {
+  const sim = quietSim();
+  sim.sector = 2;
+  sim.sectorFrame = REFINERY_BOSS_TICK - 1;
+  sim.damageImmunity = 1000;
+  sim.refinery.pickup = { x: sim.player.x, y: sim.player.y, life: 90 };
+  const tap = () => stepSim(sim, { ...idle(), fireRequested: true });
+  tap();
+  assert.equal(sim.spreadTimer, 600, "a late pickup can be collected as the reactor arrives");
+  assert.deepEqual(getLasers().map((shot) => shot.vy), [0, 0, -5, 5]);
+  steps(sim, SPREAD_TICKS - 1);
+  assert.equal(sim.spreadTimer, 1);
+  tap();
+  assert.equal(sim.spreadTimer, 0);
+  assert.deepEqual(getLasers().map((shot) => shot.vy), [0, 0]);
+});
+
+test("a second supply tops up spread, repairs one heart and keeps plasma", () => {
+  const sim = quietSim();
+  sim.sector = 2;
+  sim.state.lives = 6;
+  sim.state.powerTier = "plasma";
+  sim.state.powerTimer = 100;
+  sim.spreadTimer = 40;
+  sim.refinery.pickup = { x: sim.player.x, y: sim.player.y, life: 90 };
+  stepSim(sim, { ...idle(), fireRequested: true });
+  assert.equal(sim.state.lives, 7);
+  assert.equal(sim.spreadTimer, SPREAD_TICKS);
+  assert.equal(sim.state.powerTimer, 99);
+  assert.deepEqual(getUltraLasers().map((shot) => shot.vy), [0, 0, -5, 5]);
 });
 
 // --- Mines ---
