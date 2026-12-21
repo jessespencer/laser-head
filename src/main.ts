@@ -15,17 +15,6 @@ const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 let loadedImage: HTMLImageElement | null = null;
 let userUploadedImage: HTMLImageElement | null = null;
 
-// ── Background Removal ─────────────────────────────────────────────
-
-function showLoadingState(message: string) {
-  uploadScreen.innerHTML = `<div class="panel"><p>${message}</p><progress max="1"></progress></div>`;
-}
-
-function updateProgress(fraction: number) {
-  const bar = uploadScreen.querySelector("progress");
-  if (bar) bar.value = fraction;
-}
-
 const themeIcons: Record<string, string> = {
   system: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z M6 2v8h2V9h1V8h1V4H9V3H8V2z",
   light:
@@ -190,35 +179,65 @@ window.addEventListener("keydown", (e) => {
 });
 
 function handleFile(file: File) {
-  showLoadingState("Reading photo...");
-
+  uploadScreen.innerHTML = `
+    <section class="panel">
+      <p role="status" id="photo-status">Reading photo…</p>
+      <progress aria-labelledby="photo-status" max="1"></progress>
+      <div class="portrait-actions"><button>Cancel</button></div>
+    </section>`;
+  const status = document.getElementById("photo-status")!;
+  const progress = uploadScreen.querySelector("progress")!;
+  const back = uploadScreen.querySelector("button")!;
   const reader = new FileReader();
-  const failed = () => {
-    showLoadingState("That image could not be read.");
-    const back = document.createElement("button");
-    back.textContent = "Back";
-    back.onclick = showUploadScreen;
-    uploadScreen.querySelector("progress")!.replaceWith(back);
+  back.onclick = () => {
+    reader.abort();
+    showUploadScreen();
+    document.getElementById("drop-zone")!.focus();
   };
+  back.focus();
+  function failed() {
+    status.textContent = "Couldn’t read this photo. Try a JPG or PNG.";
+    progress.remove();
+    back.textContent = "Back";
+  }
   if (!file.type.startsWith("image/")) {
     failed();
     return;
   }
   reader.onerror = failed;
-  reader.onload = () => {
+  reader.onload = async () => {
     const img = new Image();
-    img.onerror = failed;
-    img.onload = async () => {
-      showLoadingState("Removing background...");
-      try {
-        const bgRemoved = await extractHead(img, updateProgress);
-        showAlignScreen(bgRemoved);
-      } catch {
-        // Fall back to original image if segmentation fails
-        showAlignScreen(img);
-      }
-    };
     img.src = reader.result as string;
+    try {
+      await img.decode();
+    } catch {
+      failed();
+      return;
+    }
+    if (!status.isConnected) return;
+    status.textContent = "Removing background…";
+    let cutout: HTMLImageElement;
+    try {
+      cutout = await extractHead(img, (fraction) => {
+        progress.value = fraction;
+      });
+    } catch {
+      if (!status.isConnected) return;
+      status.textContent = "Couldn’t remove the background. Crop the original or try again.";
+      progress.remove();
+      const crop = document.createElement("button");
+      crop.className = "primary";
+      crop.textContent = "Crop original";
+      crop.onclick = () => showAlignScreen(img);
+      const retry = document.createElement("button");
+      retry.textContent = "Retry";
+      retry.onclick = () => handleFile(file);
+      back.before(crop, retry);
+      crop.focus();
+      return;
+    }
+    // The user may have cancelled or selected another photo during inference.
+    if (status.isConnected) showAlignScreen(cutout);
   };
   reader.readAsDataURL(file);
 }
