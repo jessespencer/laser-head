@@ -121,6 +121,7 @@ function showUploadScreen() {
         <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> Pause</span>
         <span><kbd>Esc</kbd> Menu</span>
       </footer>
+      <footer class="touch">Drag to move and fire · Tap Bomb to launch</footer>
       <input type="file" id="file-input" accept="image/*" hidden />
       <dialog aria-labelledby="board-title">
         <h2 id="board-title">Top heads</h2>

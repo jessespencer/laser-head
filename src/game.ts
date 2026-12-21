@@ -31,6 +31,7 @@ import {
   stepSim,
   BOSS_DEATH_TICKS,
   TRANSITION_TICKS,
+  bombReady,
   MAX_HEARTS,
   type Sim,
   type SimInput,
@@ -82,6 +83,47 @@ declare global {
 }
 
 const overlay = document.querySelector<HTMLDialogElement>("#intermission")!;
+const controls = document.getElementById("touch-controls")!;
+const bomb = document.querySelector<HTMLButtonElement>("#bomb")!;
+let pointer: number | undefined;
+let originX = 0,
+  originY = 0;
+
+function release() {
+  pointer = undefined;
+  input.target = undefined;
+}
+function steer(event: PointerEvent) {
+  if (pointer !== event.pointerId) return;
+  input.target = {
+    x: originX + (event.clientX * CANVAS_W) / innerWidth,
+    y: originY + (event.clientY * CANVAS_H) / innerHeight,
+  };
+}
+
+function bindControls() {
+  controls.hidden = false;
+  canvas.onpointerdown = (e) => {
+    if (pointer !== undefined || sim.state.paused || sim.state.gameOver) return;
+    unlockAudio();
+    pointer = e.pointerId;
+    canvas.setPointerCapture(pointer);
+    originX = sim.player.x - (e.clientX * CANVAS_W) / innerWidth;
+    originY = sim.player.y - (e.clientY * CANVAS_H) / innerHeight;
+    steer(e);
+    input.fireRequested = true;
+  };
+  canvas.onpointermove = steer;
+  canvas.onlostpointercapture = (e) => {
+    if (e.pointerId === pointer) release();
+  };
+  bomb.onclick = () => {
+    input.bombRequested = true;
+    bomb.blur();
+  };
+  document.getElementById("pause")!.onclick = pauseGame;
+}
+
 function leave(restart = false) {
   cleanup();
   if (restart) onRestart();
@@ -132,6 +174,7 @@ export function startGame(
   clock.reset();
   runEnded = false;
   input.bombRequested = false;
+  if (!bench) bindControls();
 
   // Input
   keys.clear();
@@ -186,6 +229,7 @@ function onKeyUp(e: KeyboardEvent) {
 
 function pauseGame() {
   if (sim.state.gameOver || sim.state.paused) return;
+  release();
   input.bombRequested = false;
   pauseAudio(true);
   setRenderBlend(1);
@@ -195,7 +239,7 @@ function pauseGame() {
   benchLastFrame = 0;
   sim.state.paused = true;
   overlay.innerHTML = `<h2>Paused</h2>
-    <p>Launch a bomb with X. Press again to burst early. Eight kills recharge it.</p>
+    <p>Launch a bomb with X or the Bomb button. Tap again to burst early. Eight kills recharge it.</p>
     <p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>
     <p class="keys">WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>M · Effects &nbsp; N · Music</p>
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`;
@@ -221,7 +265,10 @@ function onVisibilityChange() {
 }
 
 function cleanup() {
+  release();
   overlay.close();
+  controls.hidden = true;
+  canvas.onpointerdown = canvas.onpointermove = canvas.onlostpointercapture = null;
   pauseAudio(true);
   cancelAnimationFrame(animId);
   window.removeEventListener("keydown", onKeyDown);
@@ -256,6 +303,8 @@ function resize() {
 async function endGame() {
   if (runEnded) return;
   runEnded = true;
+  release();
+  controls.hidden = true;
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
   const priorBest = await getPersonalBest();
@@ -345,6 +394,10 @@ function loop(now: number) {
   }
   if (running && !bench) {
     if (!sim.stageCleared) scoreMusic(sim.sector, !!sim.boss, state.multiplier);
+    const disabled = !bombReady(sim);
+    const label = sim.bomb?.fuse ? "Burst" : "Bomb";
+    if (bomb.textContent !== label) bomb.textContent = label;
+    if (bomb.disabled !== disabled) bomb.disabled = disabled;
   }
   const renderStart = bench ? performance.now() : 0;
   renderGame();

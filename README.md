@@ -57,6 +57,7 @@ pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 | Spacebar | Hold to fire eye lasers |
 | X | Launch a charged bomb, then optionally press again to detonate early |
 | M / N | Toggle sound effects / music |
+| Drag on the field | Move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
 | P | Pause / resume (Enter also resumes) |
 | ESC | Quit to menu |
 
@@ -138,7 +139,7 @@ back, rather than closing itself out from under the player.
   reads `--lh-slim-*` and the play field reads `--lh-arcade-*`; set them on
   `:root` and everything follows. `data-lh-slim-theme="dark|light"` forces a
   mode, otherwise the OS preference decides.
-- **Keyboard only**, same as the full game: ↑/↓ fly, Space fires and also
+- **Keyboard only** in Slim: ↑/↓ fly, Space fires and also
   restarts a finished run. Keys are grabbed while the modal is open so Space
   cannot scroll the page behind it, and released on close.
 

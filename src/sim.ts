@@ -96,6 +96,7 @@ export interface SimInput {
   /** A fire tap since the last tick, so a quick press between ticks still shoots. */
   fireRequested: boolean;
   bombRequested?: boolean;
+  target?: { x: number; y: number };
 }
 
 export interface Notice {
@@ -266,8 +267,8 @@ export function stepSim(sim: Sim, input: SimInput) {
   // --- Update ---
   updateStarfield();
 
-  const firing = keys.has(" ");
-  updatePlayer(player, keys, firing);
+  const firing = keys.has(" ") || !!input.target;
+  updatePlayer(player, keys, firing, input.target);
 
   // Alternate coordinated formations with independently arriving raiders.
   if (sim.waveBanner > 0) sim.waveBanner--;
