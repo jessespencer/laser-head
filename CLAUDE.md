@@ -21,6 +21,10 @@ Global preferences apply. This file records only what is specific to this repo.
 
 ## Conventions
 
+- Pages builds use the latest reachable stable `vX.Y.Z` tag. New commits get
+  the next patch and successful deployments tag that commit. Only raise
+  `package.json`'s version to start a new minor or major release. Fetch tags
+  before building locally. About and `dist/version.txt` share the same value.
 - Never call `Math.random` in game code. Use `random()` from `src/rng.ts` for
   anything the player can feel and `fxRandom()` for anything purely visual.
   Seeded runs depend on it, and a test enforces it.
