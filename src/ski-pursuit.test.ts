@@ -29,7 +29,7 @@ function attacks(hp: number) {
 }
 
 test("the Yeti sends logs, stomps and a late avalanche uphill", () => {
-  assert.deepEqual(attacks(BOSS_HEALTH), ["log", "wave", "log", "snowball", "snowball"]);
-  assert.deepEqual(attacks(10), ["log", "wave", "wave", "wave", "snowball", "snowball", "snowball"]);
+  assert.deepEqual(attacks(BOSS_HEALTH), ["log", "wave", "wave", "log", "snowball", "snowball"]);
+  assert.deepEqual(attacks(10), ["log", "wave", "wave", "wave", "wave", "snowball", "snowball", "snowball"]);
   assert.deepEqual(attacks(0), []);
 });

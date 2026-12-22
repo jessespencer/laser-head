@@ -2,7 +2,7 @@ import { CANVAS_W as W } from "./types";
 import { drawPlayer } from "./player-view";
 import { rect, glow, layer, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
-import { scale, track, carriage, phantom, exposed, type Train } from "./train";
+import { scale, track, carriage, phantom, phantomFan, phantomCharging, exposed, type Train } from "./train";
 import type { Sim } from "./sim";
 
 const ink = "#090d23", gold = "#ffba4d", sun = "#fff3ac", red = "#e74043", rust = "#78213e";
@@ -190,6 +190,16 @@ export function drawEngines(c: Context, sim: Sim) {
     engine(c, t, f, true);
     c.restore();
     if (!t.finish) {
+      if (t.aim !== null && phantomCharging(t)) {
+        for (const angle of phantomFan(t)) {
+          const dx = Math.cos(t.aim + angle), dy = Math.sin(t.aim + angle);
+          for (let i = 3; i <= 9; i++) {
+            const d = i * 16 * s;
+            disc(c, ink, b.x + dx * d, b.y + dy * d, 4);
+            disc(c, sun, b.x + dx * d, b.y + dy * d, 2);
+          }
+        }
+      }
       for (const part of t.targets) {
         if (!["wheel", "core", "furnace"].includes(part.kind)) continue;
         if (!exposed(t, part)) {

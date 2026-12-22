@@ -17,7 +17,10 @@ export function stepPursuit(s: Ski) {
     if (beat === 70) launch(s, "log", s.bossX, YETI_Z, s.x);
   } else if (beat >= 118 && beat < 175) {
     s.attack = "stomp";
-    if (beat === 155) launch(s, "wave", s.bossX, YETI_Z, s.x);
+    if (beat === 155) {
+      // Sweep across the center, leaving the outside of the turn open.
+      for (const x of [-0.32, 0.38]) launch(s, "wave", s.bossX, YETI_Z, x * side);
+    }
   } else if (beat >= 210 && beat < 269) {
     s.attack = enraged ? "rage" : "throw";
     if (beat === 245) {
@@ -27,7 +30,7 @@ export function stepPursuit(s: Ski) {
       } else launch(s, "log", s.bossX, YETI_Z, s.x);
     }
   } else if (beat === 310) {
-    for (const x of [-0.68, 0.12]) launch(s, "snowball", x * side, YETI_Z);
+    for (const x of [-0.68, 0]) launch(s, "snowball", x * side, YETI_Z);
     if (enraged) launch(s, "snowball", 0.83 * side, YETI_Z);
   }
 }

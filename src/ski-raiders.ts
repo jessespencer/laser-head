@@ -104,14 +104,14 @@ export function launch(s: Ski, kind: Missile, x: number, z: number, target = x) 
     age: 0,
     hit: 0,
     dir: target < x ? -1 : 1,
-    hp: kind === "wall" || kind === "log" ? 3 : 1,
+    hp: kind === "wave" ? 9 : kind === "log" ? 4 : kind === "wall" ? 3 : 1,
   });
 }
 
 // The boss paces the skier. Elsewhere the slope scrolls beneath the
 // missile, including the extra speed of the expert shortcut.
 function closingSpeed(s: Ski, kind: Missile, scroll: number) {
-  if (s.stage === 4) return kind === "log" ? 1.65 : 1.42;
+  if (s.stage === 4) return kind === "log" ? 2.6 : 3.2;
   if (kind === "dynamite") return scroll + 0.85;
   // Never step over the entire four-unit player collision window in a tick.
   return Math.min(4, scroll + (kind === "wall" ? 0.48 : kind === "bolt" ? 1.85 : 1.12));

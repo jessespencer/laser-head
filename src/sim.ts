@@ -576,8 +576,8 @@ function resolveShots(sim: Sim, shots: Laser[], plasma: boolean) {
 }
 
 function fireVolley(sim: Sim, volley: ReturnType<typeof stepDenver>) {
-  for (const s of volley.shots)
-    spawnEnemyShot(s.x, s.y, s.dx, s.dy, Math.min(9, Math.max(5, CANVAS_W / 150)));
+  const speed = sim.boss ? Math.min(16, Math.max(9, CANVAS_W / 80)) : Math.min(9, Math.max(5, CANVAS_W / 150));
+  for (const s of volley.shots) spawnEnemyShot(s.x, s.y, s.dx, s.dy, speed);
   if (volley.bombs.length) playSound("incoming");
   for (const b of volley.bombs) launchOrnament(sim.ornaments, b);
 }
@@ -621,7 +621,7 @@ function winterBlast(sim: Sim, x: number, y: number, radius: number) {
   if (boss && !boss.dead && boss.tick >= 120) {
     for (const part of boss.parts) {
       if (part.hp > 0 && Math.hypot(part.x - x, part.y - y) <= radius + part.half)
-        strikeBoss(sim, boss, part, part, 18);
+        strikeBoss(sim, boss, part, part, 7);
     }
   }
   for (const u of [...sim.denver.units]) {

@@ -101,6 +101,7 @@ export function createTrain() {
     targets: [] as Target[],
     phase: 0,
     phaseAge: 0,
+    aim: null as number | null,
     finish: 0,
     bonus: 0,
     burst: null as (Point & { age: number }) | null,
@@ -139,6 +140,11 @@ export function phantom(t: Train) {
     y: H * (0.43 + 0.095 * Math.sin(a / 69)),
   };
 }
+export const PHANTOM_CYCLE = 140;
+export const phantomCharging = (t: Train) => t.aim !== null && t.phaseAge % PHANTOM_CYCLE < 90;
+const wheelFan = [-0.19, 0, 0.19];
+const coreFan = [-0.36, -0.18, 0, 0.18, 0.36];
+export const phantomFan = (t: Train) => t.phase === 3 ? coreFan : wheelFan;
 export const bossPart = (u: Target) => u.kind === "wheel" || u.kind === "core" || u.kind === "furnace";
 export function exposed(t: Train, u: Target) {
   return u.x > 0 && u.x < W && (u.kind !== "furnace" || t.phaseAge % 180 >= 65);

@@ -9,6 +9,7 @@ import {
   type Sim,
   type SimInput,
 } from "./sim.ts";
+import { enemyShotCount } from "./enemy-shots.ts";
 import { getLasers, getUltraLasers } from "./laser.ts";
 import { setCanvasSize } from "./types.ts";
 import { runScene } from "./stress.ts";
@@ -227,6 +228,24 @@ test("a bat above the firing lane is untouched even after the volley passes", ()
   assert.equal(s.state.kills, 0);
   assert.ok(getLasers().some((l) => l.x > s.train.targets[0].x));
   assert.ok(getLasers().every((l) => l.vy === 0 && Math.abs(l.y - 620) === 5));
+});
+
+test("the Phantom locks the warning direction before releasing two spreads", () => {
+  const s = ride(CHASE - 1);
+  detach(s);
+  advance(s, 59, input());
+  assert.equal(s.train.aim, null);
+  stepSim(s, input());
+  const locked = s.train.aim;
+  assert.notEqual(locked, null);
+  advance(s, 29, input("w"));
+  assert.equal(s.train.aim, locked);
+  assert.equal(enemyShotCount(), 0);
+  stepSim(s, input());
+  assert.equal(enemyShotCount(), 3);
+  advance(s, 8, input());
+  assert.equal(enemyShotCount(), 6);
+  assert.equal(s.train.aim, null);
 });
 
 test("the head-on collision ends a run when time expires before the core breaks", () => {

@@ -98,7 +98,7 @@ test("Krampus takes extra damage from an interception, then falls silent for a s
   launchOrnament(s.ornaments, shell);
   spawnLaser(shell.x, shell.y);
   stepSim(s, input());
-  assert.equal(top.hp, top.maxHp - 18);
+  assert.equal(top.hp, top.maxHp - 7);
   assert.equal(core.hp, core.maxHp);
   top.hp = bottom.hp = 0;
   core.hp = 1;
