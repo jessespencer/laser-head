@@ -1,7 +1,7 @@
 import { drawSki } from "./ski-view";
 import { project, PURSUIT, SECTION } from "./ski-route";
 import { drawTrain } from "./train-view";
-import { HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DEPART, DETACH_DELAY, detach } from "./train";
+import { HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DEPART, detach } from "./train";
 import { drawDenverChapter } from "./denver-chapters-view";
 import { drawDenver, drawSnow } from "./denver-view";
 import { drawHolidayBursts } from "./holiday-burst-view";
@@ -299,10 +299,13 @@ function onKeyDown(e: KeyboardEvent) {
   }
   if (e.target instanceof HTMLButtonElement && (key === " " || key === "enter")) return;
   if (key === " " || key.startsWith("arrow")) e.preventDefault();
-  if (sim.sector === 4 && key === "h") input.whistleRequested = true;
+  const driving = sim.sector === 4 && !sim.train.detached;
   keys.add(key);
-  if (key === "arrowup" && sim.sector === 4 && sim.train.route < TUNNEL) input.jumpRequested = true;
-  if (key === " ") input.fireRequested = true;
+  if (key === "arrowup" && driving) input.jumpRequested = true;
+  if (key === " ") {
+    if (driving) input.whistleRequested = true;
+    else input.fireRequested = true;
+  }
   if (key === "x") input.bombRequested = true;
 }
 
@@ -341,9 +344,9 @@ function pauseGame() {
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${sim.sector === 5 ? "" : sim.sector === 4 && !sim.train.detached
       ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Speed restores steam.</p>
-        <p class="keys">A/D or Left/Right to change speed<br>Down or S to duck · Up or Space to jump<br>H to whistle</p>
+        <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Space to whistle</p>
         <p class="touch">Drag sideways to change speed or down to duck.</p>
-        <p>Detach inside Moffat Tunnel to fly and fire.</p>`
+        <p>You launch automatically in Moffat Tunnel. Hold Space to fire.</p>`
       : sim.sector === 3
       ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Green gifts give 10s of spread fire.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
@@ -553,15 +556,11 @@ function loop(now: number) {
   if (running && !bench) {
     const restored = sim.sector === 3 && sim.stageCleared && sim.boss!.deathTicks >= 145;
     const train = sim.sector === 4;
-    const quiet = train && sim.train.route >= TUNNEL && !sim.train.detached;
-    jump.hidden = !train || sim.train.detached;
-    whistle.hidden = jump.hidden || quiet;
-    if (quiet && pointer !== undefined) releaseSteering();
-    const labelJump = quiet ? "Detach" : "Jump";
-    if (jump.textContent !== labelJump) jump.textContent = labelJump;
-    jump.disabled = sim.train.route < DEPART || (quiet && sim.train.wait < DETACH_DELAY);
+    jump.hidden = whistle.hidden = !train || sim.train.detached || sim.stageCleared;
+    jump.disabled = whistle.disabled = sim.train.route < DEPART;
+    if (train && sim.train.detached && pointer !== undefined && !input.target) releaseSteering();
     if (train || sim.sector === 5) controls.hidden = sim.stageCleared;
-    if ((!sim.stageCleared || restored) && !quiet)
+    if (!sim.stageCleared || restored)
       scoreMusic(sim.sector, !!sim.boss || !!sim.train.phase || sim.ski.stage === 4, state.multiplier, restored);
     const disabled = !bombReady(sim);
     const label = sim.bomb?.fuse ? "Burst" : "Bomb";

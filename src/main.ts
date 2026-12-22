@@ -224,9 +224,9 @@ function showUploadScreen() {
     }
     const train = startingLevel === 4;
     document.getElementById("move-keys")!.innerHTML = train
-      ? "<kbd>A/D</kbd> Speed <kbd>Down/S</kbd> Duck" : "<kbd>WASD</kbd> Move";
+      ? "<kbd>A/D</kbd> Speed <kbd>Down</kbd> Duck" : "<kbd>WASD</kbd> Move";
     document.getElementById("action-keys")!.innerHTML = train
-      ? "<kbd>Up/Space</kbd> Jump <kbd>H</kbd> Whistle" : "<kbd>Space</kbd> Fire";
+      ? "<kbd>Up</kbd> Jump <kbd>Space</kbd> Whistle" : "<kbd>Space</kbd> Fire";
     document.getElementById("touch-help")!.textContent = train
       ? "Drag sideways for speed or down to duck · Hold Jump to leap"
       : "Drag to move and fire · Tap Bomb to launch";

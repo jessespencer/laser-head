@@ -15,7 +15,7 @@ import { enemyShotCount } from "./enemy-shots.ts";
 import { getLasers, getUltraLasers } from "./laser.ts";
 import { setCanvasSize } from "./types.ts";
 import { runScene } from "./stress.ts";
-import { ARRIVAL, CAR_BONUS, CHASE, DEPART, SLIDE, TUNNEL, DETACH_DELAY, detach, phantom, upperRail, track, scale } from "./train.ts";
+import { ARRIVAL, CAR_BONUS, CHASE, DEPART, SLIDE, TUNNEL, detach, phantom, upperRail, track, scale } from "./train.ts";
 
 const input = (...keys: string[]): SimInput => ({ keys: new Set(keys), fireRequested: false });
 
@@ -73,14 +73,10 @@ test("boarding consumes one-shot inputs and pausing stops movement and attacks",
   assert.deepEqual(s, frozen);
 });
 
-test("holding Up extends the same leap as Space and Down ducks after landing", () => {
-  const up = ride(DEPART), space = ride(DEPART);
-  for (const [s, key] of [[up, "arrowup"], [space, " "]] as const) {
-    stepSim(s, { ...input(key), jumpRequested: true });
-    advance(s, 17, input(key));
-  }
-  assert.ok(up.train.height > 0);
-  assert.equal(up.train.height, space.train.height);
+test("holding Up extends the leap and Down ducks after landing", () => {
+  const up = ride(DEPART);
+  advance(up, 18, { ...input("arrowup"), jumpRequested: true });
+  assert.ok(up.train.height > 90);
   advance(up, 60, input("arrowup"));
   assert.equal(up.train.jump, 0);
   stepSim(up, input("arrowdown"));
@@ -105,9 +101,9 @@ test("the Phantom stays on the upper rail through the final charge", () => {
   }
 });
 
-test("Space jumps the engine, then each coach, without shooting", () => {
+test("Up jumps the engine, then each coach, without shooting", () => {
   const s = ride(DEPART);
-  const controls = { ...input(" "), fireRequested: true };
+  const controls = { ...input("arrowup"), jumpRequested: true };
   advance(s, 24, controls);
   assert.ok(s.train.height > 90);
   assert.equal(s.train.cars[0].height, 0);
@@ -129,7 +125,7 @@ test("a tap uses less steam, and even an empty boiler permits a basic hop", () =
   advance(s, 45);
   assert.equal(s.train.jump, 0);
   s.train.steam = 0;
-  advance(s, 14, { ...input(), fireRequested: true });
+  advance(s, 14, { ...input(), jumpRequested: true });
   assert.ok(s.train.height > 35);
   assert.equal(s.train.steam, 0);
 });
@@ -218,19 +214,39 @@ test("accelerating outruns the avalanche while braking loses the rear car first"
   assert.equal(slow.state.gameOver, false);
 });
 
-test("tunnel waits for an explicit detach, consuming the jump held on entry", () => {
-  for (const touch of [true, false]) {
-    const s = ride(TUNNEL - 2);
-    const held = { ...input(" "), jumpHeld: true, fireRequested: true };
-    advance(s, DETACH_DELAY + 250, held);
-    assert.equal(s.train.detached, false);
-    assert.equal(s.train.route, TUNNEL);
-    assert.equal(s.train.targets.length, 0);
-    assert.equal(getLasers().length, 0);
-    stepSim(s, { ...input(), jumpRequested: touch, fireRequested: !touch });
-    assert.equal(s.train.detached, true);
-    assert.equal(getLasers().length, 0);
-  }
+test("Space sounds the whistle and charges a blast without jumping or firing", () => {
+  const s = ride(DEPART);
+  advance(s, 31, { ...input(" "), whistleRequested: true });
+  assert.ok(s.train.whistle && s.train.shock);
+  assert.equal(s.train.jump, 0);
+  assert.equal(getLasers().length, 0);
+});
+
+test("the pilot leaves the cab at the tunnel and flies without a button press", () => {
+  const s = ride(TUNNEL - 2);
+  const held = { ...input(), jumpHeld: true, target: { x: 480, y: 400 } };
+  advance(s, 2, held);
+  assert.equal(s.train.detached, true);
+  assert.equal(held.target, undefined);
+  assert.equal(s.train.route, TUNNEL);
+  const start = s.player.y;
+  advance(s, 8);
+  assert.ok(s.player.y < start && s.player.y > 360);
+  advance(s, 16);
+  assert.equal(s.player.y, 360);
+  assert.equal(getLasers().length, 0);
+  advance(s, 30);
+  assert.ok(s.train.targets.length > 0);
+});
+
+test("steering and Space fire take over immediately during automatic launch", () => {
+  const s = ride(TUNNEL - 2);
+  advance(s, 2);
+  const x = s.player.x;
+  stepSim(s, input("arrowright", " "));
+  assert.ok(s.player.x > x);
+  assert.ok(getLasers().length);
+  assert.equal(s.train.takeoff, null);
 });
 
 test("detached eyes match level one positions, rate, speed and powered shots", () => {
