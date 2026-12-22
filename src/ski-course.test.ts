@@ -39,3 +39,17 @@ test("the marked shortcut adds hazards and rewards then rejoins the main trail",
   skiMotion(s, 0, 0);
   assert.equal(s.hard, false);
 });
+
+test("releasing a carve grips the snow without stopping airborne momentum", () => {
+  const run = createSki();
+  for (let i = 0; i < 16; i++) skiMotion(run, 1, 0);
+  const jump = { ...run };
+  launch(jump, 68);
+  const release = run.x;
+  for (let i = 0; i < 20; i++) {
+    skiMotion(run, 0, 0);
+    skiMotion(jump, 0, 0);
+  }
+  assert.ok(run.x > release && run.x - release < 0.06);
+  assert.ok(jump.x - release > 0.18);
+});

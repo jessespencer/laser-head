@@ -19,9 +19,10 @@ function gear(c: Context, s: Ski) {
     c.save();
     c.translate(side * 9, 19);
     c.rotate(tilt * 0.025 + side * (s.speed < 0.82 ? -0.21 : 0.07) + s.lift * side * 0.23);
-    rect(c, ink, -4, -14, 9, 28);
-    rect(c, ink, -3, -17, 7, 32);
-    rect(c, side === 1 ? gold : red, -2, -14, 5, 27);
+    rect(c, ink, -4, -14, 9, 34);
+    rect(c, ink, -3, -17, 7, 39);
+    rect(c, side === 1 ? gold : red, -2, -14, 5, 33);
+    rect(c, white, -2, 15, 5, 2);
     rect(c, white, -2, -7, 5, 2);
     rect(c, white, -2, 6, 5, 3);
     rect(c, "#46517b", -3, 0, 7, 5);
