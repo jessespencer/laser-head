@@ -8,7 +8,7 @@ const colors: Record<string, string> = {
   l: "#ccff6f", g: "#72ce39", f: "#11856d", h: "#79423d", n: "#e5ac72",
 };
 
-function pose(c: Context, kind: string, step: number) {
+function pose(c: Context, kind: string, step: number, charging: boolean) {
   const bob = [0, -1, 0, 1][step];
   const box = (color: string, x: number, y: number, w: number, h: number) => {
     c.fillStyle = colors[color];
@@ -20,6 +20,80 @@ function pose(c: Context, kind: string, step: number) {
     }
   };
   switch (kind) {
+    case "skier": {
+      // Poles trail behind the shoulders. The two downhill tips stay split
+      // while the racer leans from the hips, keeping the boots planted.
+      for (const side of [-1, 1]) {
+        const ski = side * 5;
+        box("k", ski - 2, 5, 5, 26);
+        box("r", ski - 1, 5, 3, 27);
+        box("y", ski - 1, 24, 3, 5);
+        box("w", ski - 1, 26, 3, 1);
+        const basket = side * 15;
+        box("d", basket - 2, 3 + side * bob, 5, 2);
+        for (let j = 0; j < 6; j++) {
+          const x = basket - side * j;
+          box("b", x, 1 + j * 3 + side * bob, 1, 4);
+          box("s", x - 1, 1 + j * 3 + side * bob, 1, 3);
+        }
+        box("t", ski - 3, 14, 7, 7);
+        box("r", ski - 3, 15, 6, 4);
+        box("k", ski - 2, 19, 5, 5);
+        box("i", ski - 2, 21, 4, 1);
+        const hand = side * 10;
+        box("r", hand - 2, 10 + bob, 5, 7);
+        box("o", hand - 2, 11 + bob, 5, 2);
+        box("y", hand - 2, 13 + bob, 5, 2);
+        box("k", hand - 2, 15 + bob, 5, 4);
+        box("b", hand - 1, 16 + bob, 3, 1);
+      }
+      part(-9 + bob, 7 + bob, [
+        ".yoooorrrrrrooooy.", "oooorrrrrrrrrroooo", "oorrrrrrrrrrrrrroo", "rrrwwrrrrrrrrwwrrr",
+        "rrtwwwrrrrrrwwwtrr", ".rtrowwwrrwwwortr.", "..ttrroowwoorrtt..", "...ktrrroorrtk....",
+        "....ktttrrtttk....", "....kddddddddk....", ".....kkkkkkkk.....",
+      ]);
+      part(-7 + bob * 2, 1 + bob, [
+        "....oyyyyo....", "..ooryyyyrro..", ".oyworyyrrrro.", ".oworryyrrrro.", "oorrrrrrrrrrrr",
+        "rrkkkkkkkkkkrr", "rkcwwccccccukt", "tkcwiucccuuukt", "tkuuuukuuuubkt", ".kkkkkkkkkkkk.",
+        "..tdwwwwwwdt..", "...kkddddkk...", ".....kkkk.....",
+      ]);
+      break;
+    }
+    case "turret": {
+      // The two warning lamps and barrel change together as it charges.
+      const heat = charging ? (step % 2 ? "y" : "o") : "t";
+      box("k", -12, 12, 24, 12);
+      box("k", -10, 10, 20, 16);
+      for (const side of [-1, 1]) {
+        const x = side * 10;
+        box("b", x - 2, 11, 5, 11);
+        box("s", x - 2, 11, 5, 2);
+        box(heat, x - 1, 14, 3, 4);
+        box("d", x - 2, 20, 5, 3);
+      }
+      part(-7, 8, [
+        "..ssssssssss..", ".siibbbbbbbbs.", "sbbdddddddddbb", "sbdkkkkkkkkkdb", "sbdkkkkkkkkkdb",
+        "sbdkkkkkkkkkdb", "bbddbbbbbbbbdb", ".bddddddddddb.", "..bbbbbbbbbb..", "...dddddddd...",
+      ]);
+      box("b", -3, 4, 6, 9);
+      box("s", -3, 4, 2, 9);
+      box("k", -5, 0, 10, 6);
+      box(charging ? "o" : "b", -4, 1, 8, 4);
+      box(charging ? "w" : "k", -3, 1, 6, 2);
+      box(heat, -3, 3, 6, 1);
+      for (let j = 0; j < 4; j++) {
+        for (let x = -10; x < 10; x++) if ((x + 12 + j) % 6 < 3) box("y", x, 19 + j, 1, 1);
+      }
+      break;
+    }
+    case "bolt":
+      part(-4, 0, [
+        "....y....", "...ywy...", "..oywyo..", ".roywyor.", "royywyyor",
+        "roowwwoor", "rrrywyrrr", "..oywyo..", "..royor..", "..royor..", "...oyo...", "...ror...",
+      ]);
+      box("o", -1, 12, 3, 1 + step % 2);
+      box("y", 0, 12, 1, 3 + step % 2);
+      break;
     case "snowboarder":
       // Carve on an angled, upturned lime board.
       for (let x = -12; x <= 12; x++) {
@@ -135,10 +209,11 @@ function pose(c: Context, kind: string, step: number) {
       break;
     case "snowball":
       part(-6, 0, [
-        "....ssss....", "..ssiiiiss..", ".siwwwwiiis.", ".iwwwwwwwis.", "siwwwwwwiiib", "siwwwwwwiiib",
-        "siwwwwwiiiib", "siiwwwiiiisb", ".siiiiiissb.", ".bssiiissbb.", "..bbssssbb..", "....bbbb....",
+        "....bbbb....", "..bsiiiisb..", ".biwwwwwisb.", ".swwwwwwwis.", "biwwwwwwwisb", "biwwwwwwiisb",
+        "biwwwwwiiusb", "bsiiwiiiussb", ".bsiiiussbb.", ".bbssssbbdb.", "..bbbbbddb..", "....dddd....",
       ]);
-      box("s", -2 + bob * 2, 3 + step, 2, 2);
+      box("s", -1 + bob, 7 - 2 * step, 2, 2);
+      box("b", 2 + bob, 8 - 2 * step, 1, 1);
       break;
     case "dynamite":
       box("d", 0, 2, 1, 6);
@@ -154,12 +229,29 @@ function pose(c: Context, kind: string, step: number) {
       box("y", -6, 10, 12, 1);
       break;
     case "wall":
+      // Match the snowcat's plough stripe so the weapon reads as a barrier.
+      box("d", -24, 2, 48, 10);
+      for (let x = -24; x < 24; x += 8) {
+        box("s", x, 1, 7, 10);
+        box("i", x, 1, 5, 9);
+        box("w", x, 0, 7, 2);
+      }
+      box("k", -24, 4, 48, 6);
+      for (let x = -24; x < 24; x += 8) {
+        for (let y = 0; y < 4; y++) box("y", x + 3 - y, 5 + y, 4, 1);
+      }
+      break;
     case "wave":
-      for (let x = -24; x < 24; x++) {
-        const top = 3 + Math.round(Math.sin(x * 0.45 + step * Math.PI / 2) * 2);
-        box("s", x, top, 1, 12 - top);
-        box(kind === "wave" ? "c" : "w", x, top, 1, 4);
-        if (x % 8 === 1) box("w", x, top + 5, 2, 2);
+      box("d", -24, 9, 48, 3);
+      for (let i = 0; i < 6; i++) {
+        const x = -20 + i * 8;
+        const top = (step + i) % 2 ? 2 : 0;
+        for (let y = top; y < 11; y++) {
+          const r = Math.min(4, 1 + Math.floor((y - top) / 2));
+          box("u", x - r, y, 2 * r, 1);
+          box("c", x - r, y, r, 1);
+          box(y < 5 ? "w" : "b", x - r, y, 1, 1);
+        }
       }
       break;
     case "log":
@@ -182,13 +274,14 @@ function pose(c: Context, kind: string, step: number) {
 }
 
 const heights: Record<string, number> = {
+  skier: 32, turret: 26, bolt: 16,
   snowboarder: 27, snowman: 23, patrol: 24, goblin: 25, snowcat: 22, goat: 22,
   snowball: 12, dynamite: 15, wall: 12, wave: 12, log: 11,
 };
 const cache = new Map<string, HTMLCanvasElement>();
 
-function sprite(kind: string, step: number, hit: boolean, height: number) {
-  const key = kind + step + Number(hit);
+function sprite(kind: string, step: number, hit: boolean, height: number, charging: boolean) {
+  const key = kind + step + Number(hit) + Number(charging);
   let frame = cache.get(key);
   if (frame) return frame;
   frame = document.createElement("canvas");
@@ -196,7 +289,7 @@ function sprite(kind: string, step: number, hit: boolean, height: number) {
   frame.height = height + 2;
   const c = frame.getContext("2d")!;
   c.translate(26, 1);
-  pose(c, kind, step);
+  pose(c, kind, step, charging);
   if (hit) {
     c.globalCompositeOperation = "source-atop";
     c.fillStyle = "#fff9d9bf";
@@ -222,10 +315,11 @@ function sprite(kind: string, step: number, hit: boolean, height: number) {
 
 export function drawSkiEnemy(
   c: Context, kind: string, x: number, y: number, size: number, frame: number, hit: boolean, dir: number,
+  charging = false,
 ) {
   const h = heights[kind];
   if (!h || size < 1) return;
-  const image = sprite(kind, Math.floor(frame / 6) % 4, hit, h);
+  const image = sprite(kind, Math.floor(frame / 6) % 4, hit, h, charging);
   const width = Math.round(size * image.width / image.height);
   c.save();
   c.imageSmoothingEnabled = false;
