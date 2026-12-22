@@ -56,9 +56,17 @@ pnpm install
 pnpm run dev      # http://localhost:5173/laser-head/
 pnpm run build    # Production build to dist/ (both pages)
 pnpm run preview  # Serve production build
-pnpm test         # Game rules and the slim package, on bare Node
+pnpm test         # Game rules, Slim and release versioning, on bare Node
 pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 ```
+
+## Releases
+
+Find the deployed version in **About** or [version.txt](https://jessespencer.dev/laser-head/version.txt).
+GitHub Pages increments the patch for each new commit it ships from `main` and
+tags it `vX.Y.Z` after deployment. A retry of the same commit keeps its number.
+For a minor or major release, raise the baseline in `package.json` in the PR.
+Run `git fetch --tags` before building locally to include recent releases.
 
 ## Controls
 

@@ -1,4 +1,3 @@
-import { version } from "../package.json";
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent } from "./portrait-consent";
 import { playtest, startGame } from "./game";
@@ -130,7 +129,7 @@ function showUploadScreen() {
       </dialog>
       <dialog id="credits" aria-labelledby="credits-title">
         <h2 id="credits-title">Laser Head</h2>
-        <p>Version ${version}</p>
+        <p>Version ${import.meta.env.VITE_GAME_VERSION}</p>
         <p>Created by <strong>Jesse Spencer</strong><br>
           <a href="https://jessespencer.dev/" target="_blank" rel="noopener">jessespencer.dev</a>
         </p>

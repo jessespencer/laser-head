@@ -12,16 +12,26 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Finish tagging each deployment before the next build chooses its version.
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Reject stale workflow reruns
+        run: test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
 
       - uses: pnpm/action-setup@v4
         with:
@@ -39,6 +49,17 @@ jobs:
 
       - run: pnpm build
 
+      - name: Check the built version before deploying
+        id: version
+        run: |
+          tag="v$(cat dist/version.txt)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$GITHUB_SHA"
+          else
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
@@ -47,3 +68,16 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  tag:
+    needs: deploy
+    if: needs.deploy.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the deployed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.deploy.outputs.tag }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
