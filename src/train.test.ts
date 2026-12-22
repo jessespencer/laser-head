@@ -269,6 +269,16 @@ test("the pilot leaves the cab at the tunnel and flies without a button press", 
   assert.ok(s.train.targets.length > 0);
 });
 
+test("the accelerator and long jump do not steer the pilot after tunnel entry", () => {
+  const s = ride(TUNNEL - 4);
+  const held = input("arrowright", "arrowup");
+  advance(s, 30, held);
+  assert.ok(s.train.detached);
+  assert.equal(s.player.x, 1280 * 0.23);
+  assert.equal(s.player.y, 360);
+  assert.equal(s.player.firing, false);
+});
+
 test("steering and Space fire take over immediately during automatic launch", () => {
   const s = ride(TUNNEL - 2);
   advance(s, 2);

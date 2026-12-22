@@ -327,6 +327,10 @@ export function stepTrain(sim: Sim, input: SimInput, launch: boolean, a: Actions
       t.height = t.jump = t.hook = 0;
       t.speed = 3;
       sim.bomb = null;
+      // A held accelerator or jump at the tunnel mouth belongs to the
+      // train. Fresh direction presses steer the pilot during takeoff.
+      for (const key of ["a", "d", "s", "arrowleft", "arrowright", "arrowdown", "arrowup"])
+        input.keys.delete(key);
       input.target = undefined;
       input.whistleRequested = false;
       roll(t);
