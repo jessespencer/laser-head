@@ -38,6 +38,7 @@ import {
   type Laser,
   type GameState,
   type Player,
+  type EyeOffsets,
   CANVAS_W,
   CANVAS_H,
   COMBO_WINDOW,
@@ -190,9 +191,9 @@ export interface Sim {
 
 /** Start a fresh run. Clears every entity list and re-seeds the starfield, so
  * set the canvas size (and any RNG seed) before calling. */
-export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] = 1, defaultHead = true): Sim {
+export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] = 1, eyeOffsets?: EyeOffsets): Sim {
   const sim: Sim = {
-    player: createPlayer(image),
+    player: createPlayer(image, eyeOffsets),
     train: createTrain(),
     ski: createSki(),
     denver: createDenver(),
@@ -244,7 +245,6 @@ export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] 
     shotCooldown: 0,
   };
 
-  if (defaultHead) sim.player.eyeOffsets = [0.06, 0.23];
   clearLasers();
   clearUltraLasers();
   clearEnemies();
@@ -1015,8 +1015,10 @@ function stepWeapons(sim: Sim, input: SimInput, firing: boolean, activate: boole
       : (x: number, y: number, vy = 0) => spawnLaser(x, y, vy, hot);
     sim.flash = 3;
     playSound(state.powerTier ?? "laser");
-    spawn(leftEye.x, leftEye.y - 5);
-    spawn(rightEye.x, rightEye.y + 5);
+    // Keep the original pilot's two firing lanes. Custom targets set both axes.
+    const separation = player.eyeOffsets ? 0 : 5;
+    spawn(leftEye.x, leftEye.y - separation);
+    spawn(rightEye.x, rightEye.y + separation);
     if (sim.spreadTimer > 0) {
       spawn(leftEye.x, leftEye.y, -5);
       spawn(rightEye.x, rightEye.y, 5);

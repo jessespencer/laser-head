@@ -1,5 +1,5 @@
 import { renderX, renderY } from "./motion";
-import { eyeOffsets } from "./player";
+import { getEyePositions } from "./player";
 import { type Sim } from "./sim";
 
 export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim) {
@@ -16,19 +16,19 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim) {
   ctx.shadowBlur = 8 + player.glowIntensity * 10;
   ctx.drawImage(player.image, x - w / 2, y - h / 2, w, h);
   ctx.shadowBlur = 0;
-  const eyes = eyeOffsets(player);
   if (player.glowIntensity || flash) {
-    for (let i = 0; i < 2; i++) {
-      const ex = Math.round(x + eyes[i] * w);
+    for (const eye of getEyePositions(player, x, y)) {
+      const ex = Math.round(eye.x);
+      const ey = Math.round(eye.y);
       const radius = 4 + flash;
       ctx.fillStyle = color;
-      ctx.fillRect(ex - radius * 2, y - 2, radius * 4, 5);
-      ctx.fillRect(ex - radius, y - radius, radius * 2, radius * 2);
+      ctx.fillRect(ex - radius * 2, ey - 2, radius * 4, 5);
+      ctx.fillRect(ex - radius, ey - radius, radius * 2, radius * 2);
       ctx.fillStyle = "#ffffe8";
-      ctx.fillRect(ex - radius, y - 2, radius * 2, 4);
+      ctx.fillRect(ex - radius, ey - 2, radius * 2, 4);
       if (flash) {
-        ctx.fillRect(ex - 1, y - radius - 3, 3, radius * 2 + 6);
-        ctx.fillRect(ex, y - 1, flash * 12, 2);
+        ctx.fillRect(ex - 1, ey - radius - 3, 3, radius * 2 + 6);
+        ctx.fillRect(ex, ey - 1, flash * 12, 2);
       }
     }
   }

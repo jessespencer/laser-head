@@ -27,6 +27,7 @@ import { POWER_TIERS } from "./power.ts";
 import {
   ENEMY_TYPES,
   FIRE_RATE,
+  LASER_SPEED,
   MAX_ENEMY_SHOTS,
   setCanvasSize,
   type Enemy,
@@ -343,6 +344,23 @@ test("losing the last shield ends the run", () => {
 });
 
 // --- Firing ---
+
+test("custom shots start at both chosen eye positions, including different heights", () => {
+  setCanvasSize(1280, 720);
+  const eyes = [{ x: 0.0625, y: 0.125 }, { x: 0.25, y: -0.0625 }] as const;
+  for (const tier of [null, "overdrive", "plasma"] as const) {
+    const sim = createSim(IMAGE, 1, eyes);
+    sim.state.powerTier = tier;
+    sim.state.powerTimer = tier ? 60 : 0;
+    stepSim(sim, { keys: new Set(["d"]), fireRequested: true });
+    const shots = tier === "plasma" ? getUltraLasers() : getLasers();
+    const { x, y, width, height } = sim.player;
+    assert.deepEqual(
+      shots.map((shot) => [shot.x - LASER_SPEED, shot.y]),
+      eyes.map((eye) => [x + eye.x * width, y + eye.y * height]),
+    );
+  }
+});
 
 test("holding fire shoots at once, then at the base cadence", () => {
   const sim = quietSim();

@@ -18,7 +18,7 @@ import { drawBoss } from "./boss-view";
 import { drawEnemyShots } from "./enemy-shots";
 import { setRenderBlend, renderX, renderY } from "./motion";
 import { createClock } from "./timing";
-import { CANVAS_W, CANVAS_H, BG_COLOR, setCanvasSize } from "./types";
+import { type Pilot, CANVAS_W, CANVAS_H, BG_COLOR, setCanvasSize } from "./types";
 import { initStarfield, drawCRT, drawParticles, drawBlastRings, getShakeOffset } from "./effects";
 import { drawPlayer } from "./player-view";
 import { drawFlatirons, nightfall, reducedMotion } from "./flatirons-view";
@@ -170,7 +170,7 @@ function leave(restart = false) {
 }
 
 export function startGame(
-  image: HTMLImageElement,
+  pilot: Pilot,
   restartCb: () => void,
   uploadCb: () => void,
   initialSector: Sim["sector"] = 1,
@@ -208,7 +208,7 @@ export function startGame(
   } else unseedRandom();
 
   const sector = bench ? sceneSector(bench.name) : initialSector;
-  sim = createSim(image, sector, image.dataset.pilot === "default");
+  sim = createSim(pilot.image, sector, pilot.eyeOffsets);
 
   input.fireRequested = false;
   clock.reset();
@@ -233,10 +233,10 @@ export function startGame(
 // Local review shortcuts start a fresh run, so no previous wave, shots
 // or earned upgrades can leak into the encounter under test.
 function jumpTo(key: string) {
-  const image = sim.player.image;
+  const { image, eyeOffsets } = sim.player;
   const descent = ["g", "r", "i", "j", "y"].indexOf(key);
   const stop = ["t", "f", "c", "v", "u", "b"].indexOf(key);
-  sim = createSim(image, descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3, image.dataset.pilot === "default");
+  sim = createSim(image, descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3, eyeOffsets);
   sim.sectorFrame = stop >= 0 ? [0, HILLS, CLIMB, SLIDE, TUNNEL, CHASE][stop]
     : key === "k" || key === "l" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);

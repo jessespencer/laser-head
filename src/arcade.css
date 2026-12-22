@@ -262,11 +262,22 @@ dialog :focus-visible,
 }
 .scene picture {
   width: 14%;
+  aspect-ratio: 1;
+  overflow: hidden;
 }
 .pilot {
   display: block;
   width: 100%;
-  aspect-ratio: 1;
+}
+.laser-preview {
+  width: 800%;
+  /* Reduced motion holds the firing pose, just like the default portrait. */
+  transform: translateX(-50%);
+  animation: pilot-fire 1.6s steps(8) -0.7s infinite;
+}
+@keyframes pilot-fire {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
 }
 #logo {
   width: 85%;

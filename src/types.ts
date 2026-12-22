@@ -82,11 +82,18 @@ export interface GameState {
   peakTier: PowerTier | null;
 }
 
-export interface Player {
+/** Fractions of the sprite's width and height relative to its centre. */
+export type EyeOffsets = readonly [{ x: number; y: number }, { x: number; y: number }];
+
+export interface Pilot {
+  image: HTMLImageElement;
+  /** Only uploaded portraits have user-placed eyes. */
+  eyeOffsets?: EyeOffsets;
+}
+
+export interface Player extends Pilot {
   x: number;
   y: number;
-  image: HTMLImageElement;
-  eyeOffsets?: readonly [number, number];
   width: number;
   height: number;
   glowIntensity: number;

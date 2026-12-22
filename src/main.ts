@@ -8,14 +8,15 @@ import { showBoard } from "./board-view";
 import { fetchTop } from "./leaderboard";
 import { drawTitleSky, reducedMotion } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
-import { portrait, spriteImage, spriteSize } from "./avatar-view";
+import { drawLaserFrame, laserPreview, portrait, spriteImage, spriteSize } from "./avatar-view";
+import type { EyeOffsets, Pilot } from "./types";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
 
 const uploadScreen = document.getElementById("upload-screen")!;
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
-let loadedImage: HTMLImageElement | null = null;
-let userUploadedImage: HTMLImageElement | null = null;
+let selectedPilot: Pilot | null = null;
+let uploaded: (Pilot & { preview: string }) | null = null;
 const preview = playtest ? new URLSearchParams(location.search).get("playtest") : null;
 let startingLevel: Sim["sector"] = preview === "ski" ? 5 : preview === "train" ? 4 : playtest ? 3 : 1;
 
@@ -45,9 +46,8 @@ const original = new Image();
 original.src = `${import.meta.env.BASE_URL}default-head.png`;
 const defaultSprite = original.decode().then(async () => {
   const img = spriteImage(portrait(original));
-  img.dataset.pilot = "default";
   await img.decode();
-  return img;
+  return { image: img };
 });
 
 function syncTitleMusic() {
@@ -113,7 +113,7 @@ function showUploadScreen() {
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M3 0h2v3h3v2H5v3H3V5H0V3h3z"/></svg>
             Use my face
           </button>
-          ${userUploadedImage ? '<button id="swap"></button>' : ""}
+          ${uploaded ? '<button id="swap"></button>' : ""}
         </div>
       </div>
       <footer class="keys">
@@ -155,18 +155,19 @@ function showUploadScreen() {
   const pilot = document.querySelector<HTMLImageElement>(".pilot")!;
   const still = document.querySelector<HTMLSourceElement>(".scene source")!;
   const swap = document.getElementById("swap");
-  function select(image: HTMLImageElement) {
-    loadedImage = image;
-    const custom = image === userUploadedImage;
+  function select(selection: Pilot) {
+    selectedPilot = selection;
+    const custom = uploaded === selection ? uploaded : null;
+    pilot.classList.toggle("laser-preview", !!custom);
     if (custom) still.removeAttribute("srcset");
     else still.srcset = `${import.meta.env.BASE_URL}default-preview-still.png`;
-    pilot.src = custom ? image.src : `${import.meta.env.BASE_URL}default-preview-pixel.gif`;
+    pilot.src = custom ? custom.preview : `${import.meta.env.BASE_URL}default-preview-pixel.gif`;
     if (swap) swap.textContent = custom ? "Use default head" : "Use saved face";
   }
-  defaultSprite.then((img) => {
+  defaultSprite.then((originalPilot) => {
     if (!pilot.isConnected) return;
-    select(loadedImage ?? img);
-    if (swap) swap.onclick = () => select(loadedImage === img ? userUploadedImage! : img);
+    select(selectedPilot ?? originalPilot);
+    if (swap) swap.onclick = () => select(selectedPilot === originalPilot ? uploaded! : originalPilot);
   });
 
   const themeButton = document.getElementById("theme")!;
@@ -239,11 +240,11 @@ function showUploadScreen() {
   });
   start.onclick = () => {
     unlockAudio();
-    if (loadedImage) launchGame();
+    if (selectedPilot) launchGame();
     else
-      defaultSprite.then((img) => {
+      defaultSprite.then((originalPilot) => {
         if (start.isConnected) {
-          select(img);
+          select(originalPilot);
           launchGame();
         }
       });
@@ -343,10 +344,17 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
     <section class="panel portrait-editor">
       <div class="portrait-heading">
         <h2>Shape your pilot</h2>
-        <canvas id="pilot-preview" width="${spriteSize}" height="${spriteSize}" aria-label="Pilot preview"></canvas>
+        <canvas id="pilot-preview" width="${spriteSize}" height="${spriteSize}" aria-label="Laser preview"></canvas>
       </div>
-      <p>Drag your eyes onto the targets. ${manual ? "Use roundness to trim all sides." : "Trim the shoulders below."}</p>
-      <canvas id="align-canvas" width="300" height="300"></canvas>
+      <p>Drag each target onto an eye. Drag the photo to move your head.</p>
+      <div class="portrait-stage">
+        <canvas id="align-canvas" width="300" height="300" tabindex="0" aria-label="Move head with arrow keys"></canvas>
+        ${["Left", "Right"].map((side) => `
+          <button class="icon-button eye-target" aria-label="${side} eye laser" aria-pressed="false" aria-describedby="eye-help">
+            <span role="tooltip">${side} eye</span>
+          </button>`).join("")}
+      </div>
+      <span id="eye-help" hidden>Move with arrow keys or select and tap the photo.</span>
       <label>Zoom <input id="zoom" type="range" min="-100" max="200" value="0"></label>
       <label>Chin line <input id="chin" type="range" min="65" max="100" value="84"></label>
       <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
@@ -364,74 +372,123 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
   const alignCtx = alignCanvas.getContext("2d")!;
   const pilot = uploadScreen.querySelector<HTMLCanvasElement>("#pilot-preview")!;
   const pilotCtx = pilot.getContext("2d")!;
-  const style = getComputedStyle(alignCanvas);
+  const targets = Array.from(uploadScreen.querySelectorAll<HTMLButtonElement>(".eye-target"));
+  const stage = uploadScreen.querySelector<HTMLElement>(".portrait-stage")!;
+  const initialEyes = (): EyeOffsets => [
+    { x: snap(-0.12), y: snap(0) },
+    { x: snap(0.12), y: snap(0) },
+  ];
+  let eyes = initialEyes();
+  let sprite: HTMLCanvasElement;
 
-  // ── Drawing ──
-
-  function draw() {
-    alignCtx.clearRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
-
-    const sprite = preview();
-    pilotCtx.clearRect(0, 0, spriteSize, spriteSize);
-    pilotCtx.drawImage(sprite, 0, 0);
-    alignCtx.imageSmoothingEnabled = false;
-    alignCtx.drawImage(sprite, 0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
-
-    // Eye crosshair dots
-    const eyeY = PREVIEW_SIZE / 2;
-    const leftEyeX = PREVIEW_SIZE * 0.38;
-    const rightEyeX = PREVIEW_SIZE * 0.62;
-    for (const ex of [leftEyeX, rightEyeX]) {
-      alignCtx.beginPath();
-      alignCtx.moveTo(ex - 11, eyeY);
-      alignCtx.lineTo(ex + 11, eyeY);
-      alignCtx.moveTo(ex, eyeY - 11);
-      alignCtx.lineTo(ex, eyeY + 11);
-      alignCtx.strokeStyle = style.getPropertyValue("--shadow");
-      alignCtx.lineWidth = 5;
-      alignCtx.stroke();
-      alignCtx.strokeStyle = style.getPropertyValue("--gold");
-      alignCtx.lineWidth = 2;
-      alignCtx.stroke();
-    }
+  function drawEyes() {
+    targets.forEach((target, i) => {
+      target.style.left = (0.5 + eyes[i].x) * 100 + "%";
+      target.style.top = (0.5 + eyes[i].y) * 100 + "%";
+    });
+    drawLaserFrame(pilotCtx, sprite, eyes);
   }
 
-  alignCanvas.tabIndex = 0;
-  alignCanvas.setAttribute("aria-label", "Adjust portrait with arrow keys");
-  alignCanvas.focus({ preventScroll: true });
-  alignCanvas.onkeydown = (e) => {
-    if (!e.key.startsWith("Arrow")) return;
-    e.preventDefault();
-    offsetX += 2 * (Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft"));
-    offsetY += 2 * (Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp"));
-    draw();
+  function draw() {
+    sprite = preview();
+    alignCtx.clearRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
+    alignCtx.imageSmoothingEnabled = false;
+    alignCtx.drawImage(sprite, 0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
+    drawEyes();
+  }
+
+  // Centre each target on a sprite pixel, including at the edges.
+  function snap(offset: number) {
+    const pixel = Math.floor((offset + 0.5) * spriteSize);
+    return (Math.max(0, Math.min(spriteSize - 1, pixel)) + 0.5) / spriteSize - 0.5;
+  }
+
+  function placeEye(index: number, x: number, y: number) {
+    eyes[index].x = snap(x);
+    eyes[index].y = snap(y);
+    drawEyes();
+  }
+
+  // Tap a crosshair and then its destination as an alternative to dragging.
+  let selected = -1;
+  function selectEye(index: number) {
+    selected = index;
+    targets.forEach((target, i) => target.setAttribute("aria-pressed", String(i === selected)));
+    stage.classList.toggle("placing", selected >= 0);
+  }
+
+  stage.onkeydown = (event) => {
+    const index = targets.indexOf(event.target as HTMLButtonElement);
+    if (event.key === "Escape" && selected >= 0) {
+      event.stopPropagation();
+      selectEye(-1);
+    }
+    if (!event.key.startsWith("Arrow")) return;
+    event.preventDefault();
+    selectEye(-1);
+    const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
+    const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
+    if (index >= 0) {
+      placeEye(index, eyes[index].x + dx / spriteSize, eyes[index].y + dy / spriteSize);
+    } else {
+      offsetX += dx * 2;
+      offsetY += dy * 2;
+      draw();
+    }
   };
-  draw();
 
-  // ── Drag to pan ──
-
-  // Convert CSS pixels to preview coordinates on narrow and short displays.
-  let drag: { id: number; x: number; y: number; scale: number } | null = null;
-  alignCanvas.onpointerdown = (event) => {
-    if (drag || event.button !== 0) return;
-    alignCanvas.setPointerCapture(event.pointerId);
-    const ratio = PREVIEW_SIZE / alignCanvas.getBoundingClientRect().width;
-    drag = {
-      id: event.pointerId,
-      x: event.clientX * ratio - offsetX,
-      y: event.clientY * ratio - offsetY,
-      scale: ratio,
+  stage.onpointerdown = (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const box = alignCanvas.getBoundingClientRect();
+    const px = (event.clientX - box.left) / box.width - 0.5;
+    const py = (event.clientY - box.top) / box.height - 0.5;
+    // The touch areas can overlap. Pick the nearest eye, regardless of stacking order.
+    const distance = (i: number) => Math.hypot(px - eyes[i].x, py - eyes[i].y);
+    const hit = (event.target as HTMLElement).closest(".eye-target");
+    const index = hit ? (distance(0) < distance(1) ? 0 : 1) : -1;
+    if (index < 0 && selected >= 0) {
+      placeEye(selected, px, py);
+      selectEye(-1);
+      return;
+    }
+    const handle = targets[index] ?? alignCanvas;
+    handle.setPointerCapture(event.pointerId);
+    const { x, y } = index === -1
+      ? { x: offsetX / PREVIEW_SIZE, y: offsetY / PREVIEW_SIZE }
+      : eyes[index];
+    handle.setAttribute("data-dismissed", "");
+    let dragged = false;
+    handle.onpointermove = (move) => {
+      if (move.pointerId !== event.pointerId) return;
+      const dx = move.clientX - event.clientX;
+      const dy = move.clientY - event.clientY;
+      if (!dragged && Math.hypot(dx, dy) < 3) return;
+      if (!dragged) selectEye(-1);
+      dragged = true;
+      if (index >= 0) {
+        placeEye(index, x + dx / box.width, y + dy / box.height);
+      } else {
+        offsetX = (x + dx / box.width) * PREVIEW_SIZE;
+        offsetY = (y + dy / box.height) * PREVIEW_SIZE;
+        draw();
+      }
+    };
+    handle.onpointerup = () => {
+      if (!dragged && index >= 0) selectEye(selected === index ? -1 : index);
+    };
+    handle.onlostpointercapture = () => {
+      handle.onpointermove = handle.onpointerup = null;
     };
   };
-  alignCanvas.onpointermove = (event) => {
-    if (event.pointerId !== drag?.id) return;
-    offsetX = event.clientX * drag.scale - drag.x;
-    offsetY = event.clientY * drag.scale - drag.y;
-    draw();
-  };
-  alignCanvas.onlostpointercapture = (event) => {
-    if (event.pointerId === drag?.id) drag = null;
-  };
+
+  targets.forEach((target, index) => {
+    target.onfocus = target.onpointerenter = () => target.removeAttribute("data-dismissed");
+    target.onclick = (event) => {
+      if (event.detail === 0) selectEye(selected === index ? -1 : index);
+    };
+  });
+  alignCanvas.focus({ preventScroll: true });
+  draw();
 
   // ── Scroll to zoom ──
 
@@ -444,7 +501,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
     draw();
   }
   slider.oninput = zoom;
-  alignCanvas.addEventListener(
+  stage.addEventListener(
     "wheel",
     (e) => {
       e.preventDefault();
@@ -465,6 +522,8 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
     );
   }
   document.getElementById("reset-crop")!.onclick = () => {
+    eyes = initialEyes();
+    selectEye(-1);
     for (const range of [slider, chin, roundness]) range.value = range.defaultValue;
     scale = PREVIEW_SIZE / minDim;
     offsetX = (PREVIEW_SIZE - img.width * scale) / 2;
@@ -476,20 +535,21 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
     document.getElementById("drop-zone")!.focus();
   };
   document.getElementById("lock-in-btn")!.onclick = () => {
-    userUploadedImage = loadedImage = spriteImage(pilot);
+    uploaded = { image: spriteImage(sprite), eyeOffsets: eyes, preview: laserPreview(sprite, eyes) };
+    selectedPilot = uploaded;
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
   };
 }
 
 function launchGame() {
-  if (!loadedImage) return;
+  if (!selectedPilot) return;
   stopTitle();
   uploadScreen.style.display = "none";
   canvas.style.display = "block";
 
   startGame(
-    loadedImage,
+    selectedPilot,
     () => launchGame(), // restart
     () => showUploadScreen(), // back to upload (ESC skips align screen)
     startingLevel,
@@ -504,10 +564,10 @@ function bootBench(): boolean {
   const name = params.get("bench");
   if (!isSceneName(name)) return false;
   const seed = Number(params.get("seed") ?? 1) || 1;
-  defaultSprite.then((img) => {
+  defaultSprite.then((originalPilot) => {
     uploadScreen.style.display = "none";
     canvas.style.display = "block";
-    const start = () => startGame(img, start, start, 1, { name, seed });
+    const start = () => startGame(originalPilot, start, start, 1, { name, seed });
     start();
   });
   return true;
