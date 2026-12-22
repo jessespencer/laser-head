@@ -9,15 +9,15 @@ import { fetchTop } from "./leaderboard";
 import { drawTitleSky } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
 import { portrait, spriteImage, spriteSize } from "./avatar-view";
-import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic } from "./audio";
+import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
 
 const uploadScreen = document.getElementById("upload-screen")!;
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
 let loadedImage: HTMLImageElement | null = null;
 let userUploadedImage: HTMLImageElement | null = null;
-const trainPreview = playtest && new URLSearchParams(location.search).get("playtest") === "train";
-let startingLevel: Sim["sector"] = trainPreview ? 4 : playtest ? 3 : 1;
+const preview = playtest ? new URLSearchParams(location.search).get("playtest") : null;
+let startingLevel: Sim["sector"] = preview === "ski" ? 5 : preview === "train" ? 4 : playtest ? 3 : 1;
 
 const themeIcons: Record<string, string> = {
   system: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z M6 2v8h2V9h1V8h1V4H9V3H8V2z",
@@ -49,6 +49,12 @@ const defaultSprite = original.decode().then(async () => {
   await img.decode();
   return img;
 });
+
+function syncTitleMusic() {
+  titleMusic(!document.hidden && uploadScreen.style.display !== "none" && !!document.getElementById("play-btn"));
+}
+document.addEventListener("visibilitychange", syncTitleMusic);
+uploadScreen.addEventListener("click", syncTitleMusic);
 
 function showUploadScreen() {
   canvas.style.display = "none";
@@ -181,6 +187,12 @@ function showUploadScreen() {
 
   const start = document.getElementById("play-btn")!;
   function showControls() {
+    if (startingLevel === 5) {
+      document.getElementById("move-keys")!.innerHTML = "<kbd>A/D</kbd> Carve <kbd>W/S</kbd> Tuck/Brake";
+      document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Fire";
+      document.getElementById("touch-help")!.textContent = "Drag to carve and fire · Up to tuck · Down to brake";
+      return;
+    }
     const train = startingLevel === 4;
     document.getElementById("move-keys")!.innerHTML = train
       ? "<kbd>A/D</kbd> Speed <kbd>S</kbd> Duck" : "<kbd>WASD</kbd> Move";
@@ -212,9 +224,11 @@ function showUploadScreen() {
       });
   };
   bindPortraitConsent(document.getElementById("drop-zone")!, handleFile);
+  syncTitleMusic();
 }
 
 window.addEventListener("keydown", (e) => {
+  if (!e.repeat && uploadScreen.style.display !== "none") syncTitleMusic();
   if (e.key === "Escape") {
     uploadScreen.querySelectorAll(".icon-button").forEach((button) => button.setAttribute("data-dismissed", ""));
     uploadScreen.querySelector<HTMLButtonElement>("#back, #photo-cancel")?.click();
@@ -224,6 +238,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 function handleFile(file: File) {
+  titleMusic(false);
   uploadScreen.innerHTML = `
     <section class="panel">
       <p role="status" id="photo-status">Reading photo…</p>
@@ -444,6 +459,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
 
 function launchGame() {
   if (!loadedImage) return;
+  titleMusic(false);
   uploadScreen.style.display = "none";
   canvas.style.display = "block";
 

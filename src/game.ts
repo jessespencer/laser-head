@@ -1,3 +1,5 @@
+import { drawSki } from "./ski-view";
+import { project, PURSUIT, SECTION } from "./ski-route";
 import { drawTrain } from "./train-view";
 import { HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DEPART, DETACH_DELAY, detach } from "./train";
 import { drawDenverChapter } from "./denver-chapters-view";
@@ -53,7 +55,7 @@ import { createFrameStats, type FrameReport } from "./frame-stats";
 import { particleCount } from "./effects";
 import { getEnemies } from "./enemies";
 import { seedRandom, unseedRandom } from "./rng";
-import { driveScene, type SceneName } from "./stress";
+import { driveScene, sceneSector, type SceneName } from "./stress";
 
 // The browser shell around the simulation: canvas, input, the frame loop,
 // rendering and the game-over / leaderboard screens. The rules themselves are
@@ -129,8 +131,9 @@ function bindControls() {
     unlockAudio();
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
-    originX = sim.player.x - (e.clientX * CANVAS_W) / innerWidth;
-    originY = sim.player.y - (e.clientY * CANVAS_H) / innerHeight;
+    const origin = sim.sector === 5 ? project(sim.ski, sim.ski.x, 0) : sim.player;
+    originX = origin.x - (e.clientX * CANVAS_W) / innerWidth;
+    originY = origin.y - (e.clientY * CANVAS_H) / innerHeight;
     steer(e);
     if (sim.sector !== 4 || sim.train.detached) input.fireRequested = true;
   };
@@ -204,8 +207,7 @@ export function startGame(
     });
   } else unseedRandom();
 
-  const sector = bench?.name === "sector2" ? 2
-    : bench?.name === "sector3" ? 3 : bench?.name === "sector4" ? 4 : initialSector;
+  const sector = bench ? sceneSector(bench.name) : initialSector;
   sim = createSim(image, sector, image.dataset.pilot === "default");
 
   input.fireRequested = false;
@@ -232,11 +234,16 @@ export function startGame(
 // or earned upgrades can leak into the encounter under test.
 function jumpTo(key: string) {
   const image = sim.player.image;
+  const descent = ["g", "r", "i", "j", "y"].indexOf(key);
   const stop = ["t", "f", "c", "v", "u", "b"].indexOf(key);
-  sim = createSim(image, stop >= 0 ? 4 : key === "0" ? 1 : 3, image.dataset.pilot === "default");
+  sim = createSim(image, descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3, image.dataset.pilot === "default");
   sim.sectorFrame = stop >= 0 ? [0, HILLS, CLIMB, SLIDE, TUNNEL, CHASE][stop]
     : key === "k" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
+  if (descent >= 0) {
+    sim.sectorFrame = sim.ski.distance = Math.min(PURSUIT, descent * SECTION);
+    sim.ski.nextSpawn = sim.ski.distance;
+  }
   if (stop > 0) {
     sim.train.route = sim.sectorFrame;
     sim.train.distance = sim.sectorFrame * 3;
@@ -274,7 +281,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (sim.state.paused) return;
-  if (playtest && !bench && /^[0-6ktfcvub]$/.test(key)) {
+  if (playtest && !bench && /^[0-6ktfcvubgrijy]$/.test(key)) {
     jumpTo(key);
     return;
   }
@@ -317,8 +324,13 @@ function pauseGame() {
   if (sim.state.gameOver || sim.state.paused || sim.waitingForNextLevel) return;
   sim.state.paused = true;
   openIntermission(`<h2>Paused</h2>
-    <p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>
-    ${sim.sector === 4 && !sim.train.detached
+    ${sim.sector === 5 ? `<p>Follow the stars. Go right for expert shortcuts. Lean in the air to spin.</p>
+      <p>Red skiers drop dynamite. Dodge the turret’s marked lane or shoot its orange bolt.</p>
+      <p class="keys">A/D carve · W tuck · S brake<br>Space fire · X snowbomb</p>
+      <p class="touch">Drag sideways to carve and fire. Drag up to tuck or down to brake. Tap Bomb to clear the trail.</p>
+      <p>Shoot downhill at the Yeti. Dodge logs and ice spikes, then take the center ramp and fire in midair.</p>`
+    : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
+    ${sim.sector === 5 ? "" : sim.sector === 4 && !sim.train.detached
       ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Speed restores steam.</p>
         <p class="keys">A/D brake or accelerate · S duck<br>Space jump · H whistle</p>
         <p class="touch">Drag sideways to change speed or down to duck.</p>
@@ -326,13 +338,15 @@ function pauseGame() {
       : sim.sector === 3
       ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Green gifts give 10s of spread fire.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
-    <p class="keys">${sim.sector !== 4 || sim.train.detached ? "WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>" : ""}M · Effects &nbsp; N · Music</p>
+    <p class="keys">${sim.sector !== 5 && (sim.sector !== 4 || sim.train.detached) ? "WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>" : ""}M · Effects &nbsp; N · Music</p>
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
-    overlay.insertAdjacentHTML("beforeend", `<p>Playtest · 1–6 skip to landmarks</p>
+    overlay.insertAdjacentHTML("beforeend", `<p>Playtest · Jump to a checkpoint</p>
       <button data-jump="0">Campaign</button> <button data-jump="1">Denver</button> <button data-jump="k">Krampus</button>
-      <button data-jump="t">Train</button> <button data-jump="v">Avalanche</button> <button data-jump="b">Phantom</button>`);
+      <button data-jump="t">Train</button> <button data-jump="v">Avalanche</button> <button data-jump="b">Phantom</button>
+      <button data-jump="g">Green</button> <button data-jump="r">Blue</button>
+      <button data-jump="i">Black</button> <button data-jump="j">Park</button> <button data-jump="y">Yeti</button>`);
     for (const button of overlay.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
       button.onclick = () => {
         jumpTo(button.dataset.jump!);
@@ -347,7 +361,8 @@ function showNextLevel() {
   const repair = hearts === 0 ? "Full health" : hearts === 1 ? "+1 heart" : "+2 hearts";
   controls.hidden = true;
   const destination = sim.sector === 1 ? "Downtown Boulder"
-    : sim.sector === 2 ? "Denver · Christmas Chaos" : "Union Station · Board the Ski Train";
+    : sim.sector === 2 ? "Denver · Christmas Chaos" : sim.sector === 3
+    ? "Union Station · Board the Ski Train" : "Winter Park · Downhill Chaos";
   openIntermission(`<h2>Sector 0${sim.sector} cleared</h2>
     <strong>${String(sim.state.score).padStart(7, "0")}</strong>
     <p>${destination} · ${repair}</p>
@@ -418,8 +433,10 @@ async function endGame() {
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
-  const title = stageCleared ? "Winter Park!" : collision ? "Collision!" : "Game over";
-  const stats = sim.sector === 4
+  const title = stageCleared ? (sim.sector === 5 ? "Yeti down!" : "Winter Park!") : collision ? "Collision!" : "Game over";
+  const stats = sim.sector === 5
+    ? `<p>${sim.ski.tricks} tricks · ${sim.ski.stars} stars</p>`
+    : sim.sector === 4
     ? `<p>${sim.train.cars.filter(c => c.hp).length}/3 cars ${stageCleared ? "saved" : "remaining"}${stageCleared ? " · +" + sim.train.bonus + " arrival bonus" : ""}</p>`
     : sim.sector === 3
     ? `<p>${sim.interceptions} bombs stopped · Best volley ${sim.bestVolley}</p>`
@@ -533,9 +550,9 @@ function loop(now: number) {
     const labelJump = quiet ? "Detach" : "Jump";
     if (jump.textContent !== labelJump) jump.textContent = labelJump;
     jump.disabled = sim.train.route < DEPART || (quiet && sim.train.wait < DETACH_DELAY);
-    if (train) controls.hidden = sim.stageCleared;
+    if (train || sim.sector === 5) controls.hidden = sim.stageCleared;
     if ((!sim.stageCleared || restored) && !quiet)
-      scoreMusic(sim.sector, !!sim.boss || !!sim.train.phase, state.multiplier, restored);
+      scoreMusic(sim.sector, !!sim.boss || !!sim.train.phase || sim.ski.stage === 4, state.multiplier, restored);
     const disabled = !bombReady(sim);
     const label = sim.bomb?.fuse ? "Burst" : "Bomb";
     if (bomb.textContent !== label) bomb.textContent = label;
@@ -602,9 +619,10 @@ function renderGame() {
   ctx.fillStyle = BG_COLOR;
   ctx.fillRect(-10, -10, CANVAS_W + 20, CANVAS_H + 20);
 
-  if (sector === 4) {
+  if (sector === 4 || sector === 5) {
     ctx.translate(shake.x, shake.y);
-    drawTrain(ctx, sim);
+    if (sector === 5) drawSki(ctx,sim);
+    else drawTrain(ctx, sim);
     ctx.restore();
     drawCRT(ctx);
     return;

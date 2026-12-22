@@ -1,0 +1,118 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createSim, stepSim, BOMB_CAPACITY } from "./sim.ts";
+import { CRUISE, PURSUIT, project } from "./ski-route.ts";
+import { launch } from "./ski-raiders.ts";
+
+const start = () => createSim({} as HTMLImageElement, 5);
+const input = (...keys: string[]) => ({ keys: new Set(keys), fireRequested: false });
+test("skiing respects pause and spends a snowbomb only once", () => {
+  const sim = start();
+  sim.state.paused = true;
+  const action = { ...input("w"), bombRequested: true };
+  launch(sim.ski, "log", 0, 54);
+  stepSim(sim, action);
+  assert.equal(sim.ski.frame, 0);
+  sim.state.paused = false;
+  stepSim(sim, action);
+  assert.equal(sim.ski.units.length, 0);
+  assert.equal(sim.state.kills, 1);
+  assert.ok(sim.bombCharge < BOMB_CAPACITY);
+  stepSim(sim, action);
+  assert.equal(sim.ski.bomb, 34);
+});
+test("a ramp leaves time to clear a rolling obstacle and lands with a single impact", () => {
+  const sim = start(), s = sim.ski;
+  s.distance = 384;
+  stepSim(sim, input());
+  assert.equal(s.air, 98);
+  for (let i = 0; i < 48; i++) stepSim(sim, input());
+  launch(s, "snowball", 0, 5);
+  const lives = sim.state.lives;
+  stepSim(sim, input());
+  assert.equal(s.lift, 1);
+  assert.equal(sim.state.lives, lives);
+  for (let i = 0; i < 49; i++) stepSim(sim, input());
+  assert.equal(s.air, 0);
+  assert.equal(s.lift, 0);
+  assert.equal(s.landing, 14);
+  for (let i = 0; i < 14; i++) stepSim(sim, input());
+  assert.equal(s.landing, 0);
+});
+
+test("the final jump repeats until the skier fires through the center lane", () => {
+  const sim = start(),
+    s = sim.ski;
+  s.distance = PURSUIT;
+  s.bossHp = 0;
+  for (let i = 0; i < 300 && !s.air; i++) stepSim(sim, input());
+  assert.equal(s.air, 132);
+  while (s.air && s.frame < 400) stepSim(sim, input());
+  assert.equal(sim.stageCleared, false);
+  assert.equal(s.gates[0].kind, "kicker");
+  for (let i = 0; i < 200; i++) stepSim(sim, input(" "));
+  assert.ok(sim.stageCleared);
+  const score = sim.state.score;
+  for (let i = 0; i < 300 && !sim.state.gameOver; i++) stepSim(sim, input(" "));
+  assert.ok(sim.state.gameOver);
+  assert.equal(sim.state.score, score);
+  assert.equal(s.lift, 0);
+  assert.equal(s.air, 0);
+  assert.equal(sim.player.firing, false);
+});
+
+test("touch fires from a neutral start and a diagonal drag carves and tucks", () => {
+  const sim = start();
+  const { x, y } = project(sim.ski, 0, 0);
+  const action = { ...input(), target: { x, y } };
+  stepSim(sim, action);
+  assert.equal(sim.ski.x, 0);
+  assert.equal(sim.ski.speed, CRUISE);
+  assert.ok(sim.ski.shots.length);
+  action.target = { x: x + 110, y: y - 140 };
+  for (let i = 0; i < 12; i++) stepSim(sim, action);
+  assert.ok(sim.ski.x > 0.2 && sim.ski.speed > 1.8);
+  action.target.y = y + 140;
+  for (let i = 0; i < 12; i++) stepSim(sim, action);
+  assert.ok(sim.ski.speed < 1);
+  stepSim(sim, input());
+  assert.equal(sim.player.firing, false);
+});
+
+test("a cluster of hits costs one heart and the sixth star restores it", () => {
+  const sim = start();
+  const lives = sim.state.lives;
+  for (let i = 0; i < 2; i++) {
+    launch(sim.ski, "snowball", 0, 5);
+    stepSim(sim, input());
+  }
+  assert.equal(sim.state.lives, lives - 1);
+  sim.ski.gates = Array.from({ length: 12 }, (_, i) => ({
+    kind: "star", at: i + 3, x: 0, width: 0.2,
+  }));
+  while (sim.ski.stars < 5 && sim.ski.frame < 20) stepSim(sim, input());
+  assert.equal(sim.ski.stars, 5);
+  assert.equal(sim.state.lives, lives - 1);
+  for (let i = 0; i < 20; i++) stepSim(sim, input());
+  assert.equal(sim.ski.stars, 12);
+  assert.equal(sim.state.lives, lives);
+  assert.equal(sim.state.score, 3000);
+});
+
+test("a snowbomb can weaken the Yeti but the last hit requires a laser", () => {
+  const sim = start();
+  const s = sim.ski;
+  s.distance = PURSUIT;
+  s.bossHp = 4;
+  for (let i = 0; i < 15; i++) stepSim(sim, input());
+  assert.equal(s.stage, 4);
+  stepSim(sim, { ...input(), bombRequested: true });
+  assert.equal(s.bossHp, 1);
+  assert.equal(sim.bombCharge, 0);
+  assert.equal(sim.stageCleared, false);
+  s.x = s.bossX;
+  for (let i = 0; i < 16; i++) stepSim(sim, input(" "));
+  assert.equal(s.bossHp, 0);
+  assert.equal(sim.stageCleared, false);
+  assert.equal(s.gates[0].kind, "kicker");
+});

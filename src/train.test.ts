@@ -267,7 +267,29 @@ test("the full ride beats all three Phantom phases and pays the arrival bonus ex
     assert.deepEqual([...phases], [1, 2, 3]);
     assert.equal(finish, ARRIVAL);
     assert.ok(bonus > 0);
-    assert.ok(result.gameOver && result.lives > 0);
+    assert.ok(!result.gameOver && result.lives > 0);
     assert.equal(result.digest, runScene(opts).digest);
   }
+});
+
+test("Winter Park waits for confirmation then carries the pilot and score onto the slopes", () => {
+  const sim = ride();
+  const image = sim.player.image;
+  sim.train.finish = ARRIVAL - 1;
+  sim.stageCleared = true;
+  sim.state.lives = 4;
+  sim.state.score = 10500;
+  sim.bombCharge = 0;
+  advance(sim, 90);
+  assert.ok(sim.waitingForNextLevel);
+  assert.equal(sim.train.finish, ARRIVAL);
+  assert.equal(sim.sector, 4);
+  startNextLevel(sim);
+  assert.equal(sim.sector, 5);
+  assert.equal(sim.state.score, 10500);
+  assert.equal(sim.state.lives, 6);
+  assert.equal(sim.bombCharge, BOMB_CAPACITY);
+  assert.equal(sim.player.image, image);
+  advance(sim, 12, input("w"));
+  assert.ok(sim.ski.distance > 12);
 });

@@ -5,7 +5,7 @@ import { getEnemies, spawnMine, spawnRandomEnemy, spawnWave } from "./enemies";
 import { enemyShotCount } from "./enemy-shots";
 import { getLasers, getUltraLasers } from "./laser";
 import { seedRandom, unseedRandom } from "./rng";
-import { createSim, stepSim, type Sim, type SimInput } from "./sim";
+import { bombReady, createSim, stepSim, type Sim, type SimInput } from "./sim";
 import { setCanvasSize } from "./types";
 
 // Seeded scenes for measuring and testing the simulation without a browser.
@@ -24,6 +24,7 @@ export type SceneName =
   | "sector2"
   | "sector3"
   | "sector4"
+  | "sector5"
   /** Sector 01 plus a constant flood of raiders, formations and mines, with
    * plasma and spread forced on: the most entities the rules can produce. */
   | "swarm";
@@ -54,8 +55,16 @@ export interface SceneResult {
   tickMs: Summary;
 }
 
+const sectors: Record<SceneName, Sim["sector"]> = {
+  sector1: 1, sector2: 2, sector3: 3, sector4: 4, sector5: 5, swarm: 1,
+};
+
 export function isSceneName(value: unknown): value is SceneName {
-  return value === "sector1" || value === "sector2" || value === "sector3" || value === "sector4" || value === "swarm";
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(sectors, value);
+}
+
+export function sceneSector(scene: SceneName) {
+  return sectors[scene];
 }
 
 const HEADLESS_IMAGE = {} as HTMLImageElement;
@@ -100,10 +109,37 @@ function flood(sim: Sim, tick: number) {
   if (tick % 150 === 75) spawnMine(3);
 }
 
+// Ski the course using the same keys as a player. Target stars, ramps and
+// the right-hand chute at each fork. Keep firing downhill through the Yeti encounter.
+function skiPilot(sim: Sim, input: SimInput) {
+  const s = sim.ski;
+  const keys = input.keys;
+  keys.clear();
+  keys.add(" ");
+  const gate = s.gates.find(g => g.kind === "fork" || g.kind === "star" || g.kind === "ramp");
+  let goal = 0;
+  if (s.stage === 4) goal = s.bossX;
+  else if (gate) {
+    if (gate.at - s.distance > 135) keys.add("w");
+    else if (gate.kind === "fork") keys.add("s");
+    goal = gate.kind === "fork" ? 0.55 : gate.x;
+  }
+  // Lean into a spin on takeoff, then allow for momentum when lining up
+  // the next landing. Keep the final airborne volley centered.
+  if (s.air && s.bossHp && !s.spin) keys.add(s.x < 0 ? "d" : "a");
+  else {
+    const error = goal - (s.x + s.vx * (s.air ? 8 : 1.8));
+    if (Math.abs(error) > 0.018) keys.add(error > 0 ? "d" : "a");
+  }
+  input.bombRequested = bombReady(sim) &&
+    (s.stage === 4 || s.units.some(u => u.z > 0 && u.z < 48 && Math.abs(u.x - s.x) < 0.3));
+}
+
 /** Everything a scene does to a run before a tick: keep it alive, crowd the
  * field, fly the ship. `tick` counts from 0 at the start of the scene. */
 export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: number, immortal = true) {
   if (immortal) sim.state.lives = 8;
+  if (scene === "sector5") return skiPilot(sim, input);
   if (scene === "sector4") {
     const t = sim.train;
     input.keys.clear();
@@ -177,17 +213,33 @@ function sample(hash: number, sim: Sim): number {
       hash = fnv1a(hash, u.hp);
     }
   }
+  if (sim.sector === 5) {
+    const s = sim.ski;
+    for (const n of [s.distance, s.x, s.vx, s.speed, s.air, s.tricks, s.stars, +s.hard, s.bossHp, s.bossX,
+      s.bossFrame, s.finish, s.bomb, sim.bombCharge]) hash = fnv1a(hash, n);
+    for (const u of s.units) {
+      hash = fnv1a(hash, u.x);
+      hash = fnv1a(hash, u.z);
+      hash = fnv1a(hash, u.hp);
+    }
+    for (const shot of s.shots) {
+      hash = fnv1a(hash, shot.x);
+      hash = fnv1a(hash, shot.z);
+    }
+  }
   hash = fnv1a(hash, getLasers().length + getUltraLasers().length);
   hash = fnv1a(hash, enemyShotCount());
   return hash;
 }
+
+const skiProjectiles = new Set(["log", "wave", "snowball", "dynamite", "wall", "bolt"]);
 
 export function runScene(options: SceneOptions): SceneResult {
   const { scene, seed, ticks, width = 1280, height = 720, immortal = scene === "swarm" } = options;
   setCanvasSize(width, height);
   seedRandom(seed);
   try {
-    const sim = createSim(HEADLESS_IMAGE, scene === "sector2" ? 2 : scene === "sector3" ? 3 : scene === "sector4" ? 4 : 1);
+    const sim = createSim(HEADLESS_IMAGE, sceneSector(scene));
     const input: SimInput = { keys: new Set(), fireRequested: false };
     const times = new Float64Array(ticks);
     const peak = { enemies: 0, lasers: 0, enemyShots: 0, particles: 0 };
@@ -203,9 +255,13 @@ export function runScene(options: SceneOptions): SceneResult {
       ticksRun++;
 
       digest = sample(digest, sim);
-      peak.enemies = Math.max(peak.enemies, getEnemies().length + sim.denver.units.length + sim.ornaments.length + sim.train.targets.length);
-      peak.lasers = Math.max(peak.lasers, getLasers().length + getUltraLasers().length);
-      peak.enemyShots = Math.max(peak.enemyShots, enemyShotCount());
+      let missiles = 0;
+      for (const u of sim.ski.units) if (skiProjectiles.has(u.kind)) missiles++;
+      const skiers = sim.ski.units.length - missiles;
+      peak.enemies = Math.max(peak.enemies, getEnemies().length + sim.denver.units.length +
+        sim.ornaments.length + sim.train.targets.length + skiers);
+      peak.lasers = Math.max(peak.lasers, getLasers().length + getUltraLasers().length + sim.ski.shots.length);
+      peak.enemyShots = Math.max(peak.enemyShots, enemyShotCount() + missiles);
       peak.particles = Math.max(peak.particles, particleCount());
       options.onTick?.(sim, tick);
     }

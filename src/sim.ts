@@ -1,3 +1,5 @@
+import { createSki, type Ski } from "./ski-route";
+import { stepSki } from "./ski";
 import { createTrain, stepTrain, DEPART, TUNNEL, type Train } from "./train";
 import { createKrampus, stepKrampus } from "./krampus";
 import { advanceOrnaments, intercept, launchOrnament, type Ornament } from "./barrage";
@@ -141,10 +143,12 @@ export interface Detonator {
 }
 
 export function bombReady(sim: Sim) {
+  if (sim.sector === 5) return !sim.ski.bomb && sim.ski.bossHp > 0 && sim.bombCharge === BOMB_CAPACITY;
   return !sim.stageCleared && (sim.sector !== 4 || sim.train.detached || (sim.train.route >= DEPART && sim.train.route < TUNNEL)) && (sim.bomb ? sim.bomb.fuse > 0 : sim.bombCharge === BOMB_CAPACITY);
 }
 
 export interface Sim {
+  ski: Ski;
   train: Train;
   denver: Denver;
   ornaments: Ornament[];
@@ -163,7 +167,7 @@ export interface Sim {
   boss: Boss | null;
   /** The sector's boss is dead; the player can no longer be hurt. */
   stageCleared: boolean;
-  sector: 1 | 2 | 3 | 4;
+  sector: 1 | 2 | 3 | 4 | 5;
   sectorFrame: number;
   /** Ticks left in the eruption before the Next level prompt. */
   transition: number;
@@ -190,6 +194,7 @@ export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] 
   const sim: Sim = {
     player: createPlayer(image),
     train: createTrain(),
+    ski: createSki(),
     denver: createDenver(),
     ornaments: [],
     interceptions: 0,
@@ -300,6 +305,13 @@ export function stepSim(sim: Sim, input: SimInput) {
   if (sim.gifts.length && !sim.stageCleared) updateGifts(sim);
 
   sim.sectorFrame++;
+  if (sim.sector === 5) {
+    stepSki(sim, input, !!activate, { damagePlayer, recordKill, chargeBomb });
+    updateParticles();
+    updateBlastRings();
+    updateShake();
+    return;
+  }
   if (sim.sector === 4) {
     sim.chainNotices = sim.chainNotices.filter(n => --n.life > 0);
     stepTrain(sim, input, !!activate, { stepWeapons, stepBomb, damagePlayer, recordKill, chargeBomb, offerHeart });
@@ -826,10 +838,14 @@ function stepBomb(sim: Sim, activate: boolean) {
 }
 
 export function startNextLevel(sim: Sim) {
-  if (!sim.waitingForNextLevel || sim.sector === 4) return;
+  if (!sim.waitingForNextLevel || sim.sector === 5) return;
   sim.waitingForNextLevel = false;
   const { state, player } = sim;
-  sim.sector = sim.sector === 1 ? 2 : sim.sector === 2 ? 3 : 4;
+  sim.sector = sim.sector === 1 ? 2 : sim.sector === 2 ? 3 : sim.sector === 3 ? 4 : 5;
+  if (sim.sector === 5) {
+    sim.train = createTrain();
+    sim.ski = createSki();
+  }
   if (sim.sector >= 3) sim.bombCharge = BOMB_CAPACITY;
   if (sim.sector === 4) {
     sim.train = createTrain();
