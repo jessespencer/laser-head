@@ -15,6 +15,12 @@
   --accent: #7df6ff;
   --gold: #ffe56d;
   --gold-edge: #d86925;
+  --aqua: #65eeff;
+  --aqua-light: #cdffff;
+  --aqua-edge: #2487c4;
+  --violet: #c7adff;
+  --violet-light: #efe4ff;
+  --violet-edge: #8050c9;
   --ink: #140f29;
   --hover: #353565;
   --shadow: #070623;
@@ -163,7 +169,6 @@ button.primary:active {
 header,
 nav,
 footer,
-.actions,
 .stage {
   display: flex;
   align-items: center;
@@ -175,7 +180,9 @@ header {
   justify-content: space-between;
 }
 header button {
-  font-size: 12px;
+  min-height: 48px;
+  font-size: 13px;
+  box-shadow: 0 4px var(--shadow);
 }
 #scores {
   color: var(--accent);
@@ -209,7 +216,7 @@ dialog :focus-visible,
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
+  width: 48px;
   padding: 0;
 }
 #theme svg,
@@ -261,31 +268,71 @@ dialog :focus-visible,
   width: 100%;
   aspect-ratio: 1;
 }
-.pilot:not([src^="data:"]) {
-  image-rendering: auto;
-}
 #logo {
   width: 85%;
 }
 .actions {
-  flex-direction: column;
-  gap: 16px;
-  width: min(300px, 87vw);
+  display: grid;
+  gap: 18px;
+  width: min(100%, 360px);
+  font-size: clamp(17px, 5.4vw, 22px);
 }
-.actions button {
+.actions > button {
+  --highlight: var(--beam);
+  --bevel: var(--gold-edge);
+  --relief: inset 0 5px var(--highlight), inset 0 -8px var(--bevel);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 62px;
-  padding: 12px;
-  font-size: 18px;
+  gap: 0.6em;
+  min-width: 0;
+  min-height: clamp(72px, 5.6vw, 88px);
+  padding: 10px 0.6em 14px;
+  font-size: inherit;
+  background: var(--fill, var(--gold));
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  box-shadow: var(--relief), 0 6px var(--shadow);
 }
-.actions svg {
+.actions .levels {
+  --highlight: var(--violet-light);
+  --bevel: var(--violet-edge);
+  --fill: var(--violet);
+  text-align: left;
+}
+.actions #drop-zone {
+  --highlight: var(--aqua-light);
+  --bevel: var(--aqua-edge);
+  --fill: var(--aqua);
+}
+.actions #swap {
+  --highlight: var(--hover);
+  --fill: var(--surface);
+  --bevel: var(--edge);
+  grid-column: 1 / -1;
+  justify-self: center;
+  min-height: 48px;
+  padding-inline: 20px;
+  font-size: 14px;
+  color: var(--text);
+}
+.actions > button:is(:hover, .drag) {
+  background: var(--highlight);
+  transform: translateY(-2px);
+}
+.actions > button:focus-visible {
+  outline: 3px solid var(--beam);
+  outline-offset: 4px;
+  box-shadow: var(--relief), 0 0 0 8px var(--shadow);
+}
+.actions > button:active {
+  transform: translateY(4px);
+  box-shadow: inset 0 -4px var(--bevel), 0 2px var(--shadow);
+}
+.actions button > svg {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 1em;
+  height: 1em;
 }
 footer {
   background: var(--surface);
@@ -370,22 +417,22 @@ progress {
   width: 100%;
   accent-color: var(--edge);
 }
-@media (min-width: 741px) and (min-height: 571px) {
+@media (min-width: 741px), (min-width: 481px) and (max-height: 570px) {
   .actions {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    width: 550px;
+    width: min(100%, clamp(960px, 81vw, 1140px));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(10px, 1.4vw, 22px);
+    font-size: clamp(11px, 1.8vw, 25px);
   }
-  .actions:has(#swap) {
-    width: min(100%, 860px);
-  }
-  .actions:has(#swap) button {
-    font-size: 14px;
+}
+@media (min-width: 741px) and (min-height: 620px) {
+  .stage {
+    padding-bottom: 6vh;
   }
 }
 @media (max-width: 740px) {
   header button {
+    min-height: 44px;
     padding: 6px;
     font-size: 10px;
   }
@@ -420,22 +467,17 @@ progress {
   #theme [role="tooltip"] {
     top: calc(100% + 68px);
   }
-  .actions {
-    width: min(270px, 88vw);
-  }
 }
-@media (max-height: 620px) and (max-width: 740px) {
+@media (max-height: 620px) {
+  .scene {
+    margin-bottom: 18px;
+  }
   .actions {
     gap: 12px;
   }
-  .actions button {
-    min-height: 48px;
-    padding: 8px;
-  }
-}
-@media (max-width: 340px) {
-  .actions button {
-    font-size: 16px;
+  .actions > button {
+    min-height: 56px;
+    padding-block: 6px 10px;
   }
 }
 @media (max-height: 570px) and (min-width: 481px) {
@@ -443,19 +485,12 @@ progress {
     gap: 8px;
     padding-block: 6px;
   }
-  .actions {
-    flex-direction: row;
-    width: auto;
-  }
-  .actions button {
-    width: auto;
-    font-size: 13px;
-  }
   .scene {
-    width: min(96%, 152vh);
-    margin-bottom: 3vh;
+    width: min(96%, 150vh);
+    margin-bottom: 4vh;
   }
   footer {
+    row-gap: 4px;
     padding: 4px;
   }
 }
