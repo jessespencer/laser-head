@@ -8,14 +8,15 @@ import { showBoard } from "./board-view";
 import { fetchTop } from "./leaderboard";
 import { drawTitleSky, reducedMotion } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
-import { portrait, spriteImage, spriteSize } from "./avatar-view";
+import { laserPreview, portrait, spriteImage, spriteSize } from "./avatar-view";
+import { customEyeOffsets } from "./player";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
 
 const uploadScreen = document.getElementById("upload-screen")!;
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
 let loadedImage: HTMLImageElement | null = null;
-let userUploadedImage: HTMLImageElement | null = null;
+let uploaded: { image: HTMLImageElement; preview: string } | null = null;
 const preview = playtest ? new URLSearchParams(location.search).get("playtest") : null;
 let startingLevel: Sim["sector"] = preview === "ski" ? 5 : preview === "train" ? 4 : playtest ? 3 : 1;
 
@@ -113,7 +114,7 @@ function showUploadScreen() {
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M3 0h2v3h3v2H5v3H3V5H0V3h3z"/></svg>
             Use my face
           </button>
-          ${userUploadedImage ? '<button id="swap"></button>' : ""}
+          ${uploaded ? '<button id="swap"></button>' : ""}
         </div>
       </div>
       <footer class="keys">
@@ -157,16 +158,17 @@ function showUploadScreen() {
   const swap = document.getElementById("swap");
   function select(image: HTMLImageElement) {
     loadedImage = image;
-    const custom = image === userUploadedImage;
+    const custom = uploaded?.image === image ? uploaded : null;
+    pilot.classList.toggle("laser-preview", !!custom);
     if (custom) still.removeAttribute("srcset");
     else still.srcset = `${import.meta.env.BASE_URL}default-preview-still.png`;
-    pilot.src = custom ? image.src : `${import.meta.env.BASE_URL}default-preview-pixel.gif`;
+    pilot.src = custom ? custom.preview : `${import.meta.env.BASE_URL}default-preview-pixel.gif`;
     if (swap) swap.textContent = custom ? "Use default head" : "Use saved face";
   }
   defaultSprite.then((img) => {
     if (!pilot.isConnected) return;
     select(loadedImage ?? img);
-    if (swap) swap.onclick = () => select(loadedImage === img ? userUploadedImage! : img);
+    if (swap) swap.onclick = () => select(loadedImage === img ? uploaded!.image : img);
   });
 
   const themeButton = document.getElementById("theme")!;
@@ -379,9 +381,8 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
 
     // Eye crosshair dots
     const eyeY = PREVIEW_SIZE / 2;
-    const leftEyeX = PREVIEW_SIZE * 0.38;
-    const rightEyeX = PREVIEW_SIZE * 0.62;
-    for (const ex of [leftEyeX, rightEyeX]) {
+    for (const offset of customEyeOffsets) {
+      const ex = PREVIEW_SIZE * (0.5 + offset);
       alignCtx.beginPath();
       alignCtx.moveTo(ex - 11, eyeY);
       alignCtx.lineTo(ex + 11, eyeY);
@@ -476,7 +477,8 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
     document.getElementById("drop-zone")!.focus();
   };
   document.getElementById("lock-in-btn")!.onclick = () => {
-    userUploadedImage = loadedImage = spriteImage(pilot);
+    uploaded = { image: spriteImage(pilot), preview: laserPreview(pilot) };
+    loadedImage = uploaded.image;
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
   };

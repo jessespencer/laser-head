@@ -52,9 +52,9 @@ export function updatePlayer(
 
 // Default artwork looks right. Custom sprites are aligned to the two
 // preview targets instead. All offsets are relative to the head centre.
-const centered = [-0.12, 0.12] as const;
+export const customEyeOffsets = [-0.12, 0.12] as const;
 export function eyeOffsets(player: Player) {
-  return player.eyeOffsets ?? centered;
+  return player.eyeOffsets ?? customEyeOffsets;
 }
 
 export function getEyePositions(player: Player) {

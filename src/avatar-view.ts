@@ -1,4 +1,5 @@
 import { type PortraitMask, trimPortrait } from "./portrait-mask";
+import { customEyeOffsets } from "./player";
 
 // Shared sprite palette. Dark outlines lean violet, highlights warm up
 // towards peach, and the saturated ramps keep dyed hair and glasses distinct.
@@ -53,4 +54,61 @@ export function spriteImage(sprite: HTMLCanvasElement) {
   const img = new Image();
   img.src = sprite.toDataURL();
   return img;
+}
+
+// Render the eight frames of default-preview.gif once at lock-in. Only the
+// title uses this strip, so the game and score thumbnails stay unlit.
+export function laserPreview(sprite: HTMLCanvasElement) {
+  const strip = document.createElement("canvas");
+  strip.width = spriteSize * 8;
+  strip.height = spriteSize;
+  const c = strip.getContext("2d")!;
+  const mid = spriteSize / 2;
+  const glow = c.createRadialGradient(mid, mid, 1, mid, mid, mid);
+  glow.addColorStop(0, "#ffed79");
+  glow.addColorStop(0.55, "#feba37");
+  glow.addColorStop(1, "#ff542e00");
+
+  for (let frame = 0; frame < 8; frame++) {
+    const phase = Math.min(frame, 8 - frame);
+    c.save();
+    c.translate(frame * spriteSize, 0);
+    c.beginPath();
+    c.rect(0, 0, spriteSize, spriteSize);
+    c.clip();
+    if (phase > 0 && phase < 4) c.translate(0, -1);
+    c.drawImage(sprite, 0, 0);
+    if (phase >= 2) {
+      c.globalCompositeOperation = "source-atop";
+      c.globalAlpha = phase === 2 ? 0.15 : 0.48;
+      c.fillStyle = glow;
+      c.fillRect(0, 0, spriteSize, spriteSize);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = "source-over";
+      drawLaserEyes(c, phase >= 3);
+    }
+    c.restore();
+  }
+  return strip.toDataURL();
+}
+
+function drawLaserEyes(c: CanvasRenderingContext2D, firing: boolean) {
+  const hot = "#ff542e";
+  const core = "#ffedd0";
+  const y = spriteSize / 2;
+  for (const offset of customEyeOffsets) {
+    const x = Math.round(spriteSize * (0.5 + offset));
+    c.fillStyle = hot;
+    c.fillRect(x - 1, y - 1, 3, 3);
+    c.fillStyle = core;
+    c.fillRect(x, y, 1, 1);
+    if (!firing) continue;
+    // Rise one pixel every three so there's a gap between the two beams.
+    for (let col = x, row = y; col < spriteSize; col += 3, row--) {
+      c.fillStyle = hot;
+      c.fillRect(col, row + 1, 3, 1);
+      c.fillStyle = core;
+      c.fillRect(col, row, 3, 1);
+    }
+  }
 }
