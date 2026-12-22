@@ -6,6 +6,7 @@ import { drawSkier, pilotY, skiSize } from "./ski-pilot-view";
 import { drawGate, drawSplit, board } from "./ski-gates-view";
 import { drawSkiEnemy } from "./ski-enemies-view";
 import { drawYeti } from "./ski-yeti-view";
+import { turretCharging } from "./ski-raiders";
 import { visibleGates } from "./ski-course";
 import { BOSS_HEALTH, PURSUIT, YETI_Z, project, trails, type Ski, type SkiUnit } from "./ski-route";
 import { drawBlastRings, drawParticles } from "./effects";
@@ -17,11 +18,55 @@ const ice = "#7aeeff",
   gold = "#ffd052",
   ink = "#101539";
 const touch = matchMedia("(pointer: coarse)");
+// The charge marks the lane the gun locked onto. It stays put if you carve away.
+function warning(c: Context, s: Ski, u: SkiUnit) {
+  if (!turretCharging(u) || u.target === undefined) return;
+  const gun = project(s, u.x, u.z);
+  const mark = project(s, u.target, 0);
+  const r = skiSize() * 0.33;
+  c.save();
+  c.lineWidth = Math.max(2, r * 0.12);
+  c.strokeStyle = "#be3600";
+  c.setLineDash([8, 7]);
+  c.beginPath();
+  c.moveTo(gun.x, gun.y);
+  c.lineTo(mark.x, mark.y);
+  c.stroke();
+  c.setLineDash([]);
+  c.beginPath();
+  c.arc(mark.x, mark.y, r, 0, 2 * Math.PI);
+  c.stroke();
+  for (const side of [-1, 1]) {
+    rect(c, "#be3600", mark.x + side * r * 1.32 - 5, mark.y - 2, 10, 4);
+    rect(c, "#be3600", mark.x - 2, mark.y + side * r * 1.32 - 5, 4, 10);
+  }
+  c.restore();
+}
+
 function actor(c: Context, s: Ski, u: SkiUnit) {
   const p = project(s, u.x, u.z);
   let h = Math.min(W * 0.108, H * 0.108, 128);
   let lift = 0;
+  const frame = reducedMotion.matches ? 0 : s.frame;
   switch (u.kind) {
+    case "skier":
+      h *= 1.16;
+      // Paired trails run uphill behind a passing skier.
+      for (const side of [-1, 1]) {
+        rect(c, "#4d77a679", p.x + side * h * 0.15, p.y - h * 1.32, h * 0.037, h);
+        rect(c, "#ffffffcf", p.x + side * h * 0.15, p.y - h * 0.85, h * 0.058, h * 0.54);
+      }
+      break;
+    case "bolt": {
+      h *= 0.53;
+      const target = project(s, u.origin, 0);
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(Math.atan2(target.x - p.x, p.y - target.y));
+      drawSkiEnemy(c, u.kind, 0, h / 2, h, frame, false, 1);
+      c.restore();
+      return;
+    }
     case "wall":
     case "wave":
       h = p.half * 0.2;
@@ -47,7 +92,7 @@ function actor(c: Context, s: Ski, u: SkiUnit) {
   }
   const bottom = p.y + h * 0.48 - lift;
   rect(c, "#294c8b66", p.x - h * 0.46, p.y + h * 0.4, h * 0.96, h * 0.1);
-  drawSkiEnemy(c, u.kind, p.x, bottom, h, reducedMotion.matches ? 0 : s.frame, !!u.hit, u.dir);
+  drawSkiEnemy(c, u.kind, p.x, bottom, h, frame, !!u.hit, u.dir, turretCharging(u));
 }
 
 function pursuit(c: Context, s: Ski) {
@@ -164,7 +209,7 @@ function hud(c: Context, sim: Sim) {
         s.attack === "rage"
           ? "AVALANCHE!"
           : s.attack === "stomp"
-            ? "STOMP!   DODGE THE WAVE"
+            ? "STOMP!   DODGE THE ICE"
             : s.attack === "throw"
               ? "WATCH THE LOG!"
               : "LINE UP AND FIRE";
@@ -194,6 +239,7 @@ export function drawSki(c: Context, sim: Sim) {
   if (fork) drawSplit(c, s, fork.at - s.distance);
   for (const gate of gates) drawGate(c, s, gate);
   if (s.stage === 4) pursuit(c, s);
+  for (const u of s.units) warning(c, s, u);
   for (const u of s.units) actor(c, s, u);
   lasers(c, s);
   drawSkier(c, s, sim.player, sim.damageImmunity);

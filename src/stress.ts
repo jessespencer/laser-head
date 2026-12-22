@@ -232,7 +232,7 @@ function sample(hash: number, sim: Sim): number {
   return hash;
 }
 
-const skiProjectiles = new Set(["log", "wave", "snowball", "dynamite", "wall"]);
+const skiProjectiles = new Set(["log", "wave", "snowball", "dynamite", "wall", "bolt"]);
 
 export function runScene(options: SceneOptions): SceneResult {
   const { scene, seed, ticks, width = 1280, height = 720, immortal = scene === "swarm" } = options;

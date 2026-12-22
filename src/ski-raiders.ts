@@ -1,32 +1,32 @@
-import { bound, EXPERT_BOOST, PURSUIT, TUCK, type Ski, type SkiKind, type SkiUnit } from "./ski-route";
+import { bound, EXPERT_BOOST, PURSUIT, SIGHT, TUCK, type Ski, type SkiKind, type SkiUnit } from "./ski-route";
 
 // Distance cues give braking and tucking the same course. Each fork has a
 // clear approach, followed by optional extra traffic on its shortcut.
-const armor = { snowboarder: 2, snowman: 3, patrol: 4, goblin: 2, snowcat: 5, goat: 2 };
+const armor = { snowboarder: 2, snowman: 3, patrol: 4, goblin: 2, snowcat: 5, goat: 2, skier: 3, turret: 3 };
 type Raider = keyof typeof armor;
 type Entry = [kind: Raider, lane: number, expertOnly?: boolean];
 const course: [at: number, ...pack: Entry[]][] = [
   // Green run. Give the pilot a paired target, then introduce cross traffic.
   [9, ["snowman", -0.6], ["snowboarder", 0.8]],
   [130, ["goat", -1]],
-  [245, ["snowboarder", -0.68]],
+  [245, ["skier", -0.56]],
   [395, ["snowman", 0.58]],
   [475, ["snowboarder", 0.74]],
   [595, ["goat", 1], ["snowman", -0.65]],
   [715, ["snowboarder", -0.76]],
-  [810, ["snowman", 0.52]],
+  [810, ["turret", 0.8]],
   [925, ["goat", -1]],
   [1080, ["snowboarder", 0.74]],
   [1190, ["snowman", -0.62], ["patrol", 1, true]],
   // Blue cruiser. Overtakes come from the opposite side of the lift.
   [1350, ["goblin", 0.84], ["patrol", -1]],
-  [1480, ["snowman", -0.64]],
+  [1480, ["turret", -0.8]],
   [1580, ["snowboarder", 0.8], ["goat", -1, true]],
   [1710, ["snowman", 0.65]],
   [1790, ["goat", 1]],
   [1860, ["patrol", -1]],
-  [1980, ["goblin", -0.74]],
-  [2080, ["snowcat", 0.68]],
+  [1980, ["skier", 0.56]],
+  [2080, ["turret", 0.8]],
   [2200, ["goat", -1], ["snowboarder", 0.72]],
   [2340, ["patrol", 1]],
   [2450, ["snowman", -0.58], ["goat", 1]],
@@ -36,24 +36,24 @@ const course: [at: number, ...pack: Entry[]][] = [
   [2820, ["snowman", 0.58]],
   [2920, ["goat", -1]],
   [3030, ["goblin", 0.8]],
-  [3150, ["snowboarder", -0.75], ["patrol", 1, true]],
+  [3150, ["skier", -0.56]],
   [3250, ["goat", 1]],
   [3340, ["snowman", -0.63], ["goat", 1, true]],
   [3435, ["patrol", -1]],
-  [3540, ["snowcat", 0.66]],
+  [3540, ["turret", 0.8]],
   [3670, ["snowboarder", -0.7], ["goat", 1]],
-  [3780, ["goblin", -0.8]],
+  [3780, ["goblin", -0.8], ["goat", 1, true]],
   [3875, ["snowman", 0.58]],
   [3970, ["patrol", 1]],
   // Terrain park. The ramp lines carry the pilot over crossing pairs.
   [4050, ["snowboarder", 0.8], ["goat", -1]],
   [4160, ["snowman", -0.6]],
   [4250, ["goblin", 0.74]],
-  [4360, ["snowcat", -0.68], ["patrol", 1]],
-  [4480, ["goat", -1]],
-  [4550, ["snowboarder", -0.72]],
-  [4650, ["goblin", -0.78], ["goat", 1]],
-  [4750, ["snowman", 0.65]],
+  [4360, ["turret", -0.8], ["patrol", 1]],
+  [4480, ["skier", 0.56]],
+  [4550, ["goblin", -0.78]],
+  [4650, ["snowboarder", -0.72]],
+  [4750, ["turret", 0.8]],
   [4850, ["patrol", -1]],
   [4940, ["snowboarder", 0.76]],
   [5040, ["snowcat", 0.7], ["goat", -1]],
@@ -62,7 +62,9 @@ const course: [at: number, ...pack: Entry[]][] = [
 
 // Stagger paired entries in depth. Goats launch from the trees and patrol
 // overtakes from beside the skier before cutting back into the run.
-const entryZ = { snowboarder: 245, snowman: 218, patrol: 28, goblin: 238, snowcat: 232, goat: 158 };
+const entryZ = {
+  snowboarder: 245, snowman: 218, patrol: 28, goblin: 238, snowcat: 232, goat: 158, skier: -52, turret: 218,
+};
 
 function spawn(s: Ski) {
   // A full tuck can carry us past a cue in one tick. Keep that cue while
@@ -77,12 +79,19 @@ function spawn(s: Ski) {
   const [, ...pack] = cue;
   for (const [kind, lane, expertOnly] of pack) {
     if (expertOnly && !s.hard) continue;
-    const x = kind === "patrol" ? 1.26 * lane : lane;
+    // Pass on the open side if the pilot is already near the preferred edge.
+    const flank = Math.abs(s.x + lane) <= 0.92 ? lane : -lane;
+    const x = kind === "skier" ? s.x + flank : kind === "patrol" ? 1.26 * lane : lane;
     s.units.push({ kind, x, z: entryZ[kind], age: 0, hp: armor[kind], hit: 0, dir: -Math.sign(x), origin: x });
   }
 }
 
 type Missile = Exclude<SkiKind, Raider>;
+
+const lockTick = 6, fireTick = 34;
+export function turretCharging(u: SkiUnit) {
+  return u.kind === "turret" && u.age >= lockTick && u.age < fireTick;
+}
 
 // The destination lane is fixed at release. Launches can be dodged by
 // carving away from that lane, even if the skier changes speed afterwards.
@@ -104,7 +113,27 @@ export function launch(s: Ski, kind: Missile, x: number, z: number, target = x) 
 function closingSpeed(s: Ski, kind: Missile, scroll: number) {
   if (s.stage === 4) return kind === "log" ? 1.65 : 1.42;
   if (kind === "dynamite") return scroll + 0.85;
-  return scroll + (kind === "wall" ? 0.48 : 1.12);
+  // Never step over the entire four-unit player collision window in a tick.
+  return Math.min(4, scroll + (kind === "wall" ? 0.48 : kind === "bolt" ? 1.85 : 1.12));
+}
+
+function overtake(s: Ski, u: SkiUnit) {
+  // Relative speed keeps each pass readable even when the player brakes.
+  if (u.age <= 36) {
+    const t = u.age / 36;
+    u.z = -5 + (entryZ.skier + 5) * (1 - t) ** 2;
+  } else if (u.age <= 68) {
+    u.z = -5 + ((u.age - 36) * 10) / 32;
+    if (u.age === 68) u.target = s.x;
+  } else {
+    u.z += Math.min(2.4, 0.3 + (u.age - 68) * 0.12);
+    // Cut across only after pulling ahead. A late carve dodges the mine.
+    const t = bound((u.age - 75) / 42, 0, 1);
+    const dx = (u.target ?? u.origin) - u.origin;
+    u.dir = Math.sign(dx) || u.dir;
+    u.x = u.origin + dx * t * t * (3 - 2 * t);
+    if (u.age === 120) launch(s, "dynamite", u.x, u.z);
+  }
 }
 
 function move(s: Ski, u: SkiUnit) {
@@ -112,6 +141,14 @@ function move(s: Ski, u: SkiUnit) {
   const scroll = s.speed * (s.hard ? EXPERT_BOOST : 1);
   u.age++;
   switch (u.kind) {
+    case "skier":
+      overtake(s, u);
+      break;
+    case "turret":
+      u.z -= scroll;
+      if (u.age === lockTick) u.target = s.x;
+      if (u.age === fireTick) launch(s, "bolt", u.x, u.z, u.target);
+      break;
     case "snowboarder": {
       u.z -= scroll * 0.82;
       // Sweep across, hold the outside edge, then cut back through the center.
@@ -151,7 +188,8 @@ function move(s: Ski, u: SkiUnit) {
     default: {
       const dz = closingSpeed(s, u.kind, scroll);
       u.z -= dz;
-      u.x += (u.origin - u.x) * Math.min(1, dz / Math.max(1, z - 32));
+      const aimZ = u.kind === "bolt" ? 0 : 32;
+      u.x += (u.origin - u.x) * Math.min(1, dz / Math.max(1, z - aimZ));
     }
   }
 }
@@ -167,6 +205,6 @@ export function stepRaiders(s: Ski) {
   }
   for (let i = s.units.length - 1; i >= 0; i--) {
     const u = s.units[i];
-    if (u.hp <= 0 || u.z < -16) s.units.splice(i, 1);
+    if (u.hp <= 0 || (u.kind === "skier" ? u.z > SIGHT : u.z < -16)) s.units.splice(i, 1);
   }
 }
