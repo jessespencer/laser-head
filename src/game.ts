@@ -242,7 +242,7 @@ function jumpTo(key: string) {
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
   if (descent >= 0) {
     sim.sectorFrame = sim.ski.distance = Math.min(PURSUIT, descent * SECTION);
-    sim.ski.nextSpawn = Math.max(160, sim.ski.distance);
+    sim.ski.nextSpawn = sim.ski.distance;
   }
   if (stop > 0) {
     sim.train.route = sim.sectorFrame;
@@ -327,7 +327,7 @@ function pauseGame() {
     ${sim.sector === 5 ? `<p>Follow the stars. Take the right fork for a faster, harder run. Lean in the air to spin.</p>
       <p class="keys">A/D carve · W tuck · S brake<br>Space fire · X snowbomb</p>
       <p class="touch">Drag sideways to carve and fire. Drag up to tuck or down to brake. Tap Bomb to clear the trail.</p>
-      <p>Fire at the Yeti when you turn around. On the final jump, line up with the center and fire.</p>`
+      <p>Shoot downhill at the Yeti. Dodge logs and snow waves, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${sim.sector === 5 ? "" : sim.sector === 4 && !sim.train.detached
       ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Speed restores steam.</p>

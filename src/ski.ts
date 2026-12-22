@@ -29,6 +29,8 @@ function passGates(sim: Sim, a: Actions) {
   const { ski: s, state } = sim;
   while (s.gates.length && s.gates[0].at <= s.distance) {
     const g = s.gates.shift()!;
+    const collected = g.kind === "star" && Math.abs(s.x - g.x) <= g.width;
+    if (!collected) s.passed.push(g);
     if (g.kind === "fork") {
       chooseLine(s, g.at);
       announce(s, s.hard ? "EXPERT SHORTCUT   2X" : "SCENIC ROUTE");
@@ -57,10 +59,6 @@ function passGates(sim: Sim, a: Actions) {
       if (g.kind === "ramp" || g.kind === "kicker") {
         launch(s, g.kind === "kicker" ? 110 : 68);
         playSound("launch");
-        if (g.kind === "kicker") {
-          s.reverse = true;
-          s.bossX = 0;
-        }
       }
     }
   }
@@ -82,8 +80,8 @@ function finishRun(sim: Sim) {
   s.vx *= 0.88;
   sim.player.firing = false;
   if (s.finish < 110 && s.finish % 17 === 1) {
-    const point = project(s, Math.sin(s.finish) * 0.24, YETI_Z - s.finish * 0.7);
-    spawnBombExplosion(point.x, point.y - H * 0.14);
+    const point = project(s, Math.sin(s.finish) * 0.24, YETI_Z + s.finish * 0.35);
+    spawnBombExplosion(point.x, point.y);
     triggerShake(7);
     playSound("blast");
   }
@@ -115,7 +113,7 @@ export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions
   const up = Number(keys.has("w") || keys.has("arrowup")) - Number(keys.has("s") || keys.has("arrowdown"));
   const feet = project(s, s.x, 0);
   const steer = target ? bound((target.x - feet.x) / Math.min(W * 0.09, 85)) : right;
-  const throttle = target ? bound((H * 0.84 - target.y) / Math.min(105, H * 0.14)) : up;
+  const throttle = target ? bound((feet.y - target.y) / Math.min(105, H * 0.14)) : up;
   const previous = s.stage;
   const trick = skiMotion(s, steer, throttle);
   if (trick && s.bossHp > 0) {
@@ -126,7 +124,12 @@ export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions
   }
   const at = project(s, s.x, 0);
   p.x = at.x;
-  p.y = at.y - Math.min(W * 0.14, H * 0.11);
+  p.y = at.y;
+  if (s.frame % 2 === 0) {
+    s.tracks.push({ x: s.x, at: s.distance, air: !!s.air });
+    while (s.tracks.length > 100) s.tracks.shift();
+  }
+  while (s.passed.length && s.passed[0].at < s.distance - 170) s.passed.shift();
   p.firing = fire;
   if (previous !== s.stage) playSound("incoming");
   if (s.stage === 4 && !s.bossFrame) {
@@ -141,9 +144,8 @@ export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions
   if (s.stage === 4) {
     s.bossFrame++;
     if (!s.bossHp && !s.air && !s.gates.length) {
-      s.reverse = false;
       s.bossX = 0;
-      s.gates.push({ at: s.distance + 145, x: 0, kind: "kicker", width: 1.1 });
+      s.gates.push({ at: s.distance + 119, x: 0, kind: "kicker", width: 0.42 });
       announce(s, "FINAL JUMP   GET CENTERED", 95);
     }
   }
@@ -158,7 +160,7 @@ export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions
   }
   function kill(u: SkiUnit) {
     const pos = project(s, u.x, u.z);
-    spawnExplosion(pos.x, pos.y - 35 * pos.scale, "#7deaff");
+    spawnExplosion(pos.x, pos.y, "#7deaff");
     a.recordKill(sim, s.hard ? 600 : 300, 1);
   }
   if (activate && sim.bombCharge === BOMB_CAPACITY && !s.bomb && s.bossHp > 0) {
@@ -167,7 +169,7 @@ export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions
     playSound("bomb");
     triggerShake(10);
     spawnBlastRing(p.x, p.y, W * 0.7);
-    if (s.reverse) s.bossHp = Math.max(1, s.bossHp - 8);
+    if (s.stage === 4) s.bossHp = Math.max(1, s.bossHp - 8);
   }
   if (!s.bomb) a.chargeBomb(sim, 1 / 175);
   collisions(s, kill, () => {
@@ -179,7 +181,6 @@ export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions
       if (!s.bossHp) {
         s.units = [];
         s.attack = "run";
-        s.reverse = false;
         s.air = s.lift = s.spin = 0;
         playSound("eruption");
       }
@@ -191,7 +192,7 @@ export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions
       playSound("eruption");
       triggerShake(14);
       const point = project(s, 0, YETI_Z);
-      spawnBombExplosion(point.x, point.y - H * 0.14);
+      spawnBombExplosion(point.x, point.y);
     }
   });
   if (s.finish) s.shots = [];

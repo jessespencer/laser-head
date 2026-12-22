@@ -29,12 +29,36 @@ test("volleys keep their original lane and hit the nearest target even in revers
   );
 });
 
-test("turning around discards forward shots and permits manual Yeti hits", () => {
+test("the Yeti can be hit downhill at any point in its attack cycle, only in the firing lane", () => {
   const s = createSki();
-  volley(s);
-  s.reverse = true;
+  s.stage = 4;
+  s.bossX = 0.6;
   let hits = 0;
-  for (let i = 0; i < 12; i++)
+  for (const tick of [20, 150, 420, 850]) {
+    s.bossFrame = tick;
+    s.x = -0.4;
+    volley(s);
+    s.x = 0.6;
+    volley(s);
+    for (let i = 0; i < 15; i++)
+      collisions(
+        s,
+        () => {},
+        () => hits++,
+      );
+  }
+  assert.equal(hits, 4);
+});
+
+test("a shot released before takeoff cannot win the airborne finale", () => {
+  const s = createSki();
+  s.stage = 4;
+  s.bossHp = 0;
+  let hits = 0;
+  volley(s);
+  s.air = 80;
+  s.lift = 0.5;
+  for (let i = 0; i < 15; i++)
     collisions(
       s,
       () => {},
@@ -42,7 +66,7 @@ test("turning around discards forward shots and permits manual Yeti hits", () =>
     );
   assert.equal(hits, 0);
   volley(s);
-  for (let i = 0; i < 12; i++)
+  for (let i = 0; i < 15; i++)
     collisions(
       s,
       () => {},
@@ -51,7 +75,7 @@ test("turning around discards forward shots and permits manual Yeti hits", () =>
   assert.equal(hits, 1);
 });
 
-test("the snowbomb clears nearby lanes without reaching the horizon", () => {
+test("the snowbomb clears nearby lanes within the visible slope", () => {
   const s = createSki();
   s.units = [target(-1, 35), target(1, 180), target(0, 290)];
   snowbomb(s, () => {});

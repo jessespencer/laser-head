@@ -19,64 +19,54 @@ const ice = "#7aeeff",
 const touch = matchMedia("(pointer: coarse)");
 function actor(c: Context, s: Ski, u: SkiUnit) {
   const p = project(s, u.x, u.z);
-  // Rescue distant silhouettes before the normal perspective curve takes over.
-  // Lane positions and hitboxes stay in world coordinates.
-  const scale = p.scale + Math.min(p.scale * 1.25, 0.14) * Math.max(0, 1 - p.scale * 1.5);
-  let h = Math.min(W * 0.24, H * 0.215) * scale;
-  let bottom = p.y;
+  let h = Math.min(W * 0.108, H * 0.108, 128);
+  let lift = 0;
   switch (u.kind) {
     case "wall":
     case "wave":
       h = p.half * 0.2;
       break;
     case "snowball":
-      h *= 0.72;
+      h *= 0.34 + Math.min(1, u.age / 68) * 0.26;
       break;
     case "log":
-      h = p.half * 0.135;
+      h = p.half * 0.114;
       break;
     case "dynamite":
       h *= 0.65;
-      bottom -= Math.max(0, 1 - u.age / 44) * H * 0.18;
+      lift = Math.max(0, 1 - u.age / 28) * h * 0.52;
       break;
     case "goblin":
-      bottom -= Math.min(H * 0.25, h * 1.12);
+      lift = h * 0.26;
       // The goblin hangs from a moving carriage crossing the trail.
-      const cable = bottom - h * 1.18;
+      const cable = p.y - h * 0.99;
       rect(c, ink, p.x - p.half * 2, cable, p.half * 4, 2);
       rect(c, ink, p.x - h * 0.13, cable - h * 0.04, h * 0.26, h * 0.12);
       rect(c, ink, p.x - 1, cable, 2, h * 0.4);
       break;
   }
-  rect(c, "#294c8b66", p.x - h * 0.51, p.y - 2, h * 1.02, h * 0.046);
+  const bottom = p.y + h * 0.48 - lift;
+  rect(c, "#294c8b66", p.x - h * 0.46, p.y + h * 0.4, h * 0.96, h * 0.1);
   drawSkiEnemy(c, u.kind, p.x, bottom, h, reducedMotion.matches ? 0 : s.frame, !!u.hit, u.dir);
 }
 
 function pursuit(c: Context, s: Ski) {
-  const p = project(s, s.bossX, YETI_Z - Math.min(95, s.finish));
-  const size = Math.min(W * 0.52, H * 0.34) * (1 + Math.min(75, s.finish) / 260);
-  if (s.bossHp > 0 && s.bossHp <= 22 && !reducedMotion.matches) {
-    for (let i = 0; i < 64; i++) {
-      const x = ((i * 0.618) % 1) * W;
-      const y = H * 0.33 + Math.sin(i * 0.28 + s.frame * 0.09) * 19;
-      rect(c, i % 3 ? "#dbecffab" : "#ffffffbd", x - 14, y, 37, H * 0.094);
-    }
-  }
   if (s.finish > 110) return;
-  const floor = p.y + size * 0.23;
+  const p = project(s, s.bossX, YETI_Z + s.finish * 0.35);
+  const size = Math.min(W * 0.245, H * 0.24);
+  const floor = p.y + size * 0.5;
   rect(c, "#4070a972", p.x - size * 0.4, floor - 4, size * 0.82, 10);
   drawYeti(c, p.x, floor, size, reducedMotion.matches ? 0 : s.frame, !!s.bossHit, s.attack);
-  if (!s.bossHp) finishLine(c, s.finish);
+  if (!s.bossHp) finishLine(c, s.finish, p.y + size * 0.28);
 }
 
-function finishLine(c: Context, frame: number) {
+function finishLine(c: Context, frame: number, y: number) {
   const span = Math.min(W * 0.74, H * 1.15);
   const start = (W - span) / 2;
-  const y = Math.max(148, H * 0.35);
   const cell = span / 32;
   for (const x of [start, start + span]) {
-    rect(c, ink, x - 6, y - cell, 12, H * 0.35);
-    rect(c, red, x - 3, y - cell, 6, H * 0.35);
+    rect(c, ink, x - 6, y - cell, 12, cell * 4);
+    rect(c, red, x - 3, y - cell, 6, cell * 4);
     rect(c, gold, x - 8, y - cell, 16, 7);
   }
   // A tear starts at the center and travels to both posts. Each pair of
@@ -91,8 +81,7 @@ function finishLine(c: Context, frame: number) {
     c.save();
     c.translate(start + (i + 0.5) * cell + drift, y + fall * cell);
     if (age) c.rotate(age * (arc - 5) * 0.025);
-    for (let j = 0; j < 2; j++)
-      rect(c, (i + j) % 2 ? ink : "#fff", -cell / 2, j * cell, cell + 1, cell + 1);
+    for (let j = 0; j < 2; j++) rect(c, (i + j) % 2 ? ink : "#fff", -cell / 2, j * cell, cell + 1, cell + 1);
     c.restore();
   }
 }
@@ -103,19 +92,22 @@ function lasers(c: Context, s: Ski) {
   for (const shot of s.shots) {
     const a = project(s, shot.x, Math.max(0, shot.z - 15));
     const b = project(s, shot.x, shot.z);
-    const elevation = skiSize() * 0.67 + shot.lift * H * 0.185;
+    const width = Math.max(4, skiSize() * 0.078);
     for (const side of [-1, 1]) {
-      const offset = side * skiSize() * 0.2;
+      const x = a.x + side * skiSize() * 0.2;
       c.beginPath();
-      c.moveTo(a.x + offset * a.scale, a.y - elevation * a.scale);
-      c.lineTo(b.x + offset * b.scale, b.y - elevation * b.scale);
-      c.strokeStyle = red;
-      c.lineWidth = Math.max(3, 8 * a.scale);
+      c.moveTo(x, a.y);
+      c.lineTo(x, b.y);
+      c.strokeStyle = "#ba103b";
+      c.lineWidth = width + 2;
+      c.stroke();
+      c.strokeStyle = "#ff5759";
+      c.lineWidth = width;
       c.stroke();
       c.strokeStyle = "#fffdda";
-      c.lineWidth = Math.max(1, 3 * a.scale);
+      c.lineWidth = width * 0.45;
       c.stroke();
-      glow(c, "#ff3649a8", b.x + offset * b.scale, b.y - elevation * b.scale, Math.max(5, 13 * b.scale));
+      glow(c, "#ff3649a8", x, b.y, width * 1.8);
     }
   }
   c.restore();
@@ -138,9 +130,7 @@ function hud(c: Context, sim: Sim) {
   drawHUD(c, sim);
   const mid = W / 2,
     size = W < 800 ? 12 : 14;
-  const title =
-    s.finish ? "FINISHED" : !s.bossHp ? "FINAL JUMP"
-      : s.stage === 4 ? (s.reverse ? "LOOK BACK" : "YETI CHASE") : s.hard ? "EXPERT CUT" : trails[s.stage];
+  const title = s.finish ? "FINISHED" : !s.bossHp ? "FINAL JUMP" : s.hard ? "EXPERT CUT" : trails[s.stage];
   const color = s.finish ? gold : s.stage === 4 ? red : s.hard ? gold : ice;
   board(c, title, mid, 86, size, color);
   board(c, Math.round(s.speed * 42) + " MPH", 62, 86, 12, gold, 112);
@@ -165,44 +155,42 @@ function hud(c: Context, sim: Sim) {
   if (s.stage === 4) {
     if (s.finish) hint = "";
     else if (!s.bossHp) hint = s.air ? "CENTER + FIRE!" : "FINAL JUMP   GET CENTERED";
-    else if (s.reverse)
+    else
       hint =
-        s.attack === "stomp"
-          ? "STOMP!   DODGE THE WAVE"
-          : s.attack === "throw"
-            ? "WATCH THE LOG!"
-            : "LINE UP AND FIRE";
-    else hint = "AVALANCHE   DODGE!";
+        s.attack === "rage"
+          ? "AVALANCHE!"
+          : s.attack === "stomp"
+            ? "STOMP!   DODGE THE WAVE"
+            : s.attack === "throw"
+              ? "WATCH THE LOG!"
+              : "LINE UP AND FIRE";
   } else if (s.air) hint = s.spin ? "360 SPIN" : "LEAN TO SPIN";
-  else if (next?.kind === "fork")
-    hint = s.x > 0 ? "EXPERT   DOUBLE POINTS" : "SCENIC   RIGHT FOR EXPERT";
+  else if (next?.kind === "fork") hint = s.x > 0 ? "EXPERT   DOUBLE POINTS" : "SCENIC   RIGHT FOR EXPERT";
   else if (next && !hint) hint = "HIT THE RAMP";
   else if (s.frame < 154) hint = touch.matches ? "DRAG TO CARVE + FIRE" : "A/D CARVE    W TUCK    S BRAKE";
   else if (s.frame < 280) hint = touch.matches ? "UP TO TUCK   DOWN TO BRAKE" : "SPACE FIRE    X SNOWBOMB";
-  // In landscape the upper hint would cover the Yeti's face. Leave the
-  // bottom corners free for the two touch buttons.
-  const landscape = touch.matches && W > H && H < 720;
-  if (hint && landscape) board(c, hint, mid, H - 30, size, gold, W * 0.54);
-  else if (hint) board(c, hint, mid, touch.matches ? 139 : H - 23, size, gold);
+  if (hint)
+    board(
+      c,
+      hint,
+      mid,
+      touch.matches && W < H ? 139 : H - 25,
+      size,
+      gold,
+      touch.matches && W > H ? W * 0.54 : W - 14,
+    );
 }
 
 export function drawSki(c: Context, sim: Sim) {
   const s = sim.ski;
   c.imageSmoothingEnabled = false;
   drawSlope(c, s);
-  if (s.reverse) pursuit(c, s);
   const gates = visibleGates(s);
   const fork = gates.find((gate) => gate.kind === "fork");
   if (fork) drawSplit(c, s, fork.at - s.distance);
-  const units = s.units.slice().sort((a, b) => a.z - b.z);
-  while (gates.length || units.length) {
-    if (
-      !units.length ||
-      (gates.length && gates[gates.length - 1].at - s.distance > units[units.length - 1].z)
-    )
-      drawGate(c, s, gates.pop()!);
-    else actor(c, s, units.pop()!);
-  }
+  for (const gate of gates) drawGate(c, s, gate);
+  if (s.stage === 4) pursuit(c, s);
+  for (const u of s.units) actor(c, s, u);
   lasers(c, s);
   drawSkier(c, s, sim.player, sim.damageImmunity);
   drawBlastRings(c);
