@@ -1,7 +1,7 @@
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent } from "./portrait-consent";
 import { playtest, startGame } from "./game";
-import { levelPicker } from "./level-select";
+import { levelPicker, levelPreview } from "./level-select";
 import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
@@ -97,6 +97,10 @@ function showUploadScreen() {
       </header>
       <div class="stage">
         <h1 class="scene" aria-label="Laser Head">
+          <picture>
+            <source media="(prefers-reduced-motion: reduce)">
+            <img class="pilot" alt="Selected pilot">
+          </picture>
           <canvas id="logo" aria-hidden="true"></canvas>
         </h1>
         ${levelPicker(startingLevel)}
@@ -138,23 +142,28 @@ function showUploadScreen() {
     </section>`;
 
   const sky = drawTitleSky(document.querySelector(".backdrop")!);
-  const logo = document.querySelector<HTMLCanvasElement>("#logo")!;
-  const marquee = drawMarquee(logo);
-  const swap = document.getElementById("swap");
+  const marquee = drawMarquee(document.querySelector("#logo")!);
   paintTitle = (t) => {
     sky(t);
-    marquee(t, loadedImage === userUploadedImage ? userUploadedImage : null);
+    marquee(t);
   };
   syncTitleAnimation();
 
+  // The pixel GIF uses all eight frames of default-preview.gif, including
+  // the eye lasers, with the same 44×44 palette treatment as the game.
+  const pilot = document.querySelector<HTMLImageElement>(".pilot")!;
+  const still = document.querySelector<HTMLSourceElement>(".scene source")!;
+  const swap = document.getElementById("swap");
   function select(image: HTMLImageElement) {
     loadedImage = image;
     const custom = image === userUploadedImage;
-    marquee(0, custom ? image : null);
+    if (custom) still.removeAttribute("srcset");
+    else still.srcset = `${import.meta.env.BASE_URL}default-preview-still.png`;
+    pilot.src = custom ? image.src : `${import.meta.env.BASE_URL}default-preview-pixel.gif`;
     if (swap) swap.textContent = custom ? "Use default head" : "Use saved face";
   }
   defaultSprite.then((img) => {
-    if (!logo.isConnected) return;
+    if (!pilot.isConnected) return;
     select(loadedImage ?? img);
     if (swap) swap.onclick = () => select(loadedImage === img ? userUploadedImage! : img);
   });
@@ -223,15 +232,12 @@ function showUploadScreen() {
       : "Drag to move and fire · Tap Bomb to launch";
   }
   showControls();
-  for (const option of uploadScreen.querySelectorAll<HTMLInputElement>('input[name="level"]')) {
-    option.onchange = () => {
-      startingLevel = Number(option.value) as Sim["sector"];
-      showControls();
-    };
-    option.onkeydown = (event) => {
-      if (event.key === "Enter" && !event.repeat) start.click();
-    };
-  }
+  const level = uploadScreen.querySelector<HTMLSelectElement>('select[name="level"]')!;
+  level.onchange = () => {
+    startingLevel = Number(level.value) as Sim["sector"];
+    uploadScreen.querySelector(".level-preview")!.innerHTML = levelPreview(startingLevel);
+    showControls();
+  };
   start.onclick = () => {
     unlockAudio();
     if (loadedImage) launchGame();
@@ -470,11 +476,8 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
     showUploadScreen();
     document.getElementById("drop-zone")!.focus();
   };
-  document.getElementById("lock-in-btn")!.onclick = async () => {
-    const image = spriteImage(pilot);
-    await image.decode();
-    if (!pilot.isConnected) return;
-    userUploadedImage = loadedImage = image;
+  document.getElementById("lock-in-btn")!.onclick = () => {
+    userUploadedImage = loadedImage = spriteImage(pilot);
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
   };

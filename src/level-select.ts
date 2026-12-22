@@ -61,17 +61,27 @@ const levels = [
   },
 ] as const;
 
+function levelLabel(sector: number) {
+  return "Level " + String(sector).padStart(2, "0");
+}
+
+export function levelPreview(selected: Sim["sector"]) {
+  const { sector, name, icon } = levels.find((level) => level.sector === selected)!;
+  return `
+    <svg class="landmark" viewBox="0 0 32 16">${icon}</svg>
+    <span><span class="level-number">${levelLabel(sector)}</span>${name}</span>
+    <svg class="chevron" viewBox="0 0 9 5">
+      <path fill="currentColor" d="M0 0h3v1h1v1h1V1h1V0h3v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/>
+    </svg>`;
+}
+
 export function levelPicker(selected: Sim["sector"]) {
   return `
-    <fieldset class="levels" aria-label="Starting level">
-      ${levels.map(({ sector, name, icon }) => `
-        <label>
-          <input type="radio" name="level" value="${sector}" ${sector === selected ? "checked" : ""}>
-          <svg class="landmark" viewBox="0 0 32 16" aria-hidden="true">${icon}</svg>
-          <span><span class="level-number">0${sector}</span> ${name}</span>
-          <svg class="level-check" viewBox="0 0 7 5" aria-hidden="true">
-            <path fill="currentColor" d="M0 2h2v1h1V2h1V1h1V0h2v2H6v1H5v1H4v1H2V4H1V3H0z"/>
-          </svg>
-        </label>`).join("")}
-    </fieldset>`;
+    <div class="levels">
+      <div class="level-preview" aria-hidden="true">${levelPreview(selected)}</div>
+      <select name="level" aria-label="Starting level">
+        ${levels.map(({ sector, name }) => `
+          <option value="${sector}" ${sector === selected ? "selected" : ""}>${name} (${levelLabel(sector)})</option>`).join("")}
+      </select>
+    </div>`;
 }

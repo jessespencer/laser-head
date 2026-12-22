@@ -15,6 +15,9 @@
   --accent: #7df6ff;
   --gold: #ffe56d;
   --gold-edge: #d86925;
+  --aqua: #65eeff;
+  --aqua-light: #cdffff;
+  --aqua-edge: #2487c4;
   --ink: #140f29;
   --hover: #353565;
   --shadow: #070623;
@@ -175,7 +178,9 @@ header {
   justify-content: space-between;
 }
 header button {
-  font-size: 12px;
+  min-height: 48px;
+  font-size: 13px;
+  box-shadow: 0 4px var(--shadow);
 }
 #scores {
   color: var(--accent);
@@ -209,7 +214,7 @@ dialog :focus-visible,
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
+  width: 48px;
   padding: 0;
 }
 #theme svg,
@@ -246,32 +251,74 @@ dialog :focus-visible,
   width: 100%;
 }
 .scene {
-  width: min(92vw, 150vh, 1180px);
-  margin: 0 0 clamp(24px, 5vh, 56px);
-}
-#logo {
-  display: block;
-  width: 100%;
-}
-.actions {
-  flex-direction: column;
-  gap: 16px;
-  width: min(300px, 87vw);
-}
-.actions button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 1%;
+  width: min(92vw, 150vh, 1180px);
+  margin: 0 0 clamp(24px, 5vh, 56px);
+}
+.scene picture {
+  width: 14%;
+}
+.pilot {
+  display: block;
   width: 100%;
-  min-height: 62px;
-  padding: 12px;
-  font-size: 18px;
+  aspect-ratio: 1;
+}
+#logo {
+  width: 85%;
+}
+.actions {
+  flex-direction: column;
+  gap: 20px;
+  width: min(100%, 360px);
+}
+.actions button {
+  --highlight: var(--beam);
+  --bevel: var(--gold-edge);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-height: clamp(72px, 5.3vw, 88px);
+  padding: 12px 14px 16px;
+  font-size: clamp(20px, 1.6vw, 26px);
+  border: 4px solid var(--ink);
+  box-shadow:
+    inset 0 5px var(--highlight),
+    inset 0 -8px var(--bevel),
+    0 6px var(--shadow);
+}
+.actions #drop-zone {
+  --highlight: var(--aqua-light);
+  --bevel: var(--aqua-edge);
+  color: var(--ink);
+  background: var(--aqua);
+}
+.actions #drop-zone:is(:hover, .drag) {
+  background: var(--aqua-light);
+}
+.actions #swap {
+  --highlight: var(--edge);
+  --bevel: var(--edge);
+  font-size: 16px;
+}
+.actions button:focus-visible {
+  box-shadow:
+    inset 0 5px var(--highlight),
+    inset 0 -8px var(--bevel),
+    0 0 0 8px var(--shadow);
+}
+.actions button:active {
+  transform: translateY(4px);
+  box-shadow: inset 0 -4px var(--bevel), 0 2px var(--shadow);
 }
 .actions svg {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 1em;
+  height: 1em;
 }
 footer {
   background: var(--surface);
@@ -361,17 +408,18 @@ progress {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
-    width: 550px;
+    width: clamp(620px, 46vw, 760px);
   }
   .actions:has(#swap) {
-    width: min(100%, 860px);
+    width: min(100%, 1050px);
   }
   .actions:has(#swap) button {
-    font-size: 14px;
+    font-size: clamp(14px, 1.8vw, 21px);
   }
 }
 @media (max-width: 740px) {
   header button {
+    min-height: 44px;
     padding: 6px;
     font-size: 10px;
   }
@@ -406,16 +454,16 @@ progress {
   #theme [role="tooltip"] {
     top: calc(100% + 68px);
   }
-  .actions {
-    width: min(270px, 88vw);
-  }
 }
 @media (max-height: 620px) and (max-width: 740px) {
+  .scene {
+    margin-bottom: 16px;
+  }
   .actions {
     gap: 12px;
   }
   .actions button {
-    min-height: 48px;
+    min-height: 56px;
     padding: 8px;
   }
 }
@@ -431,18 +479,34 @@ progress {
   }
   .actions {
     flex-direction: row;
+    max-width: 100%;
     width: auto;
   }
   .actions button {
     width: auto;
-    font-size: 13px;
+    min-height: 56px;
+    padding: 8px 14px 12px;
+    font-size: clamp(14px, 2vw, 19px);
   }
   .scene {
-    width: min(96%, 152vh);
+    width: min(96%, 136vh);
     margin-bottom: 3vh;
   }
   footer {
+    row-gap: 4px;
     padding: 4px;
+  }
+}
+@media (min-width: 481px) and (max-width: 740px) and (max-height: 570px) {
+  .actions:has(#swap) {
+    gap: 8px;
+  }
+  .actions:has(#swap) button,
+  .actions #swap {
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: clamp(10px, 2vw, 14px);
+    gap: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

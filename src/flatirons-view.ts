@@ -968,10 +968,10 @@ export function drawTitleSky(backdrop: HTMLElement) {
       c.fillStyle = dusk.forest[depth + 2];
       for (let x = 0; x < width; x++) {
         const phase = (2 * Math.PI * x) / width;
-        const y = Math.round(H - 19 + depth * 10 - 6 * Math.cos(phase) + 3 * Math.cos(phase * 3 + depth));
+        const y = Math.round(H - 34 + depth * 14 - 9 * Math.cos(phase) + 5 * Math.cos(phase * 3 + depth));
         c.fillRect(x, y, 1, H - y);
         if (fxRandom() > 0.28) continue;
-        const h = Math.floor(4 + fxRandom() * (10 + depth * 10));
+        const h = Math.floor(6 + fxRandom() * (14 + depth * 11));
         for (let j = 0; j < h; j++) {
           const r = Math.floor(j * (0.12 + (((j * 4) / h) % 1) * 0.17));
           c.fillRect(x - r, y - h + j, 2 * r + 1, 1);
