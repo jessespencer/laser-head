@@ -6,7 +6,7 @@ import { enemyShotCount } from "./enemy-shots";
 import { getLasers, getUltraLasers } from "./laser";
 import { seedRandom, unseedRandom } from "./rng";
 import { bombReady, createSim, stepSim, type Sim, type SimInput } from "./sim";
-import { setCanvasSize } from "./types";
+import { CANVAS_H, setCanvasSize } from "./types";
 
 // Seeded scenes for measuring and testing the simulation without a browser.
 // A scene is a seed, a scripted pilot, and (for the stress scenes) a spawner
@@ -25,6 +25,7 @@ export type SceneName =
   | "sector3"
   | "sector4"
   | "sector5"
+  | "sector6"
   /** Sector 01 plus a constant flood of raiders, formations and mines, with
    * plasma and spread forced on: the most entities the rules can produce. */
   | "swarm";
@@ -56,7 +57,7 @@ export interface SceneResult {
 }
 
 const sectors: Record<SceneName, Sim["sector"]> = {
-  sector1: 1, sector2: 2, sector3: 3, sector4: 4, sector5: 5, swarm: 1,
+  sector1: 1, sector2: 2, sector3: 3, sector4: 4, sector5: 5, sector6: 6, swarm: 1,
 };
 
 export function isSceneName(value: unknown): value is SceneName {
@@ -88,6 +89,25 @@ function pilot(sim: Sim, input: SimInput) {
       if (distance < best) { best = distance; target = u; }
     }
     if (sim.state.frame % 275 === 135) input.bombRequested = true;
+  }
+  if (sim.sector === 6) {
+    const { twins, units, crystals } = sim.aspen;
+    if (twins) {
+      target = twins.bodies.find(u => u.hp) ?? null;
+      const beat = Math.max(0, twins.age - 42) % 81;
+      // Leave the marked line after the volley is aimed, then return to fire.
+      if (target && twins.phase === 2 && beat >= 17 && beat < 37)
+        target = { x: target.x, y: target.y < CANVAS_H / 2 ? CANVAS_H : 90 };
+    } else {
+      for (const u of [...crystals, ...units]) {
+        if (u.x < player.x) continue;
+        const distance = u.x - player.x + Math.abs(u.y - player.y);
+        if (distance < best) { best = distance; target = u; }
+      }
+    }
+    if (sim.heart && sim.heart.x > player.x - 20 && sim.heart.x < player.x + 160) target = sim.heart;
+    if (target && bombReady(sim) && !sim.bomb && (twins ? twins.age > 95 : units.length >= 5))
+      input.bombRequested = true;
   }
   input.keys.clear();
   input.keys.add(" ");
@@ -229,6 +249,15 @@ function sample(hash: number, sim: Sim): number {
       hash = fnv1a(hash, shot.z);
     }
   }
+  if (sim.sector === 6) {
+    const { units, crystals, shattered, finish, twins } = sim.aspen;
+    for (const n of [shattered, finish, twins?.phase ?? 0, sim.bombCharge]) hash = fnv1a(hash, n);
+    for (const u of [...units, ...crystals, ...(twins?.bodies ?? [])]) {
+      hash = fnv1a(hash, u.x);
+      hash = fnv1a(hash, u.y);
+      hash = fnv1a(hash, "hp" in u ? u.hp : u.fuse);
+    }
+  }
   hash = fnv1a(hash, getLasers().length + getUltraLasers().length);
   hash = fnv1a(hash, enemyShotCount());
   return hash;
@@ -261,7 +290,8 @@ export function runScene(options: SceneOptions): SceneResult {
       for (const u of sim.ski.units) if (skiProjectiles.has(u.kind)) missiles++;
       const skiers = sim.ski.units.length - missiles;
       peak.enemies = Math.max(peak.enemies, getEnemies().length + sim.denver.units.length +
-        sim.ornaments.length + sim.train.targets.length + skiers);
+        sim.ornaments.length + sim.train.targets.length + skiers + sim.aspen.units.length +
+        (sim.aspen.twins?.bodies.filter(u => u.hp).length ?? 0));
       peak.lasers = Math.max(peak.lasers, getLasers().length + getUltraLasers().length + sim.ski.shots.length);
       peak.enemyShots = Math.max(peak.enemyShots, enemyShotCount() + missiles);
       peak.particles = Math.max(peak.particles, particleCount());

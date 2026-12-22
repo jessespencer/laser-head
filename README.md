@@ -105,7 +105,7 @@ run replays exactly.
 - `?playtest=aspen` preselects Aspen and skips score submission on the dev server. Press **1–4** for the four landscapes, **5** for the quiet lake, **6** for the twins, **7** for the core or **8** for the finale. The same checkpoints are available from Pause.
 - `?playtest=ski` preselects Winter Park. Use **G** for green, **R** for blue, **I** for black, **J** for the terrain park and **Y** for the Yeti on the dev server. You can also jump to each run from the pause menu.
 - `?playtest=train` preselects the train. Use **T** for Union Station, **F** for the foothills, **C** for the climb, **V** for the avalanche, **U** for Moffat Tunnel or **B** for the Phantom Express. These shortcuts only run on the dev server.
-- `?bench=swarm`, `?bench=sector1`, `?bench=sector2`, `?bench=sector3`, `?bench=sector4` or `?bench=sector5` (optionally `&seed=3`) on the dev server
+- `?bench=swarm`, `?bench=sector1`, `?bench=sector2`, `?bench=sector3`, `?bench=sector4`, `?bench=sector5` or `?bench=sector6` (optionally `&seed=3`) on the dev server
   flies the same scene on screen with live frame timings; the full report is
   `window.__laserHeadBench()` in the console. Nothing a bench plays reaches the
   leaderboard.
