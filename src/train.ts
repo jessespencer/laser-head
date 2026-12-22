@@ -54,7 +54,7 @@ function drive(t: Train, input: SimInput, sim: Sim, press: boolean) {
     }
   }
   if (t.jump) {
-    if (t.jump === 7 && t.boost && (keys.has(" ") || input.jumpHeld) && t.steam >= 15) {
+    if (t.jump === 7 && t.boost && (keys.has(" ") || keys.has("arrowup") || input.jumpHeld) && t.steam >= 15) {
       t.steam -= 15;
       t.vy += 3.2;
       playSound("steam");

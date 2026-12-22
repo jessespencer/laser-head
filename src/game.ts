@@ -293,6 +293,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (key === " " || key.startsWith("arrow")) e.preventDefault();
   if (sim.sector === 4 && key === "h") input.whistleRequested = true;
   keys.add(key);
+  if (key === "arrowup" && sim.sector === 4 && sim.train.route < TUNNEL) input.jumpRequested = true;
   if (key === " ") input.fireRequested = true;
   if (key === "x") input.bombRequested = true;
 }
@@ -332,7 +333,7 @@ function pauseGame() {
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${sim.sector === 5 ? "" : sim.sector === 4 && !sim.train.detached
       ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Speed restores steam.</p>
-        <p class="keys">A/D brake or accelerate · S duck<br>Space jump · H whistle</p>
+        <p class="keys">A/D or Left/Right to change speed<br>Down or S to duck · Up or Space to jump<br>H to whistle</p>
         <p class="touch">Drag sideways to change speed or down to duck.</p>
         <p>Detach inside Moffat Tunnel to fly and fire.</p>`
       : sim.sector === 3

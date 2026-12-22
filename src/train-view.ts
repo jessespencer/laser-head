@@ -114,7 +114,7 @@ function instruments(c: Context, sim: Sim) {
     const parts = t.targets.filter((u) => ["wheel", "core", "furnace"].includes(u.kind));
     const hp = parts.reduce((n, u) => n + u.hp, 0);
     rect(c, panel, mid - width / 2, 93, width, 11);
-    rect(c, "#ff5456", mid - width / 2 + 5, 94, ((width - 10) * hp) / [1, 40, 42, 64][t.phase], 6);
+    rect(c, "#ff5456", mid - width / 2 + 5, 94, ((width - 10) * hp) / t.phaseMax, 6);
   }
   let tip = "";
   if (f < TUNNEL) {
@@ -135,7 +135,7 @@ function instruments(c: Context, sim: Sim) {
       switch (next.kind) {
         case "icicle":
         case "eagle":
-          tip = touch ? "DRAG DOWN TO DUCK" : "S   DUCK";
+          tip = touch ? "DRAG DOWN TO DUCK" : "DOWN OR S   DUCK";
           break;
         case "rock":
         case "crossing":
@@ -145,7 +145,7 @@ function instruments(c: Context, sim: Sim) {
           tip = touch ? "DRAG RIGHT TO PLOW" : "D   PLOW THROUGH";
           break;
         case "leap":
-          tip = touch ? "FULL SPEED + HOLD JUMP" : "D + HOLD SPACE   LONG JUMP";
+          tip = touch ? "FULL SPEED + HOLD JUMP" : "FULL SPEED + HOLD UP OR SPACE";
           break;
         case "goat":
         case "boarder":
@@ -158,7 +158,7 @@ function instruments(c: Context, sim: Sim) {
           tip = "JUMP TO BREAK THE HOOK";
           break;
         default:
-          tip = touch ? "TAP OR HOLD JUMP" : "SPACE   TAP OR HOLD TO JUMP";
+          tip = touch ? "TAP OR HOLD JUMP" : "UP OR SPACE   TAP OR HOLD TO JUMP";
       }
     }
     if (f >= SLIDE) {
