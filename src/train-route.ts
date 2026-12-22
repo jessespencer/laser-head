@@ -78,6 +78,7 @@ export function createTrain() {
   return {
     cars: carNames.map((_, i) => ({ hp: 3, flash: 0, offset: 80 * (i + 1), lost: 0, height: 0 })),
     route: 0,
+    stationTick: 0,
     distance: 0,
     speed: 0,
     cab: 0.375,

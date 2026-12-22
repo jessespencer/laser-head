@@ -1,5 +1,5 @@
 import { CANVAS_H as H, CANVAS_W as W } from "./types";
-import type { Sim } from "./sim";
+import { KRAMPUS_TICK, type Sim } from "./sim";
 import { drawLasers, drawUltraLasers } from "./laser";
 import { drawEnemyShots } from "./enemy-shots";
 import { drawPowerUp } from "./powerup-view";
@@ -8,7 +8,7 @@ import { drawBlastRings, drawParticles } from "./effects";
 import { drawDetonator, drawHealthDrop } from "./ordnance-view";
 import { rect, type Context } from "./denver-sky-view";
 import { snowfall } from "./denver-snow-view";
-import { landscapeView } from "./train-landscape-view";
+import { landscapeView, boarding } from "./train-landscape-view";
 import { drawEngines } from "./locomotive-view";
 import { drawRaiders } from "./train-enemies-view";
 import { exposed, clamp, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DETACH_DELAY, railDistance, type Train } from "./train";
@@ -84,10 +84,11 @@ function instruments(c: Context, sim: Sim) {
     }
     return;
   }
+  c.globalAlpha *= boarding(t);
   drawHUD(c, sim);
   if (f < 192) {
     const y = Math.max(138, H * 0.24);
-    c.globalAlpha = clamp((192 - f) / 28);
+    c.globalAlpha = boarding(t) * clamp((192 - f) / 28);
     rect(c, panel, 0, y - 49, W, 94);
     label(c, "SECTOR 04 - SKI TRAIN", mid, y - 7, Math.min(32, W / 24), cream);
     label(c, "UNION STATION  >  WINTER PARK", mid, y + 24, 15, aqua);
@@ -197,7 +198,7 @@ function instruments(c: Context, sim: Sim) {
 export function drawTrain(c: Context, sim: Sim) {
   const { train: t, sectorFrame: f } = sim;
   c.imageSmoothingEnabled = false;
-  landscapeView(c, t, Math.floor(t.route));
+  landscapeView(c, t, f);
   drawRaiders(c, t, f);
   drawEngines(c, sim);
   if (t.detached) {
@@ -211,6 +212,11 @@ export function drawTrain(c: Context, sim: Sim) {
   drawParticles(c);
   drawBlastRings(c);
   if (t.burst && !reducedMotion.matches) powderBurst(c, t.burst);
-  if (t.route < TUNNEL || t.finish > 148) snowfall(c, f, W, H, t.route >= SLIDE && !t.finish, 1);
+  if (t.route < TUNNEL || t.finish > 148) {
+    c.save();
+    c.globalAlpha *= clamp(t.distance / 780);
+    snowfall(c, (t.stationTick || KRAMPUS_TICK) + f, W, H, t.route >= SLIDE && !t.finish, 1);
+    c.restore();
+  }
   instruments(c, sim);
 }
