@@ -56,7 +56,19 @@ export function buildCourse() {
 
 export function launch(s: Ski, duration: number) {
   s.air = s.airTime = duration;
+  s.landing = 0;
   s.spin = 0;
+}
+
+// The same parabolic arc plays through the victory animation if the last
+// shot connects while the pilot is still rising.
+export function advanceJump(s: Ski) {
+  if (s.landing) s.landing--;
+  if (!s.air) return;
+  s.air--;
+  const progress = 1 - s.air / s.airTime;
+  s.lift = 4 * progress * (1 - progress);
+  if (!s.air) s.landing = 14;
 }
 
 export function skiMotion(s: Ski, steer: number, throttle: number) {
@@ -74,12 +86,9 @@ export function skiMotion(s: Ski, steer: number, throttle: number) {
   s.distance += s.speed * (s.hard ? EXPERT_BOOST : 1);
   s.stage = Math.min(4, Math.floor(s.distance / SECTION));
   if (s.distance >= s.forkEnd) s.hard = false;
-  if (!s.air) return false;
-  s.air--;
-  const progress = 1 - s.air / s.airTime;
-  s.lift = 4 * progress * (1 - progress);
+  advanceJump(s);
   // Commit to a full rotation by leaning during the first half of the jump.
-  if (progress < 0.52 && Math.abs(steer) > 0.35 && !s.spin) s.spin = Math.sign(steer) * s.air;
+  if (s.air > 0.48 * s.airTime && Math.abs(steer) > 0.35 && !s.spin) s.spin = Math.sign(steer) * s.air;
   if (s.air || !s.spin) return false;
   s.spin = 0;
   s.tricks++;
