@@ -35,7 +35,8 @@ const ice = [
   "#b38aff",
 ];
 
-export function drawMarquee(canvas: HTMLCanvasElement) {
+function lettering() {
+  const canvas = document.createElement("canvas");
   canvas.width = 368;
   canvas.height = 66;
   const ctx = canvas.getContext("2d")!;
@@ -73,15 +74,26 @@ export function drawMarquee(canvas: HTMLCanvasElement) {
     ctx.fillStyle = "#ffffff44";
     ctx.fillRect(x, y, 1, 4);
   }
-  for (const [x, y] of [
-    [23, 7],
-    [141, 33],
-    [223, 7],
-    [342, 44],
-  ]) {
-    ctx.fillStyle = "#fffffb";
-    ctx.fillRect(x - 5, y, 11, 1);
-    ctx.fillRect(x, y - 5, 1, 11);
-    ctx.fillRect(x - 1, y - 1, 3, 3);
-  }
+  return canvas;
+}
+
+const glints = [[23, 7], [141, 33], [223, 7], [342, 44]];
+
+export function drawMarquee(canvas: HTMLCanvasElement) {
+  const wordmark = lettering();
+  canvas.width = wordmark.width;
+  canvas.height = wordmark.height;
+  const c = canvas.getContext("2d")!;
+  c.imageSmoothingEnabled = false;
+  return (t: number) => {
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.drawImage(wordmark, 0, 0);
+    c.fillStyle = ice[0];
+    glints.forEach(([x, y], i) => {
+      const r = Math.round(3 + 2.6 * Math.sin(t * 3 + i));
+      c.fillRect(x - r, y, r * 2 + 1, 1);
+      c.fillRect(x, y - r, 1, r * 2 + 1);
+      if (r >= 4) c.fillRect(x - 1, y - 1, 3, 3);
+    });
+  };
 }
