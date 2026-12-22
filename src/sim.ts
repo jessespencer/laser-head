@@ -1,3 +1,5 @@
+import { createRiver, type River } from "./river-route";
+import { stepRiver } from "./river";
 import { createAspen, stepAspen } from "./aspen";
 import { createSki, type Ski } from "./ski-route";
 import { stepSki } from "./ski";
@@ -145,11 +147,13 @@ export interface Detonator {
 }
 
 export function bombReady(sim: Sim) {
+  if (sim.sector === 7) return !sim.stageCleared && !sim.river.bomb && sim.bombCharge === BOMB_CAPACITY;
   if (sim.sector === 5) return !sim.ski.bomb && sim.ski.bossHp > 0 && sim.bombCharge === BOMB_CAPACITY;
   return !sim.stageCleared && (sim.sector !== 4 || sim.train.detached || (sim.train.route >= DEPART && sim.train.route < TUNNEL)) && (sim.bomb ? sim.bomb.fuse > 0 : sim.bombCharge === BOMB_CAPACITY);
 }
 
 export interface Sim {
+  river: River;
   aspen: ReturnType<typeof createAspen>;
   ski: Ski;
   train: Train;
@@ -170,7 +174,7 @@ export interface Sim {
   boss: Boss | null;
   /** The sector's boss is dead; the player can no longer be hurt. */
   stageCleared: boolean;
-  sector: 1 | 2 | 3 | 4 | 5 | 6;
+  sector: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   sectorFrame: number;
   /** Ticks left in the eruption before the Next level prompt. */
   transition: number;
@@ -198,6 +202,7 @@ export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] 
     player: createPlayer(image, eyeOffsets),
     train: createTrain(),
     ski: createSki(),
+    river: createRiver(),
     aspen: createAspen(),
     denver: createDenver(),
     ornaments: [],
@@ -308,8 +313,9 @@ export function stepSim(sim: Sim, input: SimInput) {
   if (sim.gifts.length && !sim.stageCleared) updateGifts(sim);
 
   sim.sectorFrame++;
-  if (sim.sector === 5) {
-    stepSki(sim, input, !!activate, { damagePlayer, recordKill, chargeBomb });
+  if (sim.sector === 5 || sim.sector === 7) {
+    const step = sim.sector === 5 ? stepSki : stepRiver;
+    step(sim, input, !!activate, { damagePlayer, recordKill, chargeBomb });
     updateParticles();
     updateBlastRings();
     updateShake();
@@ -846,11 +852,15 @@ function stepBomb(sim: Sim, activate: boolean) {
 }
 
 export function startNextLevel(sim: Sim) {
-  if (!sim.waitingForNextLevel || sim.sector === 6) return;
+  if (!sim.waitingForNextLevel || sim.sector === 7) return;
   sim.waitingForNextLevel = false;
   const { state, player } = sim;
-  const next = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6 } as const;
+  const next = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7 } as const;
   sim.sector = next[sim.sector];
+  if (sim.sector === 7) {
+    sim.aspen = createAspen();
+    sim.river = createRiver();
+  }
   if (sim.sector === 6) {
     sim.ski = createSki();
     sim.aspen = createAspen();

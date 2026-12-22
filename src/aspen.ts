@@ -140,7 +140,7 @@ function finishAspen(sim: Sim) {
     triggerShake(8);
   }
   if (age === 110) playSound("victory");
-  if (age >= FINALE_TICKS) sim.state.gameOver = true;
+  if (age >= FINALE_TICKS) sim.waitingForNextLevel = true;
 }
 
 export function stepAspen(sim: Sim, input: SimInput, activate: boolean, a: Actions) {

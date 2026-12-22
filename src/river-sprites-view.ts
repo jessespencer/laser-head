@@ -1,0 +1,235 @@
+import { rect, type Context } from "./denver-sky-view";
+
+export const ink = "#101633",
+  white = "#fffdeb",
+  gold = "#ffcf26",
+  red = "#fa3545",
+  foam = "#a0fffa";
+const colors: Record<string, string> = {
+  "#": ink,
+  w: white,
+  y: gold,
+  r: red,
+  o: "#ff8438",
+  R: "#a42040",
+  p: "#ff7394",
+  P: "#ff4296",
+  b: "#673248",
+  a: "#ad5132",
+  t: "#dd7935",
+  s: "#ffb45a",
+  c: "#ffe3a0",
+  d: "#134759",
+  v: "#077f84",
+  g: "#29c587",
+  l: "#c2f97f",
+  f: foam,
+  m: "#40517a",
+  h: "#7197b2",
+  i: "#b4dce0",
+  k: "#38213e",
+};
+
+function sprite(rows: string[]) {
+  const width = Math.max(...rows.map((row) => row.length));
+  const pixels: [string, number, number, number][] = [];
+  rows.forEach((row, y) => {
+    for (let i = 0; i < row.length;) {
+      let j = i + 1;
+      while (row[j] === row[i]) j++;
+      if (row[i] !== ".")
+        pixels.push([colors[row[i]], i - Math.floor(width / 2), y - Math.floor(rows.length / 2), j - i]);
+      i = j;
+    }
+  });
+  return (c: Context, x = 0, y = 0) => {
+    for (const [color, dx, dy, n] of pixels) rect(c, color, x + dx, y + dy, n, 1);
+  };
+}
+export const raft = sprite([
+  ".......#############.......",
+  ".....##cyyyyyyyyyyyy##.....",
+  "...##cyyyyy###yyyyyyyo##...",
+  "..#cyyyoooo###ooooooyyyo#..",
+  ".#cyyo###############oyyo#.",
+  ".#yyokkkkkkkkkkkkkkkkkoyy#.",
+  "#cyyo#mmmmmmmmmmmmmmm#oyyo#",
+  "#yyyo#mmmmmmmmmmmmmmm#oyyo#",
+  "#yyyo#hhhhhhhhhhhhhhh#oyyo#",
+  "#mmmk#mmmmmmmmmmmmmmm#kmmm#",
+  "#####kmmmmmmmmmmmmmmmk#####",
+  "#cyyo#hhhhhhhhhhhhhhh#oyyo#",
+  "#cyyo#mmmmmmmmmmmmmmm#oyyo#",
+  "#cyyo#kkkkkkkkkkkkkkk#oyyo#",
+  ".#yyy################oyyo#.",
+  ".#cyyycccc###cccccccyyyyo#.",
+  "..#yyyyyyy###yyyyyyyyyyo#..",
+  "...#oyyyyy###yyyyyyyyoo#...",
+  "....##ooooooooooooooo##....",
+  "......###############......",
+]);
+export const helmet = sprite([
+  ".....#######.....",
+  "...##prrrrrR##...",
+  "..#pwwrrrrrrRR#..",
+  ".#pwwrr#r#rrrRR#.",
+  ".#prrrr#r#rrrRR#.",
+  "#prrrrrrrrrrrRRR#",
+  "#rrrRRRRRRRRRRRR#",
+  "#RR############R#",
+  "#R#...........#R#",
+  ".#.............#.",
+]);
+export const captain = sprite([
+  "...........#########...........",
+  "......#####wwwwwwwww#####......",
+  "....##wwwwwwwiiiwwwwwwwww##....",
+  "...#wwwwwww#######wwwwwwwii#...",
+  "...#wwwwww##myyym##wwwwwiii#...",
+  "....#wwwwww#myyym#wwwwiiii#....",
+  ".....#iiiii##mym##iiiiiii#.....",
+  ".....#####################.....",
+  "..###.##myyyyyyyyyyyyym##.###..",
+  ".#ata#####################ata#.",
+  ".#tb#ttaaabbbbbbbbaaaattt#bt#.",
+  ".#aa#tttssssssssssssssstt#aa#.",
+  "..##tttaaaattttttttaaaattt##..",
+  "..#ttt####aattttttaa####ttt#..",
+  ".#attawwww##atttta##wwwwatta#.",
+  ".#attaww###w######w###wwatta#.",
+  ".#attaww###w#tttt#w###wwatta#.",
+  "#baattawwwwat####tawwwwattaaab#",
+  "#baattssss####mm####sssssttaab#",
+  "#baatsscccss######sscccssstaab#",
+  "#baatscc#cccs####sccc#ccsstaab#",
+  ".#baasccc#cccs##sccc#cccsaaab#.",
+  "..#baasscccccc##ccccccssaaab#..",
+  "...#bbaaasssss##sssssaaaabb#...",
+  "....##bbbbb#www#www#bbbbb##....",
+  "......##bbb#www#www#bbb##......",
+  "........###iii#iii###..........",
+  "...........#######.............",
+]);
+export const trout = sprite([
+  "....................#######..............",
+  "..................##lvvgvdd#.............",
+  ".................#lvvgvgvddd#............",
+  "...........########dddddddddd#####.......",
+  ".........##llgggggggggggggggggvvdd##.....",
+  ".......##llggdgggdggdggggdggdgggvvvd#....",
+  "......#llggggggdggggggdgggggggggggvvd#...",
+  ".....#lgggg####ggggdgggggggggggggggvd#...",
+  "....#lgggggwwww###ggggggggggdgggggggv#...",
+  "...#lggggggwrr##ww#gggggggggggggggvvvd#..",
+  "..#fgggggggwrr##ww#ggg#pppppppppppppvv#..",
+  ".#fggg#ggggwwwwww#gggg#pPPPPPPPPPPPppp#..",
+  ".#pggggggggg####ggpppp#PPpPPpPPpPPpPPP#..",
+  "..#pppppppppppppppPPPP#ppppppppppppppp#..",
+  "...#############ppppp#fff#####fffffffi#...",
+  "......#w#w#w#w##fffff#ff#ivvvd##ffffi#....",
+  ".....#Rkkkkkkkk#ffff#ffff#ivvvvd#wwi#.....",
+  "....#rrrRRRRR#ffffff#wwwww#######wi#......",
+  "...#w#w#w#w##ffffff#wwwwwwwwwwwwii#.......",
+  "..#wwwwwwwwwwwwwwwwwwwwwwwwwwiii##........",
+  "...##wwwwwwwwwwwwwwwwwwwwiiii###..........",
+  ".....########################.............",
+]);
+export const fish = sprite([
+  ".....###.....",
+  "....#lgg##..#",
+  "..##ggdgg###g#",
+  ".#gw#ggggg#gv#",
+  "#ppppppppppvv#",
+  ".#wwwwwww##gv#",
+  "..###ii##..##",
+  ".....##......",
+]);
+export const bear = sprite([
+  ".###......###.",
+  "#asa######asa#",
+  "#battssssttab#",
+  ".#attatttata#.",
+  ".#atw#tt#wta#.",
+  ".#aass##ssaa#.",
+  ".#bas####sab#.",
+  "..#basccsab#..",
+  ".#taabbbbaat#.",
+  "#taaassssaaat#",
+  "#ab#bssssb#ba#",
+  ".###baaaab###.",
+  "...########...",
+]);
+export const ram = sprite([
+  ".####.....####.",
+  "#syys#####syys#",
+  "#y##y#ttt#y##y#",
+  "#y#sytaaatys#y#",
+  "#ys##w#t#w##sy#",
+  ".##.#ascca#.##.",
+  ".....#s##s#....",
+  "....#bassa#....",
+  "...#tbbbbbt#...",
+  "...#a#...#a#...",
+  "...###...###...",
+]);
+export const raider = sprite([
+  "...#######...",
+  "..#prrrrrR#..",
+  ".#rrrrrrrrR#.",
+  ".###########.",
+  ".#ksww#wwsk#.",
+  "..#t####Rt#..",
+  "...#sssss#...",
+  ".###r###r###.",
+  "#st#yy#yy#ts#",
+  ".##orr#rro##.",
+  "...#######...",
+]);
+export const turtle = sprite([
+  "....####....",
+  "...#lggg#...",
+  "...#r##r#...",
+  "##.##ww##.##",
+  "#g#ggllgg#g#",
+  ".#lgvggvgl#.",
+  ".#gvvggvvg#.",
+  ".#ggvggvgg#.",
+  "#g#ggvvgg#g#",
+  "##.######.##",
+]);
+export const rock = sprite([
+  "......######.....",
+  "....##iiihhh#....",
+  "...#iihhhmmm##...",
+  "..#ihhhhmmmmmm#..",
+  ".#ihhhmmmmmmmmd#.",
+  ".#hhhmmhhmmmdmd#.",
+  "#hhmmmhmmmmdmddd#",
+  "#hmmmmmmmddddddd#",
+  ".#mmmmmdddddddd#.",
+  "..#############..",
+]);
+export const cannon = sprite([
+  "...#######...",
+  "..#ihhhhhm#..",
+  ".#ihmmmmmhm#.",
+  "#ihm#####mhm#",
+  "#hm##RRR##mm#",
+  "#hm#RryrR#mm#",
+  "#hm##RRR##mm#",
+  "#mhm#####mmm#",
+  ".#mmmmmmmmm#.",
+  "..##ddddd##..",
+  "..#ihhhhhm#..",
+  "..#mmmmmmm#..",
+  "...#######...",
+]);
+export const nugget = sprite([
+  "...###..",
+  ".##cyy#.",
+  "#cwwyyy#",
+  "#cwyyyo#",
+  ".#yyyo#.",
+  "..#oo#..",
+  "...##...",
+]);
