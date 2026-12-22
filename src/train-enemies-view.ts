@@ -78,13 +78,14 @@ function claw(c: Context, frame: number) {
 }
 
 // Each trackside board marks a takeoff point at cruising speed.
-function signal(c: Context, h: Hazard) {
+function signal(c: Context, h: Hazard, armed: boolean) {
   const k = h.kind;
   const duck = k === "icicle" || k === "eagle",
     sound = k === "boarder" || k === "goat";
   const speed = k === "drift" || k === "leap";
   const color = duck ? red : sound ? "#67f6ff" : speed ? "#71ffc0" : gold;
-  const word = duck
+  const bomb = k === "barricade" && armed;
+  const word = bomb ? "BOMB" : duck
     ? "DUCK"
     : sound
       ? "TOOT"
@@ -109,7 +110,9 @@ function signal(c: Context, h: Hazard) {
   c.fillText(word, 0, -100, 58);
   c.save();
   c.translate(0, -129);
-  if (sound) {
+  if (bomb) {
+    dynamite(c, 2);
+  } else if (sound) {
     sprite(c, sprites.goat);
   } else if (k === "rock") {
     sprite(c, sprites.rock);
@@ -135,11 +138,26 @@ function signal(c: Context, h: Hazard) {
   }
   c.restore();
 }
-function railArt(c: Context, t: Train, h: Hazard, f: number) {
+function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
   const k = h.kind,
     d = railDistance(t, h),
     s = scale(),
     x = W * t.cab + d * s;
+  if (k === "barricade" && h.broken && !reducedMotion.matches) {
+    const age = f - h.brokenAt;
+    if (age < 39) {
+      for (let i = 0; i < 10; i++) {
+        c.save();
+        c.translate(x + (i - 4.5) * (6 + age * 1.2) * s,
+          track(t, x) - (28 + age * (4 + (i * 5) % 7) - age * age * 0.27) * s);
+        c.rotate(age * (i % 2 ? 0.21 : -0.28));
+        c.scale(s, s);
+        rect(c, ink, -10, -4, 20, 8);
+        rect(c, i % 3 ? gold : red, -9, -3, 12, 6);
+        c.restore();
+      }
+    }
+  }
   if (h.broken || x < (k === "ice" ? -405 : -200) * s || x > W + 230 * s) return;
   const span = gapWidth(k),
     at = track(t, x);
@@ -148,7 +166,7 @@ function railArt(c: Context, t: Train, h: Hazard, f: number) {
     c.save();
     c.translate(sign, track(t, sign));
     c.scale(s, s);
-    signal(c, h);
+    signal(c, h, armed);
     c.restore();
   }
   c.save();
@@ -169,6 +187,28 @@ function railArt(c: Context, t: Train, h: Hazard, f: number) {
         rect(c, snow, -46 + j * 12, drop * drop * 0.012, 11, 3);
       }
     }
+  } else if (k === "barricade") {
+    for (const side of [-1, 1]) {
+      const post = side * 26;
+      rect(c, ink, post - 6, -55, 12, 55);
+      rect(c, blue, post - 3, -50, 5, 48);
+      rect(c, ink, post - 12, -7, 24, 7);
+      const lit = reducedMotion.matches || (f % 32 < 16) === (side === 1);
+      disc(c, ink, post, -56, 8);
+      disc(c, lit ? red : "#922447", post, -56, 6);
+      if (lit) {
+        glow(c, "#ff432bb0", post, -56, 18);
+        rect(c, snow, post - 3, -59, 4, 4);
+      }
+    }
+    for (const y of [-47, -25]) {
+      rect(c, ink, -39, y, 78, 19);
+      rect(c, gold, -36, y + 3, 72, 13);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++)
+        rect(c, ink, i * 18 - 26 - j * 2, y + 3 + j * 2, 8, 3);
+      rect(c, snow, -36, y + 1, 72, 3);
+    }
+    dynamite(c, -26);
   } else if (k === "pine") {
     c.rotate(-0.18);
     rect(c, ink, -42, -26, 91, 26);
@@ -246,10 +286,10 @@ function railArt(c: Context, t: Train, h: Hazard, f: number) {
   c.restore();
 }
 
-export function drawRaiders(c: Context, t: Train, f: number) {
+export function drawRaiders(c: Context, t: Train, f: number, armed = false) {
   const s = scale();
   if (t.route < TUNNEL) {
-    for (const h of t.hazards) railArt(c, t, h, f);
+    for (const h of t.hazards) railArt(c, t, h, f, armed);
     if (t.route > SLIDE - 120 && t.route < SLIDE) {
       c.save();
       c.translate(0.78 * W, 0.36 * H);

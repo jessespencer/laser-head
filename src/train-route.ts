@@ -25,6 +25,7 @@ export type Enemy =
 export type Target = Point & { kind: Enemy; flight?: Flight; age: number; hp: number; max: number; hit: number; lane: number };
 export type Obstacle =
   | "pine"
+  | "barricade"
   | "gap"
   | "bridge"
   | "goat"
@@ -45,7 +46,7 @@ const stops: [number, Obstacle][] = [
   [780, "gap"],
   [995, "icicle"],
   [1220, "goat"],
-  [1460, "pine"],
+  [1460, "barricade"],
   [1680, "crossing"],
   [1910, "rock"],
   [2110, "eagle"],
@@ -63,7 +64,7 @@ const stops: [number, Obstacle][] = [
   [4400, "bridge"],
   [4620, "bandit"],
   [4980, "drift"],
-  [5150, "pine"],
+  [5150, "barricade"],
   [5300, "eagle"],
   [5450, "boarder"],
   [5600, "gap"],
@@ -88,7 +89,7 @@ export function createTrain() {
     duck: false,
     sparks: 0,
     trail: [] as { d: number; y: number }[],
-    hazards: stops.map(([at, kind]) => ({ at, kind, age: 0, cleared: false, broken: false })),
+    hazards: stops.map(([at, kind]) => ({ at, kind, age: 0, cleared: false, broken: false, brokenAt: 0 })),
     steam: 100,
     whistle: 0,
     charge: 0,

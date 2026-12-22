@@ -158,6 +158,7 @@ export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: nu
         if (d < 420 || t.slide) input.keys.add("d");
         if (["eagle", "icicle"].includes(next.kind)) input.keys.add("s");
         else if (["goat", "boarder"].includes(next.kind)) input.whistleRequested = d < 175 && !t.whistle;
+        else if (next.kind === "barricade" && d < 310 && bombReady(sim)) input.bombRequested = !sim.bomb;
         else if (d < (next.kind === "leap" ? 144 : 93)) {
           input.jumpRequested = !t.jump && d > 0;
           input.keys.add("arrowup");
