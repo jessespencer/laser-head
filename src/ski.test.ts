@@ -57,3 +57,40 @@ test("touch fires from a neutral start and a diagonal drag carves and tucks", ()
   stepSim(sim, input());
   assert.equal(sim.player.firing, false);
 });
+
+test("a cluster of hits costs one heart and the sixth star restores it", () => {
+  const sim = start();
+  const lives = sim.state.lives;
+  for (let i = 0; i < 2; i++) {
+    launch(sim.ski, "snowball", 0, 5);
+    stepSim(sim, input());
+  }
+  assert.equal(sim.state.lives, lives - 1);
+  sim.ski.gates = Array.from({ length: 12 }, (_, i) => ({
+    kind: "star", at: i + 3, x: 0, width: 0.2,
+  }));
+  while (sim.ski.stars < 5 && sim.ski.frame < 20) stepSim(sim, input());
+  assert.equal(sim.ski.stars, 5);
+  assert.equal(sim.state.lives, lives - 1);
+  for (let i = 0; i < 20; i++) stepSim(sim, input());
+  assert.equal(sim.ski.stars, 12);
+  assert.equal(sim.state.lives, lives);
+  assert.equal(sim.state.score, 3000);
+});
+
+test("a snowbomb can weaken the Yeti but the last hit requires a laser", () => {
+  const sim = start();
+  const s = sim.ski;
+  s.distance = PURSUIT;
+  s.bossHp = 4;
+  for (let i = 0; i < 60; i++) stepSim(sim, input());
+  assert.ok(s.reverse);
+  stepSim(sim, { ...input(), bombRequested: true });
+  assert.equal(s.bossHp, 1);
+  assert.equal(sim.bombCharge, 0);
+  assert.equal(sim.stageCleared, false);
+  for (let i = 0; i < 12; i++) stepSim(sim, input(" "));
+  assert.equal(s.bossHp, 0);
+  assert.equal(sim.stageCleared, false);
+  assert.equal(s.gates[0].kind, "kicker");
+});
