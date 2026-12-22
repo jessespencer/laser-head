@@ -1,4 +1,4 @@
-import { bound, SECTION, SIGHT, type Gate, type Ski } from "./ski-route";
+import { bound, BRAKE, CRUISE, TUCK, EXPERT_BOOST, SECTION, SIGHT, type Gate, type Ski } from "./ski-route";
 
 // The trail is measured in distance, so braking buys time to choose a line.
 // Gates use lane half-widths, independent of viewport size.
@@ -60,9 +60,10 @@ export function launch(s: Ski, duration: number) {
 }
 
 export function skiMotion(s: Ski, steer: number, throttle: number) {
-  const target = s.stumble ? 0.58 : throttle < 0 ? 1 + throttle * 0.45 : 1 + throttle * 0.55;
+  const range = throttle < 0 ? CRUISE - BRAKE : TUCK - CRUISE;
+  const target = s.stumble ? 0.58 : CRUISE + throttle * range;
   if (s.stumble) s.stumble--;
-  s.speed += (target - s.speed) * 0.075;
+  s.speed += (target - s.speed) * 0.11;
   // Edge into the snow on release or reversal. Keep the longer airborne drift.
   const turning = s.air ? 0.024 : 0.03;
   const edging = !steer || steer * s.vx < 0;
@@ -70,7 +71,7 @@ export function skiMotion(s: Ski, steer: number, throttle: number) {
   s.vx += (steer * turning - s.vx) * response;
   s.x = bound(s.x + s.vx);
   if (Math.abs(s.x) === 1) s.vx = 0;
-  s.distance += s.speed * (s.hard ? 1.28 : 1);
+  s.distance += s.speed * (s.hard ? EXPERT_BOOST : 1);
   s.stage = Math.min(4, Math.floor(s.distance / SECTION));
   if (s.distance >= s.forkEnd) s.hard = false;
   if (!s.air) return false;

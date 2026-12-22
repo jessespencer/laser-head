@@ -3,6 +3,8 @@ import { CANVAS_W as W, CANVAS_H as H } from "./types";
 export const SECTION = 1350,
   PURSUIT = SECTION * 4,
   SIGHT = 265;
+// Trail distance per 60 Hz tick. A full brake still gives the same slow approach.
+export const CRUISE = 1.4, TUCK = 2.1, BRAKE = 0.55, EXPERT_BOOST = 1.28;
 export const BOSS_HEALTH = 65,
   YETI_Z = 151;
 export const trails = ["GREEN RUN", "BLUE CRUISER", "BLACK DIAMOND", "TERRAIN PARK", "YETI RUN"];
@@ -41,7 +43,7 @@ export function createSki() {
   return {
     frame: 0,
     distance: 0,
-    speed: 1,
+    speed: CRUISE,
     x: 0,
     vx: 0,
     stage: 0,
