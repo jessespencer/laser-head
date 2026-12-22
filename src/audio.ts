@@ -18,6 +18,7 @@ type Sound =
   | "victory"
   | "ready"
   | "launch"
+  | "land"
   | "heart"
   | "incoming"
   | "bomb"
@@ -204,6 +205,10 @@ export function playSound(sound: Sound, combo = 1) {
       tone("triangle", 130, 1580, 0.33, 0.6);
       tone("square", 240, 980, 0.22, 0.1);
       tone("noise", 700, 2800, 0.28, 0.36);
+      break;
+    case "land":
+      tone("triangle", 136, 42, 0.16, 0.62);
+      tone("noise", 2600, 460, 0.23, 0.42);
       break;
     case "heart":
       chime([523, 659, 784, 1046], 0.065);

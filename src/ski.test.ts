@@ -21,12 +21,33 @@ test("skiing respects pause and spends a snowbomb only once", () => {
   stepSim(sim, action);
   assert.equal(sim.ski.bomb, 34);
 });
+test("a ramp leaves time to clear a rolling obstacle and lands with a single impact", () => {
+  const sim = start(), s = sim.ski;
+  s.distance = 384;
+  stepSim(sim, input());
+  assert.equal(s.air, 98);
+  for (let i = 0; i < 48; i++) stepSim(sim, input());
+  launch(s, "snowball", 0, 5);
+  const lives = sim.state.lives;
+  stepSim(sim, input());
+  assert.equal(s.lift, 1);
+  assert.equal(sim.state.lives, lives);
+  for (let i = 0; i < 49; i++) stepSim(sim, input());
+  assert.equal(s.air, 0);
+  assert.equal(s.lift, 0);
+  assert.equal(s.landing, 14);
+  for (let i = 0; i < 14; i++) stepSim(sim, input());
+  assert.equal(s.landing, 0);
+});
+
 test("the final jump repeats until the skier fires through the center lane", () => {
   const sim = start(),
     s = sim.ski;
   s.distance = PURSUIT;
   s.bossHp = 0;
-  for (let i = 0; i < 230; i++) stepSim(sim, input());
+  for (let i = 0; i < 300 && !s.air; i++) stepSim(sim, input());
+  assert.equal(s.air, 132);
+  while (s.air && s.frame < 400) stepSim(sim, input());
   assert.equal(sim.stageCleared, false);
   assert.equal(s.gates[0].kind, "kicker");
   for (let i = 0; i < 200; i++) stepSim(sim, input(" "));

@@ -92,12 +92,16 @@ function lasers(c: Context, s: Ski) {
   for (const shot of s.shots) {
     const a = project(s, shot.x, Math.max(0, shot.z - 15));
     const b = project(s, shot.x, shot.z);
+    // Start airborne shots at the goggles and converge on the firing lane.
+    const lift = project(s, 0, 0).y - pilotY(s, shot.lift);
+    const start = a.y - lift * Math.max(0, 1 - Math.max(0, shot.z - 15) / 54);
+    const end = b.y - lift * Math.max(0, 1 - shot.z / 54);
     const width = Math.max(4, skiSize() * 0.078);
     for (const side of [-1, 1]) {
       const x = a.x + side * skiSize() * 0.2;
       c.beginPath();
-      c.moveTo(x, a.y);
-      c.lineTo(x, b.y);
+      c.moveTo(x, start);
+      c.lineTo(x, end);
       c.strokeStyle = "#ba103b";
       c.lineWidth = width + 2;
       c.stroke();
@@ -107,7 +111,7 @@ function lasers(c: Context, s: Ski) {
       c.strokeStyle = "#fffdda";
       c.lineWidth = width * 0.45;
       c.stroke();
-      glow(c, "#ff3649a8", x, b.y, width * 1.8);
+      glow(c, "#ff3649a8", x, end, width * 1.8);
     }
   }
   c.restore();
@@ -145,9 +149,9 @@ function hud(c: Context, sim: Sim) {
     (bar - 4) * (!s.bossHp ? 1 : s.stage === 4 ? s.bossHp / BOSS_HEALTH : s.distance / PURSUIT),
     6,
   );
-  if (s.finish > 104) {
-    board(c, "WINTER PARK", mid, H * 0.39, Math.min(38, W / 18), gold);
-    board(c, "YETI DOWN   " + s.tricks + " TRICKS", mid, H * 0.39 + 53, 17, ice);
+  if (s.finish > 104 && !s.air) {
+    board(c, "WINTER PARK", mid, H * 0.59, Math.min(38, W / 18), gold);
+    board(c, "YETI DOWN   " + s.tricks + " TRICKS", mid, H * 0.59 + 53, 17, ice);
     return;
   }
   let hint = s.notice ? s.message : "";
@@ -174,7 +178,7 @@ function hud(c: Context, sim: Sim) {
       c,
       hint,
       mid,
-      touch.matches && W < H ? 139 : H - 25,
+      touch.matches && W < H ? (s.air ? H - 105 : 139) : H - 25,
       size,
       gold,
       touch.matches && W > H ? W * 0.54 : W - 14,

@@ -3,7 +3,7 @@ import { CANVAS_W as W, CANVAS_H as H, FIRE_RATE } from "./types";
 import { stepRaiders } from "./ski-raiders";
 import { stepPursuit } from "./ski-pursuit";
 import { bound, project, YETI_Z, type Ski, type SkiUnit } from "./ski-route";
-import { buildCourse, skiMotion, launch, chooseLine } from "./ski-course";
+import { advanceJump, buildCourse, skiMotion, launch, chooseLine } from "./ski-course";
 import { radius, collisions, snowbomb, volley } from "./ski-combat";
 import { playSound } from "./audio";
 import { spawnExplosion, spawnBombExplosion, spawnBlastRing, triggerShake } from "./effects";
@@ -57,7 +57,7 @@ function passGates(sim: Sim, a: Actions) {
         playSound("hit");
       }
       if (g.kind === "ramp" || g.kind === "kicker") {
-        launch(s, g.kind === "kicker" ? 110 : 68);
+        launch(s, g.kind === "kicker" ? 132 : 98);
         playSound("launch");
       }
     }
@@ -70,12 +70,11 @@ function finishRun(sim: Sim) {
   s.frame++;
   s.speed = Math.max(0, s.speed - 1 / 100);
   s.distance += s.speed;
-  // Finish the jump even when the last shot connects early in the arc.
-  if (s.air) {
-    s.air--;
-    const progress = 1 - s.air / s.airTime;
-    s.lift = 4 * progress * (1 - progress);
-    if (!s.air) s.spin = 0;
+  const landing = s.air === 1;
+  advanceJump(s);
+  if (landing) {
+    s.spin = 0;
+    playSound("land");
   }
   s.vx *= 0.88;
   sim.player.firing = false;
@@ -115,7 +114,9 @@ export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions
   const steer = target ? bound((target.x - feet.x) / Math.min(W * 0.09, 85)) : right;
   const throttle = target ? bound((feet.y - target.y) / Math.min(105, H * 0.14)) : up;
   const previous = s.stage;
+  const landing = s.air === 1;
   const trick = skiMotion(s, steer, throttle);
+  if (landing) playSound("land");
   if (trick && s.bossHp > 0) {
     const bonus = s.hard ? 2000 : 1000;
     state.score += bonus;

@@ -61,6 +61,7 @@ export function createSki() {
     spin: 0,
     tricks: 0,
     stars: 0,
+    landing: 0,
     stumble: 0,
     bomb: 0,
     bossFrame: 0,
@@ -80,6 +81,6 @@ export const bound = (x: number, min = -1, max = 1) => Math.max(min, Math.min(ma
 // while the snow travels upward. Every lane is parallel at every distance.
 export function project(_s: Ski, lane: number, z: number) {
   const half = Math.min(W * 0.4, H * 0.72);
-  const start = Math.max(168, H * 0.26);
+  const start = Math.max(188, H * 0.3);
   return { x: W / 2 + lane * half, y: start + ((H - start) * z) / 230, half };
 }

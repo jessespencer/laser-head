@@ -68,7 +68,7 @@ pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 | A / D, S | Brake, accelerate or duck on rails. Drag sideways or down on touchscreens. |
 | H or Whistle | Scare goats and boarders. Hold for a stronger blast. Speed refills steam and a short hop always works. |
 | Spacebar or Detach | Leave the cab at the Moffat Tunnel prompt. You return automatically after beating the Phantom Express. |
-| A / D, W / S on skis | Carve left or right, tuck or brake. Ramps launch automatically. Lean in the air to spin. On touchscreens drag sideways to carve and fire, or up and down to change speed. |
+| A / D, W / S on skis | Carve left or right, tuck or brake. Ramps launch automatically. Lean in the air to spin and sail over hazards until you land. On touchscreens drag sideways to carve and fire, or up and down to change speed. |
 | Spacebar, X on skis | Fire down your lane or trigger an instant snowbomb. Stars, kills and time recharge it. |
 | X | Launch a charged bomb, then optionally press again to detonate early |
 | M / N | Toggle sound effects / music |
