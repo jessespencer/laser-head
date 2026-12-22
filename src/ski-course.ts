@@ -1,7 +1,7 @@
 import { bound, SECTION, SIGHT, type Gate, type Ski } from "./ski-route";
 
 // The trail is measured in distance, so braking buys time to choose a line.
-// Gates use lane half-widths, independent of viewport and camera orientation.
+// Gates use lane half-widths, independent of viewport size.
 export function buildCourse() {
   const gates: Gate[] = [];
   const add = (kind: Gate["kind"], at: number, x: number, width: number) =>
@@ -86,5 +86,5 @@ export function chooseLine(s: Ski, at: number) {
 }
 
 export function visibleGates(s: Ski) {
-  return s.gates.filter((g) => g.at - s.distance <= SIGHT && g.at >= s.distance - 17);
+  return s.passed.concat(s.gates.filter((g) => g.at - s.distance <= SIGHT));
 }

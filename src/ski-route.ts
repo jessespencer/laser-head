@@ -1,12 +1,11 @@
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
 
-export const HORIZON = 0.3;
 export const SECTION = 1350,
   PURSUIT = SECTION * 4,
-  SIGHT = 360;
+  SIGHT = 265;
 export const BOSS_HEALTH = 65,
-  YETI_Z = 105;
-export const trails = ["GREEN RUN", "BLUE CRUISER", "BLACK DIAMOND", "TERRAIN PARK", "YETI CHASE"];
+  YETI_Z = 151;
+export const trails = ["GREEN RUN", "BLUE CRUISER", "BLACK DIAMOND", "TERRAIN PARK", "YETI RUN"];
 export type SkiKind =
   | "snowboarder"
   | "snowman"
@@ -36,7 +35,7 @@ export type Gate = {
   at: number;
   width: number;
 };
-type Shot = { x: number; z: number; lift: number; reverse: boolean };
+type Shot = { x: number; z: number; lift: number };
 
 export function createSki() {
   return {
@@ -48,7 +47,9 @@ export function createSki() {
     stage: 0,
     hard: false,
     forkEnd: 0,
-    nextSpawn: 160,
+    nextSpawn: 0,
+    tracks: [] as { x: number; at: number; air: boolean }[],
+    passed: [] as Gate[],
     units: [] as SkiUnit[],
     shots: [] as Shot[],
     gates: [] as Gate[],
@@ -64,7 +65,6 @@ export function createSki() {
     bossHp: BOSS_HEALTH,
     bossX: 0,
     attack: "run" as YetiAttack,
-    reverse: false,
     bossHit: 0,
     finish: 0,
     message: "",
@@ -74,13 +74,10 @@ export function createSki() {
 export type Ski = ReturnType<typeof createSki>;
 export const bound = (x: number, min = -1, max = 1) => Math.max(min, Math.min(max, x));
 
-// Lane and forward distance are world coordinates. Only the camera projects
-// them onto the canvas, so portrait and landscape have identical collision rules.
-export function project(s: Ski, lane: number, z: number) {
-  const depth = bound(z, -25, SIGHT);
-  const scale = (1 - depth / SIGHT) / (1 + depth / 91);
-  const half = Math.min(W * 0.45, H * 0.97) * scale * (s.stage === 2 ? 0.86 : 1);
-  const bend = Math.sin(s.distance / 335) * 0.095 + Math.sin(s.distance / 143) * 0.035;
-  const center = W * (0.5 + bend * (1 - scale)) - s.x * half * 0.27;
-  return { x: center + lane * half, y: H * (HORIZON + (0.84 - HORIZON) * scale), scale, half };
+// Positive z is downhill. The skier stays in the upper part of the screen
+// while the snow travels upward. Every lane is parallel at every distance.
+export function project(_s: Ski, lane: number, z: number) {
+  const half = Math.min(W * 0.4, H * 0.72);
+  const start = Math.max(168, H * 0.26);
+  return { x: W / 2 + lane * half, y: start + ((H - start) * z) / 230, half };
 }

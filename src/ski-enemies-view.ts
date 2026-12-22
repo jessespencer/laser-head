@@ -1,4 +1,4 @@
-// The same small sprites cover the run from the horizon to the camera.
+// All enemies and projectiles use the same overhead sprite scale.
 // Ink is added around the silhouette after posing the individual parts.
 type Context = CanvasRenderingContext2D;
 const colors: Record<string, string> = {

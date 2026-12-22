@@ -8,13 +8,13 @@ const ink = "#101535",
   red = "#fc3451",
   gold = "#ffb736",
   white = "#fffde2";
-export const skiSize = () => Math.min(H * 0.16, W * 0.2, 190);
+export const skiSize = () => Math.min(H * 0.095, W * 0.108, 112);
 export function pilotY(s: Ski) {
-  return project(s, s.x, 0).y - skiSize() * 0.67 - s.lift * H * 0.185;
+  return project(s, s.x, 0).y - skiSize() * (0.15 + s.lift * 0.32);
 }
 
 function gear(c: Context, s: Ski) {
-  const tilt = s.vx * 180;
+  const tilt = -s.vx * 185;
   for (const side of [-1, 1]) {
     c.save();
     c.translate(side * 9, 19);
@@ -31,7 +31,7 @@ function gear(c: Context, s: Ski) {
   // Scarf tails flutter behind the carving line.
   const side = s.vx > 0 ? -1 : 1;
   for (let i = 0; i < 12; i++) {
-    const y = 13 + i * 0.83 + Math.sin(i * 0.8 + (reducedMotion.matches ? 0 : s.frame * 0.28)) * 2.4;
+    const y = 11 - i * 1.9 + Math.sin(i * 0.8 + (reducedMotion.matches ? 0 : s.frame * 0.28)) * 2.4;
     rect(c, ink, (9 + i * 1.65) * side, y, 5, 8);
     rect(c, i % 4 ? red : gold, (9 + i * 1.65) * side, y + 1, 4, 5);
   }
@@ -62,7 +62,28 @@ export function drawSkier(c: Context, s: Ski, p: Player, immune: number) {
     size = skiSize(),
     y = pilotY(s);
   c.save();
-  c.translate(at.x, at.y);
+  // Two tracks follow the actual path. Break both lines while airborne.
+  if (!reducedMotion.matches) {
+    c.strokeStyle = "#508fbd80";
+    c.lineWidth = Math.max(2, size / 22);
+    c.beginPath();
+    for (const side of [-1, 1]) {
+      let start = true;
+      for (const mark of s.tracks) {
+        if (mark.air) {
+          start = true;
+          continue;
+        }
+        const pos = project(s, mark.x, mark.at - s.distance);
+        const x = pos.x + side * size * 0.24;
+        if (start) c.moveTo(x, pos.y);
+        else c.lineTo(x, pos.y);
+        start = false;
+      }
+    }
+    c.stroke();
+  }
+  c.translate(at.x, at.y + size * 0.38);
   c.scale(size / 36, size / 36);
   for (let i = -2; i <= 2; i++) {
     const r = (23 - i * i * 2) * (1 - s.lift * 0.35);
@@ -73,7 +94,7 @@ export function drawSkier(c: Context, s: Ski, p: Player, immune: number) {
       const age = ((s.frame * 2 + i * 11) % 37) / 37,
         side = i % 2 ? 1 : -1;
       const x = (10 + age * (7 + (i % 14))) * side - s.vx * age * 435;
-      const h = age * (8 + (i % 9)) * s.speed;
+      const h = -age * (28 + (i % 14)) * s.speed;
       rect(c, i % 4 ? "#fff" : "#86c4f4", x, h - 3 + Math.sin(i) * 5, 2 + (i % 3), 2 + (i % 4));
     }
   }
@@ -81,11 +102,12 @@ export function drawSkier(c: Context, s: Ski, p: Player, immune: number) {
   c.save();
   c.translate(at.x, y);
   const turn = s.spin ? Math.sign(s.spin) * (1 - s.air / Math.abs(s.spin)) * Math.PI * 2 : 0;
-  if (!reducedMotion.matches) c.rotate(turn + s.vx * 6);
+  if (!reducedMotion.matches) c.rotate(turn - s.vx * 9);
+  const lift = 1 + s.lift * 0.23;
+  c.scale(lift, lift);
   c.scale(size / 36, size / 36);
   if (immune && immune % 10 < 5) c.globalAlpha = 0.58;
   gear(c, s);
-  if (s.reverse) c.scale(-1, 1);
   if (p.firing || immune) glow(c, immune ? "#53eeffbb" : "#ff154faf", 0, 0, 28);
   c.drawImage(p.image, -18, -18, 36, 36);
   goggles(c, p.firing);

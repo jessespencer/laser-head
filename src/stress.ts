@@ -110,7 +110,7 @@ function flood(sim: Sim, tick: number) {
 }
 
 // Ski the course using the same keys as a player. Target stars, ramps and
-// the right-hand chute at each fork. In the chase turn back to line up shots.
+// the right-hand chute at each fork. Keep firing downhill through the Yeti encounter.
 function skiPilot(sim: Sim, input: SimInput) {
   const s = sim.ski;
   const keys = input.keys;
@@ -118,7 +118,7 @@ function skiPilot(sim: Sim, input: SimInput) {
   keys.add(" ");
   const gate = s.gates.find(g => g.kind === "fork" || g.kind === "star" || g.kind === "ramp");
   let goal = 0;
-  if (s.reverse) goal = s.bossX;
+  if (s.stage === 4) goal = s.bossX;
   else if (gate) {
     if (gate.at - s.distance > 135) keys.add("w");
     else if (gate.kind === "fork") keys.add("s");
@@ -132,7 +132,7 @@ function skiPilot(sim: Sim, input: SimInput) {
     if (Math.abs(error) > 0.018) keys.add(error > 0 ? "d" : "a");
   }
   input.bombRequested = bombReady(sim) &&
-    (s.reverse || s.units.some(u => u.z > 0 && u.z < 48 && Math.abs(u.x - s.x) < 0.3));
+    (s.stage === 4 || s.units.some(u => u.z > 0 && u.z < 48 && Math.abs(u.x - s.x) < 0.3));
 }
 
 /** Everything a scene does to a run before a tick: keep it alive, crowd the
@@ -216,7 +216,7 @@ function sample(hash: number, sim: Sim): number {
   if (sim.sector === 5) {
     const s = sim.ski;
     for (const n of [s.distance, s.x, s.vx, s.speed, s.air, s.tricks, s.stars, +s.hard, s.bossHp, s.bossX,
-      +s.reverse, s.finish, s.bomb, sim.bombCharge]) hash = fnv1a(hash, n);
+      s.bossFrame, s.finish, s.bomb, sim.bombCharge]) hash = fnv1a(hash, n);
     for (const u of s.units) {
       hash = fnv1a(hash, u.x);
       hash = fnv1a(hash, u.z);

@@ -83,13 +83,14 @@ test("a snowbomb can weaken the Yeti but the last hit requires a laser", () => {
   const s = sim.ski;
   s.distance = PURSUIT;
   s.bossHp = 4;
-  for (let i = 0; i < 60; i++) stepSim(sim, input());
-  assert.ok(s.reverse);
+  for (let i = 0; i < 15; i++) stepSim(sim, input());
+  assert.equal(s.stage, 4);
   stepSim(sim, { ...input(), bombRequested: true });
   assert.equal(s.bossHp, 1);
   assert.equal(sim.bombCharge, 0);
   assert.equal(sim.stageCleared, false);
-  for (let i = 0; i < 12; i++) stepSim(sim, input(" "));
+  s.x = s.bossX;
+  for (let i = 0; i < 16; i++) stepSim(sim, input(" "));
   assert.equal(s.bossHp, 0);
   assert.equal(sim.stageCleared, false);
   assert.equal(s.gates[0].kind, "kicker");

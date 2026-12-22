@@ -25,7 +25,7 @@ export function board(
 // Put the split on the piste so the choice remains legible when the
 // skier covers a sign. Draw before the obstacles, in world coordinates.
 export function drawSplit(c: Context, s: Ski, z: number) {
-  const top = project(s, 0, z + 95);
+  const top = project(s, 0, z + 58);
   const bottom = project(s, 0, z);
   if (bottom.half < 18) return;
   c.save();
@@ -66,7 +66,7 @@ export function drawGate(c: Context, s: Ski, g: Gate) {
   c.save();
   c.translate(p.x, p.y);
   if (g.kind === "fork") {
-    const y = -Math.min(H * 0.19, W * 0.19) * p.scale;
+    const y = -Math.min(H * 0.065, W * 0.095);
     for (const side of [-1, 1]) {
       const x = side * radius * 0.53;
       rect(c, ink, x - 3, y, 6, -y);
@@ -75,13 +75,14 @@ export function drawGate(c: Context, s: Ski, g: Gate) {
         side < 0 ? "< SCENIC" : "EXPERT >",
         x,
         y,
-        Math.max(8, Math.min(W / 35, H / 28) * p.scale),
+        Math.min(20, W / 39, H / 32),
         side < 0 ? "#49ffb1" : "#ff6334",
         radius * 0.92,
       );
     }
   } else if (g.kind === "tree") {
-    const unit = Math.min(radius / 14, H * 0.006 * p.scale);
+    const unit = Math.min(radius / 15, H * 0.0029);
+    c.translate(0, unit * 14);
     c.scale(unit, unit);
     rect(c, "#5e82b1", -14, -1, 32, 3);
     rect(c, ink, -3, -20, 6, 20);
@@ -98,10 +99,10 @@ export function drawGate(c: Context, s: Ski, g: Gate) {
     rect(c, "#ff3f35", -6, -10, 12, 7);
     rect(c, white, -4, -8, 8, 3);
   } else if (g.kind === "star") {
-    const r = Math.min(W * 0.037, H * 0.046) * p.scale;
+    const r = Math.min(W * 0.026, H * 0.022);
     c.scale(r / 10, r / 10);
-    rect(c, "#7c9bcd", -8, -1, 16, 2);
-    c.translate(0, -16 + Math.sin(g.at + s.frame / 13) * 2);
+    rect(c, "#7c9bcd", -8, 8, 16, 3);
+    c.translate(0, Math.sin(g.at + s.frame / 13) * 2);
     for (let i = -9; i <= 9; i++) {
       const half = 10 - Math.abs(i);
       rect(c, ink, -half, i, 2 * half, 1);
@@ -122,7 +123,8 @@ export function drawGate(c: Context, s: Ski, g: Gate) {
       );
     }
   } else {
-    const height = Math.min(radius * 0.55, p.scale * H * 0.2);
+    const height = Math.min(radius * 0.54, H * 0.077);
+    c.scale(1, -1);
     const color = g.kind === "kicker" ? "#ed3c55" : "#005abd";
     for (let j = 0; j < 18; j++) {
       const r = radius * (1 - j / 55);
