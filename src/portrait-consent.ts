@@ -1,3 +1,4 @@
+import { clearScorePortraits, hasScorePortraits } from "./leaderboard";
 import "./portrait.css";
 
 /** A drop already has a file, but neither path reads it before confirmation. */
@@ -58,4 +59,64 @@ export function bindPortraitConsent(trigger: HTMLElement, onPhoto: (file: File) 
     trigger.classList.remove("drag");
     if (event.dataTransfer?.files[0]) ask(event.dataTransfer.files[0]);
   };
+}
+
+// The locked face belongs to this tab. Score thumbnails live across sessions
+// and can also be removed from the board after the tab has been closed.
+export function bindClearPhotos(board: HTMLDialogElement, refreshBoard: () => Promise<void>, clearFace: () => void) {
+  const faceButton = document.getElementById("clear-photo");
+  const boardButton = board.querySelector<HTMLButtonElement>("#clear-scores-photos")!;
+  boardButton.hidden = !hasScorePortraits();
+  boardButton.onclick = () => ask(true);
+  if (faceButton) faceButton.onclick = () => ask(false);
+
+  function ask(scoresOnly: boolean) {
+    if (scoresOnly) board.close();
+    const dialog = document.createElement("dialog");
+    dialog.className = "portrait-consent";
+    dialog.setAttribute("aria-labelledby", "clear-title");
+    dialog.setAttribute("aria-describedby", "clear-details");
+    dialog.innerHTML = `
+      <h2 id="clear-title">${scoresOnly ? "Clear portraits?" : "Clear photo?"}</h2>
+      <div id="clear-details">
+        <p>${scoresOnly
+          ? "Remove all portraits from this browser’s leaderboard? Names and scores will stay."
+          : "Remove this face and its eye positions from this tab? You can choose the photo again later."}</p>
+        ${!scoresOnly && hasScorePortraits() ? `
+          <label><input type="checkbox">Also clear all portraits from local scores. Keep names and scores.</label>` : ""}
+      </div>
+      <p role="alert"></p>
+      <div class="portrait-actions">
+        <button autofocus>Cancel</button>
+        <button class="danger">${scoresOnly ? "Clear portraits" : "Clear photo"}</button>
+      </div>`;
+    board.after(dialog);
+    const [cancel, confirm] = dialog.querySelectorAll("button");
+    cancel.onclick = () => dialog.close();
+    confirm.onclick = () => {
+      if (scoresOnly || dialog.querySelector("input")?.checked) {
+        if (!clearScorePortraits()) {
+          dialog.querySelector('[role="alert"]')!.textContent = "Couldn’t clear portraits. Check browser storage and try again.";
+          return;
+        }
+      }
+      dialog.close("clear");
+    };
+    dialog.onclose = async () => {
+      dialog.remove();
+      if (scoresOnly) {
+        if (dialog.returnValue === "clear") {
+          boardButton.hidden = true;
+          await refreshBoard();
+        }
+        board.showModal();
+        if (!boardButton.hidden) boardButton.focus();
+      } else if (dialog.returnValue === "clear") {
+        clearFace();
+      } else {
+        faceButton?.focus();
+      }
+    };
+    dialog.showModal();
+  }
 }

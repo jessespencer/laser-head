@@ -57,7 +57,7 @@ export function spriteImage(sprite: HTMLCanvasElement) {
 }
 
 // Only the title uses this strip. Gameplay and score thumbnails keep the clean sprite.
-export function laserPreview(sprite: HTMLCanvasElement, eyes: EyeOffsets) {
+export function laserPreview(sprite: CanvasImageSource, eyes: EyeOffsets) {
   const strip = document.createElement("canvas");
   strip.width = spriteSize * 8;
   strip.height = spriteSize;
@@ -70,7 +70,7 @@ export function laserPreview(sprite: HTMLCanvasElement, eyes: EyeOffsets) {
 }
 
 // The editor shows the peak firing frame so the player can check both beams.
-export function drawLaserFrame(c: CanvasRenderingContext2D, sprite: HTMLCanvasElement, eyes: EyeOffsets, phase = 4) {
+export function drawLaserFrame(c: CanvasRenderingContext2D, sprite: CanvasImageSource, eyes: EyeOffsets, phase = 4) {
   c.save();
   c.beginPath();
   c.rect(0, 0, spriteSize, spriteSize);

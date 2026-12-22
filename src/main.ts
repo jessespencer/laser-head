@@ -1,5 +1,5 @@
 import { extractHead } from "./extract-head";
-import { bindPortraitConsent } from "./portrait-consent";
+import { bindPortraitConsent, bindClearPhotos } from "./portrait-consent";
 import { playtest, startGame } from "./game";
 import { bindLevelPicker } from "./level-select";
 import type { Sim } from "./sim";
@@ -16,7 +16,7 @@ const uploadScreen = document.getElementById("upload-screen")!;
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
 let selectedPilot: Pilot | null = null;
-let uploaded: (Pilot & { preview: string }) | null = null;
+let uploaded: (Pilot & { preview: string; eyeOffsets: EyeOffsets }) | null = null;
 const preview = playtest ? new URLSearchParams(location.search).get("playtest") : null;
 let startingLevel: Sim["sector"] = preview === "aspen" ? 6 : preview === "ski" ? 5 : preview === "train" ? 4 : playtest ? 3 : 1;
 
@@ -111,9 +111,14 @@ function showUploadScreen() {
           </button>
           <button id="drop-zone">
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M3 0h2v3h3v2H5v3H3V5H0V3h3z"/></svg>
-            Use my face
+            ${uploaded ? "New photo" : "Use my face"}
           </button>
-          ${uploaded ? '<button id="swap"></button>' : ""}
+          ${uploaded ? `
+            <div class="face-actions" role="group" aria-label="Saved face">
+              <button id="swap"></button>
+              <button id="edit-eyes">Edit eyes</button>
+              <button id="clear-photo" aria-label="Clear photo" aria-haspopup="dialog">Clear <span>photo</span></button>
+            </div>` : ""}
         </div>
       </div>
       <footer class="keys">
@@ -125,7 +130,10 @@ function showUploadScreen() {
       <dialog id="scores-dialog" aria-labelledby="board-title">
         <h2 id="board-title">Top heads</h2>
         <div id="leaderboard">Play a round to set the first score.</div>
-        <form method="dialog"><button>Back</button></form>
+        <form method="dialog">
+          <button>Back</button>
+          <button type="button" id="clear-scores-photos" aria-haspopup="dialog" hidden>Clear portraits</button>
+        </form>
       </dialog>
       <dialog id="credits" aria-labelledby="credits-title">
         <h2 id="credits-title">Laser Head</h2>
@@ -162,13 +170,24 @@ function showUploadScreen() {
     if (custom) still.removeAttribute("srcset");
     else still.srcset = `${import.meta.env.BASE_URL}default-preview-still.png`;
     pilot.src = custom ? custom.preview : `${import.meta.env.BASE_URL}default-preview-pixel.gif`;
-    if (swap) swap.textContent = custom ? "Use default head" : "Use saved face";
+    if (swap) {
+      swap.setAttribute("aria-label", custom ? "Use default head" : "Use saved face");
+      swap.innerHTML = custom ? "<span>Use</span> default" : "<span>Use</span> saved <span>face</span>";
+    }
   }
   defaultSprite.then((originalPilot) => {
     if (!pilot.isConnected) return;
     select(selectedPilot ?? originalPilot);
     if (swap) swap.onclick = () => select(selectedPilot === originalPilot ? uploaded! : originalPilot);
   });
+
+  if (uploaded) {
+    const saved = uploaded;
+    document.getElementById("edit-eyes")!.onclick = () => {
+      stopTitle();
+      showAlignScreen(saved.image, false, saved.eyeOffsets);
+    };
+  }
 
   const themeButton = document.getElementById("theme")!;
   const sound = document.getElementById("sound")!;
@@ -210,10 +229,19 @@ function showUploadScreen() {
   const board = document.getElementById("leaderboard")!;
   const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
   scores.onclick = () => dialog.showModal();
-  fetchTop().then((entries) => {
+  async function refreshBoard() {
+    const entries = await fetchTop();
     if (!entries.length) return;
     scores.textContent = "Hi score " + String(entries[0].score).padStart(6, "0");
     showBoard(board, entries);
+  }
+  refreshBoard();
+  bindClearPhotos(dialog, refreshBoard, () => {
+    uploaded?.image.removeAttribute("src");
+    uploaded = null;
+    selectedPilot = null;
+    showUploadScreen();
+    document.getElementById("drop-zone")!.focus();
   });
 
   const start = document.getElementById("play-btn")!;
@@ -332,7 +360,7 @@ function handleFile(file: File) {
 
 const PREVIEW_SIZE = 300;
 
-function showAlignScreen(img: HTMLImageElement, manual = false) {
+function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeOffsets) {
   canvas.style.display = "none";
   // Initial scale: fit the smaller dimension to the preview
   const minDim = Math.min(img.width, img.height);
@@ -343,25 +371,28 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
   uploadScreen.innerHTML = `
     <section class="panel portrait-editor">
       <div class="portrait-heading">
-        <h2>Shape your pilot</h2>
+        <h2>${savedEyes ? "Aim your lasers" : "Shape your pilot"}</h2>
         <canvas id="pilot-preview" width="${spriteSize}" height="${spriteSize}" aria-label="Laser preview"></canvas>
       </div>
-      <p>Drag each target onto an eye. Drag the photo to move your head.</p>
-      <div class="portrait-stage">
-        <canvas id="align-canvas" width="300" height="300" tabindex="0" aria-label="Move head with arrow keys"></canvas>
+      <p>Drag each target onto an eye. ${savedEyes ? "Tap a target, then tap where it should fire." : "Drag the photo to move your head."}</p>
+      <div class="portrait-stage${savedEyes ? " fixed-crop" : ""}">
+        <canvas id="align-canvas" width="300" height="300"
+          ${savedEyes ? 'aria-label="Saved face"' : 'tabindex="0" aria-label="Move head with arrow keys"'}></canvas>
         ${["Left", "Right"].map((side) => `
           <button class="icon-button eye-target" aria-label="${side} eye laser" aria-pressed="false" aria-describedby="eye-help">
             <span role="tooltip">${side} eye</span>
           </button>`).join("")}
       </div>
       <span id="eye-help" hidden>Move with arrow keys or select and tap the photo.</span>
-      <label>Zoom <input id="zoom" type="range" min="-100" max="200" value="0"></label>
-      <label>Chin line <input id="chin" type="range" min="65" max="100" value="84"></label>
-      <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
+      <div ${savedEyes ? "hidden" : ""}>
+        <label>Zoom <input id="zoom" type="range" min="-100" max="200" value="0"></label>
+        <label>Chin line <input id="chin" type="range" min="65" max="100" value="84"></label>
+        <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
+      </div>
       <div class="portrait-actions">
-        <button id="lock-in-btn" class="primary">Lock in</button>
+        <button id="lock-in-btn" class="primary">${savedEyes ? "Save" : "Lock in"}</button>
         <button id="reset-crop">Reset</button>
-        <button id="back">Back</button>
+        <button id="back">${savedEyes ? "Cancel" : "Back"}</button>
       </div>
     </section>`;
   const slider = uploadScreen.querySelector<HTMLInputElement>("#zoom")!;
@@ -374,12 +405,12 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
   const pilotCtx = pilot.getContext("2d")!;
   const targets = Array.from(uploadScreen.querySelectorAll<HTMLButtonElement>(".eye-target"));
   const stage = uploadScreen.querySelector<HTMLElement>(".portrait-stage")!;
-  const initialEyes = (): EyeOffsets => [
+  const initialEyes = (): EyeOffsets => savedEyes ? structuredClone(savedEyes) : [
     { x: snap(-0.12), y: snap(0) },
     { x: snap(0.12), y: snap(0) },
   ];
   let eyes = initialEyes();
-  let sprite: HTMLCanvasElement;
+  let sprite: HTMLCanvasElement | HTMLImageElement;
 
   function drawEyes() {
     targets.forEach((target, i) => {
@@ -390,7 +421,8 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
   }
 
   function draw() {
-    sprite = preview();
+    // Reuse the clean locked sprite. A second crop would change its pixels.
+    sprite = savedEyes ? img : preview();
     alignCtx.clearRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
     alignCtx.imageSmoothingEnabled = false;
     alignCtx.drawImage(sprite, 0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
@@ -445,12 +477,13 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
     // The touch areas can overlap. Pick the nearest eye, regardless of stacking order.
     const distance = (i: number) => Math.hypot(px - eyes[i].x, py - eyes[i].y);
     const hit = (event.target as HTMLElement).closest(".eye-target");
-    const index = hit ? (distance(0) < distance(1) ? 0 : 1) : -1;
-    if (index < 0 && selected >= 0) {
-      placeEye(selected, px, py);
+    const nearest = distance(0) < distance(1) ? 0 : 1;
+    if (!hit && (savedEyes || selected >= 0)) {
+      placeEye(selected >= 0 ? selected : nearest, px, py);
       selectEye(-1);
       return;
     }
+    const index = hit ? nearest : -1;
     const handle = targets[index] ?? alignCanvas;
     handle.setPointerCapture(event.pointerId);
     const { x, y } = index === -1
@@ -487,7 +520,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
       if (event.detail === 0) selectEye(selected === index ? -1 : index);
     };
   });
-  alignCanvas.focus({ preventScroll: true });
+  (savedEyes ? targets[0] : alignCanvas).focus({ preventScroll: true });
   draw();
 
   // ── Scroll to zoom ──
@@ -501,15 +534,17 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
     draw();
   }
   slider.oninput = zoom;
-  stage.addEventListener(
-    "wheel",
-    (e) => {
-      e.preventDefault();
-      slider.value = String(Number(slider.value) - Math.sign(e.deltaY) * 10);
-      zoom();
-    },
-    { passive: false },
-  );
+  if (!savedEyes) {
+    stage.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        slider.value = String(Number(slider.value) - Math.sign(e.deltaY) * 10);
+        zoom();
+      },
+      { passive: false },
+    );
+  }
 
   function preview() {
     return portrait(
@@ -532,10 +567,11 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
   };
   document.getElementById("back")!.onclick = () => {
     showUploadScreen();
-    document.getElementById("drop-zone")!.focus();
+    document.getElementById(savedEyes ? "edit-eyes" : "drop-zone")!.focus();
   };
   document.getElementById("lock-in-btn")!.onclick = () => {
-    uploaded = { image: spriteImage(sprite), eyeOffsets: eyes, preview: laserPreview(sprite, eyes) };
+    const image = sprite instanceof HTMLImageElement ? sprite : spriteImage(sprite);
+    uploaded = { image, eyeOffsets: eyes, preview: laserPreview(sprite, eyes) };
     selectedPilot = uploaded;
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
