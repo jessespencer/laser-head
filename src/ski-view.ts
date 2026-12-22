@@ -3,7 +3,7 @@ import type { Sim } from "./sim";
 import { drawHUD } from "./hud";
 import { drawSlope } from "./ski-slope-view";
 import { drawSkier, pilotY, skiSize } from "./ski-pilot-view";
-import { drawGate, board } from "./ski-gates-view";
+import { drawGate, drawSplit, board } from "./ski-gates-view";
 import { drawSkiEnemy } from "./ski-enemies-view";
 import { drawYeti } from "./ski-yeti-view";
 import { visibleGates } from "./ski-course";
@@ -154,7 +154,8 @@ function hud(c: Context, sim: Sim) {
             : "LINE UP AND FIRE";
     else hint = "AVALANCHE   DODGE!";
   } else if (s.air) hint = s.spin ? "360 SPIN" : "LEAN TO SPIN";
-  else if (next?.kind === "fork") hint = "LEFT   SCENIC     /     RIGHT   EXPERT";
+  else if (next?.kind === "fork")
+    hint = s.x > 0 ? "EXPERT   DOUBLE POINTS" : "SCENIC   RIGHT FOR EXPERT";
   else if (next && !hint) hint = "HIT THE RAMP";
   else if (s.frame < 154) hint = touch.matches ? "DRAG TO CARVE + FIRE" : "A/D CARVE    W TUCK    S BRAKE";
   else if (s.frame < 280) hint = touch.matches ? "UP TO TUCK   DOWN TO BRAKE" : "SPACE FIRE    X SNOWBOMB";
@@ -167,6 +168,8 @@ export function drawSki(c: Context, sim: Sim) {
   drawSlope(c, s);
   if (s.reverse) pursuit(c, s);
   const gates = visibleGates(s);
+  const fork = gates.find((gate) => gate.kind === "fork");
+  if (fork) drawSplit(c, s, fork.at - s.distance);
   const units = s.units.slice().sort((a, b) => a.z - b.z);
   while (gates.length || units.length) {
     if (
