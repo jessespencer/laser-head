@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSki, PURSUIT, SECTION, type SkiKind } from "./ski-route.ts";
+import { BRAKE, CRUISE, EXPERT_BOOST, TUCK, createSki, PURSUIT, SECTION, type SkiKind } from "./ski-route.ts";
 import { stepRaiders } from "./ski-raiders.ts";
 
 function ride(speed: number, hard: boolean) {
@@ -8,7 +8,7 @@ function ride(speed: number, hard: boolean) {
   const spawns: SkiKind[] = [];
   s.speed = speed;
   while (s.distance < PURSUIT) {
-    s.distance += speed * (s.hard ? 1.28 : 1);
+    s.distance += speed * (s.hard ? EXPERT_BOOST : 1);
     s.hard = hard && ((s.distance >= 1150 && s.distance < 2010) || (s.distance >= 3120 && s.distance < 3980));
     s.stage = Math.floor(s.distance / SECTION);
     stepRaiders(s);
@@ -20,9 +20,9 @@ function ride(speed: number, hard: boolean) {
 
 test("the same six raiders and their attacks appear at braking and tuck speeds", () => {
   const counts = (speed: number, hard: boolean) => ride(speed, hard).sort();
-  assert.deepEqual(counts(0.55, false), counts(1.55, false));
-  assert.deepEqual(counts(0.55, true), counts(1.55, true));
-  const run = ride(1, false);
+  assert.deepEqual(counts(BRAKE, false), counts(TUCK, false));
+  assert.deepEqual(counts(BRAKE, true), counts(TUCK, true));
+  const run = ride(CRUISE, false);
   for (const kind of [
     "snowboarder",
     "snowman",
@@ -37,12 +37,13 @@ test("the same six raiders and their attacks appear at braking and tuck speeds",
     assert.ok(run.includes(kind), kind);
   }
   assert.equal(run.filter((k) => k === "dynamite").length, 2 * run.filter((k) => k === "goblin").length);
-  assert.ok(ride(1, true).length > run.length);
+  assert.ok(ride(CRUISE, true).length > run.length);
 });
 
 test("snowballs aim when thrown and cannot follow a last-second carve", () => {
   const s = createSki();
   s.distance = 395;
+  s.speed = 1;
   s.x = -0.6;
   for (let i = 0; i < 60; i++) stepRaiders(s);
   const ball = s.units.find((u) => u.kind === "snowball")!;
@@ -58,6 +59,7 @@ test("snowballs aim when thrown and cannot follow a last-second carve", () => {
 test("patrol overtakes from outside the track, commits to a lane and brakes", () => {
   const s = createSki();
   s.distance = 1860;
+  s.speed = 1;
   s.x = 0.1;
   stepRaiders(s);
   const patrol = s.units[0];
@@ -73,19 +75,19 @@ test("patrol overtakes from outside the track, commits to a lane and brakes", ()
 test("the first pack enters within a second and overlapping attacks stay within six visible threats", () => {
   const s = createSki();
   let crowded = 0;
-  for (let tick = 1; tick < PURSUIT; tick++) {
-    s.distance = tick;
-    s.stage = Math.floor(tick / SECTION);
+  for (let tick = 1; tick * CRUISE < PURSUIT; tick++) {
+    s.distance = tick * CRUISE;
+    s.stage = Math.floor(s.distance / SECTION);
     stepRaiders(s);
     const onSlope = s.units.filter((u) => u.z > 0 && u.z <= 230);
     if (tick === 60) {
-      assert.deepEqual(onSlope.map((u) => u.kind), ["snowman", "snowboarder"]);
+      assert.deepEqual(onSlope.map((u) => u.kind), ["snowman", "snowboarder", "snowball"]);
       assert.ok(onSlope[0].x < 0 && onSlope[1].x > 0);
     }
     if (onSlope.length >= 2) crowded++;
     assert.ok(onSlope.length <= 6);
   }
-  assert.ok(crowded > PURSUIT * 0.7);
+  assert.ok(crowded > (PURSUIT / CRUISE) * 0.7);
 });
 
 test("a checkpoint enters its own wave without replaying earlier packs", () => {
@@ -96,7 +98,7 @@ test("a checkpoint enters its own wave without replaying earlier packs", () => {
   ] as const) {
     const s = createSki();
     s.stage = index;
-    s.distance = SECTION * index + 1.55;
+    s.distance = SECTION * index + TUCK;
     stepRaiders(s);
     assert.deepEqual(s.units.map((u) => u.kind), expected);
     assert.ok(s.nextSpawn > s.distance);

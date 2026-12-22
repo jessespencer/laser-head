@@ -3,6 +3,16 @@ import assert from "node:assert/strict";
 import { createSki } from "./ski-route.ts";
 import { buildCourse, skiMotion, chooseLine, launch } from "./ski-course.ts";
 
+test("cruising covers 84 trail units per second and a tuck picks up speed within a quarter second", () => {
+  const s = createSki();
+  for (let i = 0; i < 60; i++) skiMotion(s, 0, 0);
+  assert.ok(Math.abs(s.distance - 84) < 0.001);
+  for (let i = 0; i < 15; i++) skiMotion(s, 0, 1);
+  assert.ok(s.speed > 1.95);
+  for (let i = 0; i < 15; i++) skiMotion(s, 0, -1);
+  assert.ok(s.speed < 0.85);
+});
+
 test("tucking gains distance, snowplowing buys time and carving stays on the trail", () => {
   const a = createSki(),
     b = createSki();

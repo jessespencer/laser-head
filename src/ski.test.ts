@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSim, stepSim, BOMB_CAPACITY } from "./sim.ts";
-import { PURSUIT, project } from "./ski-route.ts";
+import { CRUISE, PURSUIT, project } from "./ski-route.ts";
 import { launch } from "./ski-raiders.ts";
 
 const start = () => createSim({} as HTMLImageElement, 5);
@@ -26,7 +26,7 @@ test("the final jump repeats until the skier fires through the center lane", () 
     s = sim.ski;
   s.distance = PURSUIT;
   s.bossHp = 0;
-  for (let i = 0; i < 300; i++) stepSim(sim, input());
+  for (let i = 0; i < 230; i++) stepSim(sim, input());
   assert.equal(sim.stageCleared, false);
   assert.equal(s.gates[0].kind, "kicker");
   for (let i = 0; i < 200; i++) stepSim(sim, input(" "));
@@ -46,11 +46,11 @@ test("touch fires from a neutral start and a diagonal drag carves and tucks", ()
   const action = { ...input(), target: { x, y } };
   stepSim(sim, action);
   assert.equal(sim.ski.x, 0);
-  assert.equal(sim.ski.speed, 1);
+  assert.equal(sim.ski.speed, CRUISE);
   assert.ok(sim.ski.shots.length);
   action.target = { x: x + 110, y: y - 140 };
   for (let i = 0; i < 12; i++) stepSim(sim, action);
-  assert.ok(sim.ski.x > 0.2 && sim.ski.speed > 1.2);
+  assert.ok(sim.ski.x > 0.2 && sim.ski.speed > 1.8);
   action.target.y = y + 140;
   for (let i = 0; i < 12; i++) stepSim(sim, action);
   assert.ok(sim.ski.speed < 1);

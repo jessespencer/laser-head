@@ -1,4 +1,4 @@
-import { bound, PURSUIT, type Ski, type SkiKind, type SkiUnit } from "./ski-route";
+import { bound, EXPERT_BOOST, PURSUIT, TUCK, type Ski, type SkiKind, type SkiUnit } from "./ski-route";
 
 // Distance cues give braking and tucking the same course. Each fork has a
 // clear approach, followed by optional extra traffic on its shortcut.
@@ -65,9 +65,9 @@ const course: [at: number, ...pack: Entry[]][] = [
 const entryZ = { snowboarder: 245, snowman: 218, patrol: 28, goblin: 238, snowcat: 232, goat: 158 };
 
 function spawn(s: Ski) {
-  // A tuck on an expert shortcut advances by almost two distance units per
-  // tick. Skip older cues on checkpoint jumps, but allow for that overshoot.
-  const index = course.findIndex(([at]) => at >= s.distance - 2);
+  // A full tuck can carry us past a cue in one tick. Keep that cue while
+  // skipping older waves when starting from a playtest checkpoint.
+  const index = course.findIndex(([at]) => at >= s.distance - TUCK * EXPERT_BOOST);
   const cue = course[index];
   if (!cue || cue[0] > s.distance) {
     s.nextSpawn = cue?.[0] ?? PURSUIT;
@@ -109,7 +109,7 @@ function closingSpeed(s: Ski, kind: Missile, scroll: number) {
 
 function move(s: Ski, u: SkiUnit) {
   const z = u.z;
-  const scroll = s.speed * (s.hard ? 1.28 : 1);
+  const scroll = s.speed * (s.hard ? EXPERT_BOOST : 1);
   u.age++;
   switch (u.kind) {
     case "snowboarder": {
