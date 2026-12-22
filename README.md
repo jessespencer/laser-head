@@ -29,7 +29,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 - **Spread fire** — destroy a supply ship and collect its drop to repair one missing heart and fire in three directions for 10 seconds. The timer turns gold for the final two seconds. Another pickup refreshes it.
 - **Smart bomb** — start with one bomb. Launch it ahead of you and let it burst automatically, or press X again for a closer blast. Its expanding circle destroys enemies, cancels shots and damages exposed boss parts. Eight kills recharge it. Boss hits also build charge.
 - **Heart drops** — while hurt, destroy five enemies to uncover a heart, then fly into it to recover one of your eight hearts. Regular drops have a ten-second cooldown. Destroying a boss weapon can also reveal a heart. Weapon cores drop independently.
-- **Arcade soundtrack** — synthesized drums, bass and lead lines respond to combos, sector changes and boss fights. Music and effects have separate switches.
+- **Arcade soundtrack** — the title screen plays a softer version of the Flatirons theme, starting on your first interaction if the browser blocks autoplay. In-game drums, bass and lead lines respond to combos, sector changes and boss fights. Music and effects have separate switches.
 - **Cabinet themes** — cycle System, Light and Dark from the title screen. Theme and audio settings persist locally.
 - **About** — find creator [Jesse Spencer](https://jessespencer.dev/), the portrait model and third-party licenses from the title screen.
 - **Mountain enemies** — dodge fireflies and crystal bats, detonate geode mines, and watch the stone sentinels and crystal golems light up before they fire.
