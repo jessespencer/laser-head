@@ -218,9 +218,9 @@ function showUploadScreen() {
   const start = document.getElementById("play-btn")!;
   function showControls() {
     if (startingLevel === 5) {
-      document.getElementById("move-keys")!.innerHTML = "<kbd>A/D</kbd> Carve <kbd>W/S</kbd> Tuck/Brake";
+      document.getElementById("move-keys")!.innerHTML = "<kbd>A/D</kbd> Carve <kbd>S/W</kbd> Tuck/Brake";
       document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Fire";
-      document.getElementById("touch-help")!.textContent = "Drag to carve and fire · Up to tuck · Down to brake";
+      document.getElementById("touch-help")!.textContent = "Drag to carve and fire · Down to tuck · Up to brake";
       return;
     }
     const train = startingLevel === 4;

@@ -76,7 +76,7 @@ Run `git fetch --tags` before building locally to include recent releases.
 | Spacebar | Hold to fire straight from your eyes in flight. |
 | Arrow keys on rails | Left/right or A/D to brake and accelerate. Down or S to duck. Tap Up to jump or hold for a longer leap. Drag sideways or down on touchscreens. |
 | Spacebar or Whistle on rails | Scare goats and boarders. Hold for a stronger blast. Speed refills steam and a short hop always works. |
-| A / D, W / S on skis | Carve left or right, tuck or brake. Ramps launch automatically. Lean in the air to spin and sail over hazards until you land. On touchscreens drag sideways to carve and fire, or up and down to change speed. |
+| Arrow keys or WASD on skis | Carve with Left/Right or A/D. Hold Down or S to tuck and speed up. Hold Up or W to brake. Ramps launch automatically. Lean in the air to spin and sail over hazards until you land. On touchscreens drag sideways to carve and fire, down to tuck or up to brake. |
 | Spacebar, X on skis | Fire down your lane or trigger an instant snowbomb. Stars, kills and time recharge it. |
 | X | Launch a charged bomb, then optionally press again to detonate early |
 | M / N | Toggle sound effects / music |

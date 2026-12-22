@@ -120,8 +120,8 @@ function skiPilot(sim: Sim, input: SimInput) {
   let goal = 0;
   if (s.stage === 4) goal = s.bossX;
   else if (gate) {
-    if (gate.at - s.distance > 135) keys.add("w");
-    else if (gate.kind === "fork") keys.add("s");
+    if (gate.at - s.distance > 135) keys.add("s");
+    else if (gate.kind === "fork") keys.add("w");
     goal = gate.kind === "fork" ? 0.55 : gate.x;
   }
   // Lean into a spin on takeoff, then allow for momentum when lining up

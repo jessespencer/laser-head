@@ -338,8 +338,8 @@ function pauseGame() {
   openIntermission(`<h2>Paused</h2>
     ${sim.sector === 5 ? `<p>Follow the stars. Go right for expert shortcuts. Lean in the air to spin.</p>
       <p>Red skiers drop dynamite. Dodge the turret’s marked lane or shoot its orange bolt.</p>
-      <p class="keys">A/D carve · W tuck · S brake<br>Space fire · X snowbomb</p>
-      <p class="touch">Drag sideways to carve and fire. Drag up to tuck or down to brake. Tap Bomb to clear the trail.</p>
+      <p class="keys">A/D carve · S/↓ tuck · W/↑ brake<br>Space fire · X snowbomb</p>
+      <p class="touch">Drag sideways to carve and fire. Drag down to tuck or up to brake. Tap Bomb to clear the trail.</p>
       <p>Shoot downhill at the Yeti. Dodge logs and ice spikes, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${sim.sector === 5 ? "" : sim.sector === 4 && !sim.train.detached
