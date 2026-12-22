@@ -1,5 +1,5 @@
 import { drawSki } from "./ski-view";
-import { PURSUIT, SECTION } from "./ski-route";
+import { project, PURSUIT, SECTION } from "./ski-route";
 import { drawTrain } from "./train-view";
 import { HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DEPART, DETACH_DELAY, detach } from "./train";
 import { drawDenverChapter } from "./denver-chapters-view";
@@ -131,8 +131,9 @@ function bindControls() {
     unlockAudio();
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
-    originX = sim.player.x - (e.clientX * CANVAS_W) / innerWidth;
-    originY = (sim.sector === 5 ? CANVAS_H * .84 : sim.player.y) - (e.clientY * CANVAS_H) / innerHeight;
+    const origin = sim.sector === 5 ? project(sim.ski, sim.ski.x, 0) : sim.player;
+    originX = origin.x - (e.clientX * CANVAS_W) / innerWidth;
+    originY = origin.y - (e.clientY * CANVAS_H) / innerHeight;
     steer(e);
     if (sim.sector !== 4 || sim.train.detached) input.fireRequested = true;
   };
