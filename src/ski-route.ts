@@ -4,7 +4,7 @@ export const SECTION = 1350,
   PURSUIT = SECTION * 4,
   SIGHT = 265;
 // Trail distance per 60 Hz tick. A full brake still gives the same slow approach.
-export const CRUISE = 1.4, TUCK = 2.1, BRAKE = 0.55, EXPERT_BOOST = 1.28;
+export const CRUISE = 1.55, TUCK = 2.3, BRAKE = 0.55, EXPERT_BOOST = 1.28;
 export const BOSS_HEALTH = 65,
   YETI_Z = 151;
 export const trails = ["GREEN RUN", "BLUE CRUISER", "BLACK DIAMOND", "TERRAIN PARK", "YETI RUN"];
