@@ -1,3 +1,5 @@
+import { LAKE_REVEAL, SENTINEL_TICK } from "./aspen";
+import { createSentinels } from "./sentinels";
 import { drawAspen } from "./aspen-scenery-view";
 import { drawAspenChapters } from "./aspen-chapters-view";
 import { drawCrystals, drawShards } from "./crystals-view";
@@ -78,6 +80,7 @@ let onRestart: () => void;
 let onUpload: () => void;
 
 export const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
+const aspenPreview = playtest && new URLSearchParams(location.search).get("playtest") === "aspen";
 let runEnded = false; // endGame has started for this run
 
 /** A seeded scene to fly on screen with frame timings instead of a player's
@@ -239,12 +242,28 @@ export function startGame(
 // or earned upgrades can leak into the encounter under test.
 function jumpTo(key: string) {
   const { image, eyeOffsets } = sim.player;
+  const aspen = aspenPreview && /^[1-8]$/.test(key);
   const descent = ["g", "r", "i", "j", "y"].indexOf(key);
   const stop = ["t", "f", "c", "v", "u", "b"].indexOf(key);
-  sim = createSim(image, descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3, eyeOffsets);
+  sim = createSim(image, aspen ? 6 : descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3, eyeOffsets);
   sim.sectorFrame = stop >= 0 ? [0, HILLS, CLIMB, SLIDE, TUNNEL, CHASE][stop]
     : key === "k" || key === "l" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
+  if (aspen) {
+    sim.sectorFrame = [0, 1500, 3000, 4800, LAKE_REVEAL - 1, SENTINEL_TICK - 1,
+      SENTINEL_TICK, SENTINEL_TICK][Number(key) - 1];
+    if (key === "7") {
+      const twins = createSentinels();
+      twins.phase = 3;
+      twins.bodies[0].hp = 0;
+      twins.bodies[1].hp = twins.bodies[1].maxHp = 88;
+      sim.aspen.twins = twins;
+    }
+    if (key === "8") {
+      sim.stageCleared = true;
+      sim.aspen.finish = 1;
+    }
+  }
   if (key === "l") {
     // Join the victory sequence as the station lights come back on.
     sim.boss = createKrampus(CANVAS_W, CANVAS_H);
@@ -294,7 +313,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (sim.state.paused) return;
-  if (playtest && !bench && /^[0-6kltfcvubgrijy]$/.test(key)) {
+  if (playtest && !bench && (/^[0-6kltfcvubgrijy]$/.test(key) || (aspenPreview && /^[78]$/.test(key)))) {
     jumpTo(key);
     return;
   }
@@ -361,7 +380,11 @@ function pauseGame() {
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
-    overlay.insertAdjacentHTML("beforeend", `<p>Playtest · Jump to a checkpoint</p>
+    if (aspenPreview) {
+      const stops = ["Aspen", "Ski hill", "Creek", "Bells", "Lake", "Twins", "Core", "Aurora"];
+      overlay.insertAdjacentHTML("beforeend", "<p>Playtest · Jump to a checkpoint</p>" +
+        stops.map((name, i) => `<button data-jump="${i + 1}">${i + 1} ${name}</button>`).join(" "));
+    } else overlay.insertAdjacentHTML("beforeend", `<p>Playtest · Jump to a checkpoint</p>
       <button data-jump="0">Campaign</button> <button data-jump="1">Denver</button> <button data-jump="k">Krampus</button>
       <button data-jump="l">Fireworks</button>
       <button data-jump="t">Train</button> <button data-jump="v">Avalanche</button> <button data-jump="b">Phantom</button>
