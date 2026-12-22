@@ -849,6 +849,7 @@ export function startNextLevel(sim: Sim) {
   if (sim.sector >= 3) sim.bombCharge = BOMB_CAPACITY;
   if (sim.sector === 4) {
     sim.train = createTrain();
+    sim.train.stationTick = sim.sectorFrame;
     sim.denver = createDenver();
     sim.ornaments = [];
     sim.gifts = [];

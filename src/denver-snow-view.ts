@@ -20,7 +20,7 @@ export function snowfall(c: Context, tick: number, w: number, h: number, midnigh
   const size = depth === 2 ? 4 : depth + 1;
   c.save();
   c.fillStyle = "#dbf9ff";
-  c.globalAlpha = [0.46, 0.65, 0.72][depth];
+  c.globalAlpha *= [0.46, 0.65, 0.72][depth];
   for (let i = 0; i < n; i++) {
     const f = bank[i];
     const y = (f.y * h + t * speed * f.rate) % h;

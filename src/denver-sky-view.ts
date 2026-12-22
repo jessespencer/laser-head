@@ -38,6 +38,17 @@ export function glow(c: Context, color: string, x: number, y: number, r: number)
   c.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
+export function crescent(c: Context, p: Palette, w: number, h: number) {
+  const mx = round(w * 0.29), my = round(h * 0.25);
+  glow(c, "#75c5ff69", mx, my, 70);
+  glow(c, "#8fd8ff70", mx, my, 29);
+  for (let y = -15; y <= 15; y++) {
+    const radius = Math.sqrt(235 - y * y);
+    const edge = Math.max(-radius, Math.sqrt(Math.max(0, 275 - (y + 7) ** 2)) - 8);
+    if (edge < radius) rect(c, p.moon, mx + edge, my + y, round(radius) - round(edge));
+  }
+}
+
 // The Front Range beyond downtown. Work in logical pixels and reuse the
 // finished panorama until either the viewport or the theme changes.
 export function winterSky(p: Palette, w: number, h: number) {
@@ -57,14 +68,7 @@ export function winterSky(p: Palette, w: number, h: number) {
     }
   }
   c.globalAlpha = 1;
-  const mx = round(w * 0.29), my = round(h * 0.25);
-  glow(c, "#75c5ff69", mx, my, 70);
-  glow(c, "#8fd8ff70", mx, my, 29);
-  for (let y = -15; y <= 15; y++) {
-    const radius = Math.sqrt(235 - y * y);
-    const edge = Math.max(-radius, Math.sqrt(Math.max(0, 275 - (y + 7) ** 2)) - 8);
-    if (edge < radius) rect(c, p.moon, mx + edge, my + y, round(radius) - round(edge));
-  }
+  crescent(c, p, w, h);
   for (let i = 0; i < w / 28; i++) {
     const x = fxRandom() * w, y = h * (0.28 + fxRandom() * 0.26);
     for (let j = 0; j < 17; j++) {

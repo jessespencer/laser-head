@@ -1,7 +1,8 @@
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
-import { drawDenver } from "./denver-view";
+import { FINALE_TICKS, KRAMPUS_TICK } from "./sim";
+import { drawDenver, drawSnow } from "./denver-view";
 import { snowfall } from "./denver-snow-view";
-import { glow, rect, layer, type Context } from "./denver-sky-view";
+import { crescent, dark, light as day, glow, rect, layer, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
 import { mulberry32 } from "./rng";
 import { scale, platformY, track, upperRail, CHASE, gapWidth, railDistance, clamp, mix, HILLS, CLIMB, SLIDE, TUNNEL, type Train } from "./train";
@@ -115,7 +116,7 @@ function landscape(light: boolean) {
 // Compose the scrolling sheets on their native pixel grid. Scale the opaque
 // result once, instead of blending five window-sized layers on every frame.
 let panorama: Context | undefined;
-function outdoors(screen: Context, t: Train, f: number, d: number) {
+function outdoors(screen: Context, t: Train, f: number, d: number, tick: number) {
   const light = document.documentElement.dataset.theme === "light";
   if (!sheets || sheets.light !== light) sheets = landscape(light);
   const a = sheets, dawn = t.finish > 0;
@@ -127,16 +128,26 @@ function outdoors(screen: Context, t: Train, f: number, d: number) {
     for (let x = -Math.floor(mod(d * speed, sheet.width)); x < w; x += sheet.width) c.drawImage(sheet, x, y);
   }
   tile(dawn ? a.dawn : a.sky, 0);
-  const mx = w * 0.71, my = dawn ? 99 : 74;
-  glow(c, dawn ? "#ffcf99ac" : "#86d7ff88", mx, my, 67);
-  for (let k = -17; k <= 17; k++) {
-    const r = Math.round(Math.sqrt(300 - k * k));
-    rect(c, dawn ? "#fff7ce" : "#dffbff", mx - r, my + k, r * 2);
-    if (!dawn && k % 5 === 0) rect(c, "#bde5ff", mx - r + 1, my + k, r * 0.6, 2);
+  if (dawn) {
+    const mx = w * 0.71, my = 99;
+    glow(c, "#ffcf99ac", mx, my, 67);
+    for (let k = -17; k <= 17; k++) {
+      const r = Math.round(Math.sqrt(300 - k * k));
+      rect(c, "#fff7ce", mx - r, my + k, r * 2);
+    }
+  } else {
+    // Match Denver's crescent, including the smaller grid on portrait phones.
+    const grid = Math.min(4, unit, W / 250) / unit;
+    c.save();
+    c.scale(grid, grid);
+    crescent(c, light ? day : dark, Math.round(w / grid), Math.round(320 / grid));
+    c.restore();
   }
   const rise = dawn ? 0 : clamp((CLIMB - f) / (CLIMB - HILLS));
-  tile(a.peaks, 0.016, Math.floor(25 * rise));
-  tile(a.crags, 0.042, Math.floor(38 * rise));
+  const distance = clamp(t.distance / 780);
+  const approach = reducedMotion.matches ? 0 : Math.round(74 * clamp(1 - distance * 2));
+  tile(a.peaks, 0.016, Math.floor(25 * rise) + approach);
+  tile(a.crags, 0.042, Math.floor(38 * rise) + approach);
   tile(a.woods, 0.09);
   if (dawn) {
     for (let i = 0; i < 2; i++) {
@@ -153,23 +164,32 @@ function outdoors(screen: Context, t: Train, f: number, d: number) {
     }
   }
   tile(dawn ? a.park : a.cabins, 0.21, 5);
-  // On narrow screens Denver uses a finer grid to fit the station sign.
-  // Keep the lettering at that resolution during the opening handoff.
-  const station = f < 345;
-  const narrow = w < 250;
-  if (station && !narrow) departure(c, f, unit);
   screen.drawImage(c.canvas, 0, 0, c.canvas.width * unit, H);
-  snowfall(screen, f, W, H, f > SLIDE && !dawn, 0);
-  if (station && narrow) departure(screen, f, 1);
+  const time = (t.stationTick || KRAMPUS_TICK) + tick;
+  if (distance < 1 && !dawn) {
+    const tilt = reducedMotion.matches ? 0 : boarding(t);
+    // Carry snow, lights and the remaining fireworks forward from the exact
+    // Denver frame the player left. A direct level start has no fireworks.
+    const finale = t.stationTick ? 1 + tick / FINALE_TICKS : 0;
+    drawDenver(screen, time, W, H, !!t.stationTick, finale, { distance, tilt });
+    screen.save();
+    screen.globalAlpha = 1 - distance;
+    drawSnow(screen, time, W, H, !!t.stationTick);
+    screen.restore();
+  }
+  screen.save();
+  screen.globalAlpha = distance;
+  snowfall(screen, time, W, H, f > SLIDE && !dawn, 0);
+  screen.restore();
 }
 
-function departure(c: Context, f: number, unit: number) {
-  c.save();
-  c.imageSmoothingEnabled = false;
-  c.scale(1 / unit, 1 / unit);
-  c.translate(-W * clamp((f - 135) / 210), -H * (W < H ? 0.18 : 0.06));
-  drawDenver(c, 5400 + f, W, H, false, 0);
-  c.restore();
+export function boarding(t: Train) {
+  const u = clamp(t.route / 72);
+  return u * u * (3 - 2 * u);
+}
+
+export function platformOffset(t: Train) {
+  return reducedMotion.matches ? 0 : (1 - boarding(t)) * (H * 0.28 + 174 * scale());
 }
 
 function tunnel(c: Context, d: number) {
@@ -302,7 +322,8 @@ function rails(c: Context, t: Train, d: number, bridge: boolean) {
   c.restore();
 }
 
-export function landscapeView(c: Context, t: Train, f: number) {
+export function landscapeView(c: Context, t: Train, tick: number) {
+  const f = Math.floor(t.route);
   const reduced = reducedMotion.matches;
   const d = reduced ? 0 : t.distance;
   const inside = f >= TUNNEL && t.finish < 148;
@@ -310,7 +331,7 @@ export function landscapeView(c: Context, t: Train, f: number) {
     tunnel(c, d);
     viaduct(c, t, d);
   } else {
-    outdoors(c, t, f, d);
+    outdoors(c, t, f, d, tick);
     if (f >= SLIDE && !t.finish) avalanche(c, t, reduced ? SLIDE + 145 : f);
     if (f > TUNNEL - 170 && !t.finish) {
       const x = mix(W, 0, (f - TUNNEL + 170) / 170);
@@ -322,7 +343,10 @@ export function landscapeView(c: Context, t: Train, f: number) {
       c.restore();
     }
   }
+  c.save();
+  c.translate(0, platformOffset(t));
   rails(c, t, d, f >= CLIMB && f < SLIDE);
+  c.restore();
   if (t.finish > 148) {
     const s = scale(), y = platformY();
     const x = mix(W + 15, W * 0.58, 1 - (1 - clamp((t.finish - 150) / 151)) ** 2);

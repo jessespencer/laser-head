@@ -1,4 +1,5 @@
 import { CANVAS_W as W } from "./types";
+import { platformOffset, boarding } from "./train-landscape-view";
 import { drawPlayer } from "./player-view";
 import { rect, glow, layer, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
@@ -215,6 +216,8 @@ export function drawEngines(c: Context, sim: Sim) {
       }
     }
   }
+  c.save();
+  c.translate(0, platformOffset(t));
   // Articulated couplers stretch between the changing heights of the coaches.
   let frontX = x - 34 * s,
     frontY = y - 19 * s;
@@ -248,8 +251,12 @@ export function drawEngines(c: Context, sim: Sim) {
   c.scale(s, s);
   engine(c, t, f);
   c.restore();
+  c.restore();
   if (sim.damageImmunity && f > 130 && f % 8 < 4) glow(c, "#75ebffaa", p.x, p.y, p.width);
+  c.save();
+  c.globalAlpha *= Math.min(1, boarding(t) * 3);
   drawPlayer(c, sim);
+  c.restore();
   if (t.finish > 292) {
     const u = p.width / 30;
     c.save();

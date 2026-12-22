@@ -151,16 +151,17 @@ export function makeBlock(index: number) {
 }
 
 export function steam(c: Context, block: ReturnType<typeof makeBlock>, tick: number) {
+  const opacity = c.globalAlpha;
   for (const { x, y } of block.chimneys) {
     for (let i = 0; i < 6; i++) {
       const age = (tick + i * 18 + x) % 108 / 108;
       const radius = 2 + round(age * 5);
       const drift = age * (18 + 9 * Math.sin(tick * 0.04 + x + i));
-      c.globalAlpha = (1 - age) * 0.22;
+      c.globalAlpha = opacity * (1 - age) * 0.22;
       rect(c, "#dbcdf4", x - drift - radius, y - 4 - age * 28, radius * 2, radius + 1);
     }
   }
-  c.globalAlpha = 1;
+  c.globalAlpha = opacity;
 }
 
 // Pixel sign lettering at architectural scale, independent of font loading.

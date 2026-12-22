@@ -8,7 +8,7 @@ import { drawHolidayBursts } from "./holiday-burst-view";
 import { drawBarrage } from "./barrage-view";
 import { drawDenverUnits } from "./denver-units-view";
 import { drawKrampus } from "./krampus-view";
-import { krampusPhase } from "./krampus";
+import { createKrampus, krampusPhase } from "./krampus";
 import { drawGifts } from "./gifts-view";
 import { drawDetonator, drawHealthDrop } from "./ordnance-view";
 import { refineryChapter } from "./refinery";
@@ -238,8 +238,16 @@ function jumpTo(key: string) {
   const stop = ["t", "f", "c", "v", "u", "b"].indexOf(key);
   sim = createSim(image, descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3, image.dataset.pilot === "default");
   sim.sectorFrame = stop >= 0 ? [0, HILLS, CLIMB, SLIDE, TUNNEL, CHASE][stop]
-    : key === "k" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
+    : key === "k" || key === "l" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
+  if (key === "l") {
+    // Join the victory sequence as the station lights come back on.
+    sim.boss = createKrampus(CANVAS_W, CANVAS_H);
+    for (const part of sim.boss.parts) part.hp = 0;
+    sim.boss.dead = sim.stageCleared = true;
+    sim.boss.deathTicks = FINALE_TICKS - 3 * 60;
+    sim.sectorFrame += sim.boss.deathTicks;
+  }
   if (descent >= 0) {
     sim.sectorFrame = sim.ski.distance = Math.min(PURSUIT, descent * SECTION);
     sim.ski.nextSpawn = sim.ski.distance;
@@ -281,7 +289,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (sim.state.paused) return;
-  if (playtest && !bench && /^[0-6ktfcvubgrijy]$/.test(key)) {
+  if (playtest && !bench && /^[0-6kltfcvubgrijy]$/.test(key)) {
     jumpTo(key);
     return;
   }
@@ -345,6 +353,7 @@ function pauseGame() {
   if (playtest && !bench) {
     overlay.insertAdjacentHTML("beforeend", `<p>Playtest · Jump to a checkpoint</p>
       <button data-jump="0">Campaign</button> <button data-jump="1">Denver</button> <button data-jump="k">Krampus</button>
+      <button data-jump="l">Fireworks</button>
       <button data-jump="t">Train</button> <button data-jump="v">Avalanche</button> <button data-jump="b">Phantom</button>
       <button data-jump="g">Green</button> <button data-jump="r">Blue</button>
       <button data-jump="i">Black</button> <button data-jump="j">Park</button> <button data-jump="y">Yeti</button>`);
