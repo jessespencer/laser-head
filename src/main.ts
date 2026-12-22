@@ -6,7 +6,7 @@ import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
 import { fetchTop } from "./leaderboard";
-import { drawTitleSky } from "./flatirons-view";
+import { drawTitleSky, reducedMotion } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
 import { portrait, spriteImage, spriteSize } from "./avatar-view";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
@@ -56,6 +56,27 @@ function syncTitleMusic() {
 document.addEventListener("visibilitychange", syncTitleMusic);
 uploadScreen.addEventListener("click", syncTitleMusic);
 
+let titleTimer: number;
+let paintTitle: ((t: number) => void) | null = null;
+
+function syncTitleAnimation() {
+  clearInterval(titleTimer);
+  if (!paintTitle || document.hidden) return;
+  paintTitle(0);
+  if (!reducedMotion.matches) {
+    const start = performance.now();
+    titleTimer = window.setInterval(() => paintTitle?.((performance.now() - start) / 1000), 1000 / 12);
+  }
+}
+document.addEventListener("visibilitychange", syncTitleAnimation);
+reducedMotion.addEventListener("change", syncTitleAnimation);
+
+function stopTitle() {
+  paintTitle = null;
+  clearInterval(titleTimer);
+  titleMusic(false);
+}
+
 function showUploadScreen() {
   canvas.style.display = "none";
   uploadScreen.style.display = "grid";
@@ -76,10 +97,6 @@ function showUploadScreen() {
       </header>
       <div class="stage">
         <h1 class="scene" aria-label="Laser Head">
-          <picture>
-            <source media="(prefers-reduced-motion: reduce)">
-            <img class="pilot" alt="Selected pilot">
-          </picture>
           <canvas id="logo" aria-hidden="true"></canvas>
         </h1>
         ${levelPicker(startingLevel)}
@@ -120,21 +137,24 @@ function showUploadScreen() {
       </dialog>
     </section>`;
 
-  drawTitleSky(document.querySelector(".backdrop")!);
-  drawMarquee(document.querySelector("#logo")!);
-  const pilot = document.querySelector<HTMLImageElement>(".pilot")!;
-  const still = document.querySelector<HTMLSourceElement>(".scene source")!;
+  const sky = drawTitleSky(document.querySelector(".backdrop")!);
+  const logo = document.querySelector<HTMLCanvasElement>("#logo")!;
+  const marquee = drawMarquee(logo);
   const swap = document.getElementById("swap");
+  paintTitle = (t) => {
+    sky(t);
+    marquee(t, loadedImage === userUploadedImage ? userUploadedImage : null);
+  };
+  syncTitleAnimation();
+
   function select(image: HTMLImageElement) {
     loadedImage = image;
     const custom = image === userUploadedImage;
-    if (custom) still.removeAttribute("srcset");
-    else still.srcset = original.src;
-    pilot.src = custom ? image.src : `${import.meta.env.BASE_URL}default-preview.gif`;
+    marquee(0, custom ? image : null);
     if (swap) swap.textContent = custom ? "Use default head" : "Use saved face";
   }
   defaultSprite.then((img) => {
-    if (!pilot.isConnected) return;
+    if (!logo.isConnected) return;
     select(loadedImage ?? img);
     if (swap) swap.onclick = () => select(loadedImage === img ? userUploadedImage! : img);
   });
@@ -238,7 +258,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 function handleFile(file: File) {
-  titleMusic(false);
+  stopTitle();
   uploadScreen.innerHTML = `
     <section class="panel">
       <p role="status" id="photo-status">Reading photo…</p>
@@ -450,8 +470,11 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
     showUploadScreen();
     document.getElementById("drop-zone")!.focus();
   };
-  document.getElementById("lock-in-btn")!.onclick = () => {
-    userUploadedImage = loadedImage = spriteImage(pilot);
+  document.getElementById("lock-in-btn")!.onclick = async () => {
+    const image = spriteImage(pilot);
+    await image.decode();
+    if (!pilot.isConnected) return;
+    userUploadedImage = loadedImage = image;
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
   };
@@ -459,7 +482,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
 
 function launchGame() {
   if (!loadedImage) return;
-  titleMusic(false);
+  stopTitle();
   uploadScreen.style.display = "none";
   canvas.style.display = "block";
 
