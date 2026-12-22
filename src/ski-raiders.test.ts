@@ -1,0 +1,70 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createSki, PURSUIT, SECTION, type SkiKind } from "./ski-route.ts";
+import { stepRaiders } from "./ski-raiders.ts";
+
+function ride(speed: number, hard: boolean) {
+  const s = createSki();
+  const spawns: SkiKind[] = [];
+  s.speed = speed;
+  while (s.distance < PURSUIT) {
+    s.distance += speed * (s.hard ? 1.28 : 1);
+    s.hard = hard && ((s.distance >= 1150 && s.distance < 2010) || (s.distance >= 3120 && s.distance < 3980));
+    s.stage = Math.floor(s.distance / SECTION);
+    stepRaiders(s);
+    for (const u of s.units) if (u.age === 1) spawns.push(u.kind);
+  }
+  return spawns;
+}
+
+test("the same six raiders and their attacks appear at braking and tuck speeds", () => {
+  const counts = (speed: number, hard: boolean) => ride(speed, hard).sort();
+  assert.deepEqual(counts(0.55, false), counts(1.55, false));
+  assert.deepEqual(counts(0.55, true), counts(1.55, true));
+  const run = ride(1, false);
+  for (const kind of [
+    "snowboarder",
+    "snowman",
+    "patrol",
+    "goblin",
+    "snowcat",
+    "goat",
+    "dynamite",
+    "wall",
+    "snowball",
+  ] as const) {
+    assert.ok(run.includes(kind), kind);
+  }
+  assert.equal(run.filter((k) => k === "dynamite").length, 2 * run.filter((k) => k === "goblin").length);
+  assert.ok(ride(1, true).length > run.length);
+});
+
+test("snowballs aim when thrown and cannot follow a last-second carve", () => {
+  const s = createSki();
+  s.distance = 395;
+  s.x = -0.6;
+  for (let i = 0; i < 105; i++) stepRaiders(s);
+  const ball = s.units.find((u) => u.kind === "snowball")!;
+  assert.ok(ball);
+  s.x = 0.9;
+  for (let i = 0; i < 80; i++) stepRaiders(s);
+  assert.equal(ball.x, -0.6);
+  assert.ok(ball.z > 0 && ball.z < 32);
+  for (let i = 0; i < 130; i++) stepRaiders(s);
+  assert.equal(s.units.length, 0);
+});
+
+test("patrol overtakes from outside the track, commits to a lane and brakes", () => {
+  const s = createSki();
+  s.distance = 1860;
+  s.x = 0.1;
+  stepRaiders(s);
+  const patrol = s.units[0];
+  assert.equal(patrol.kind, "patrol");
+  assert.ok(patrol.x < -1 && patrol.z > 0);
+  for (let i = 1; i < 72; i++) stepRaiders(s);
+  assert.ok(patrol.z > 100);
+  s.x = -0.9;
+  for (let i = 0; i < 119; i++) stepRaiders(s);
+  assert.ok(patrol.z < 5 && Math.abs(patrol.x - 0.1) < 0.01);
+});
