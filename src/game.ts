@@ -1,3 +1,8 @@
+import { drawAspen } from "./aspen-scenery-view";
+import { drawAspenChapters } from "./aspen-chapters-view";
+import { drawCrystals, drawShards } from "./crystals-view";
+import { drawAspenEnemies } from "./aspen-enemies-view";
+import { drawSentinels } from "./sentinels-view";
 import { drawSki } from "./ski-view";
 import { project, PURSUIT, SECTION } from "./ski-route";
 import { drawTrain } from "./train-view";
@@ -347,6 +352,8 @@ function pauseGame() {
         <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Space to whistle</p>
         <p class="touch">Drag sideways to change speed or down to duck.</p>
         <p>You launch automatically in Moffat Tunnel. Hold Space to fire.</p>`
+      : sim.sector === 6
+      ? "<p>Shatter linked crystals to clear shots and destroy nearby enemies. The surviving Sentinel inherits its twin’s weapon.</p>"
       : sim.sector === 3
       ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Green gifts give 10s of spread fire.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
@@ -446,8 +453,10 @@ async function endGame() {
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
-  const title = stageCleared ? (sim.sector === 5 ? "Yeti down!" : "Winter Park!") : collision ? "Collision!" : "Game over";
-  const stats = sim.sector === 5
+  const title = stageCleared ? (sim.sector === 6 ? "Sector 06 cleared" : "Yeti down!") : collision ? "Collision!" : "Game over";
+  const stats = sim.sector === 6
+    ? `<p>${sim.aspen.shattered} crystals · Longest cascade ${sim.aspen.bestCascade}</p>`
+    : sim.sector === 5
     ? `<p>${sim.ski.tricks} tricks · ${sim.ski.stars} stars</p>`
     : sim.sector === 4
     ? `<p>${sim.train.cars.filter(c => c.hp).length}/3 cars ${stageCleared ? "saved" : "remaining"}${stageCleared ? " · +" + sim.train.bonus + " arrival bonus" : ""}</p>`
@@ -559,9 +568,11 @@ function loop(now: number) {
     jump.hidden = whistle.hidden = !train || sim.train.detached || sim.stageCleared;
     jump.disabled = whistle.disabled = sim.train.route < DEPART;
     if (train && sim.train.detached && pointer !== undefined && !input.target) releaseSteering();
-    if (train || sim.sector === 5) controls.hidden = sim.stageCleared;
+    if (train || sim.sector >= 5) controls.hidden = sim.stageCleared;
     if (!sim.stageCleared || restored)
-      scoreMusic(sim.sector, !!sim.boss || !!sim.train.phase || sim.ski.stage === 4, state.multiplier, restored);
+      scoreMusic(sim.sector === 6 ? 1 : sim.sector,
+        !!sim.boss || !!sim.train.phase || sim.ski.stage === 4 || sim.aspen.twins?.phase === 3,
+        state.multiplier, restored);
     const disabled = !bombReady(sim);
     const label = sim.bomb?.fuse ? "Burst" : "Bomb";
     if (bomb.textContent !== label) bomb.textContent = label;
@@ -639,8 +650,10 @@ function renderGame() {
   const defeat = sector === 1 && boss?.dead ? boss.deathTicks / BOSS_DEATH_TICKS : 0;
   const blast = sim.waitingForNextLevel ? 1 : transition > 0 ? 1 - transition / TRANSITION_TICKS : 0;
   const midnight = sector === 3 && !!boss && krampusPhase(boss) === 3;
-  const finale = sector === 3 && boss?.dead ? boss.deathTicks / FINALE_TICKS : 0;
-  if (sector === 3) {
+  const finale = sector === 6 ? sim.aspen.finish / FINALE_TICKS
+    : sector === 3 && boss?.dead ? boss.deathTicks / FINALE_TICKS : 0;
+  if (sector === 6) drawAspen(ctx, sectorFrame, finale);
+  else if (sector === 3) {
     drawDenver(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight, finale);
     drawSnow(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight);
   } else if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H);
@@ -658,6 +671,12 @@ function renderGame() {
   ctx.restore();
   if (!finale) drawHUD(ctx, sim);
   ctx.translate(shake.x, shake.y);
+  if (sector === 6) {
+    drawAspenEnemies(ctx, sim.aspen.units, sectorFrame);
+    if (sim.aspen.twins) drawSentinels(ctx, sim.aspen.twins);
+    drawCrystals(ctx, sim.aspen.crystals, sectorFrame);
+    if (finale) ctx.globalAlpha = Math.max(0, 1 - finale * 5);
+  }
   if (sector === 2) drawFacilities(ctx, refinery);
   if (sector === 3) {
     if (boss) drawKrampus(ctx, boss);
@@ -684,6 +703,7 @@ function renderGame() {
   drawPowerUp(ctx, state.frame);
   if (finale) ctx.globalAlpha = 1;
   drawParticles(ctx);
+  if (sector === 6) drawShards(ctx, sim.aspen.bursts);
   drawBlastRings(ctx);
   drawHealthDrop(ctx, sim);
   if (sim.gifts.length) drawGifts(ctx, sim.gifts, CANVAS_W);
@@ -708,6 +728,7 @@ function renderGame() {
     );
   }
   ctx.restore();
+  if (sector === 6) drawAspenChapters(ctx, sim);
   if (sector === 3 && (!boss || finale)) drawDenverChapter(ctx, sectorFrame, CANVAS_W, CANVAS_H, finale);
   if (sector === 2 && !boss) {
     ctx.save();
