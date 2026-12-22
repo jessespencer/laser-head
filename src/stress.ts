@@ -128,7 +128,7 @@ function skiPilot(sim: Sim, input: SimInput) {
   // the next landing. Keep the final airborne volley centered.
   if (s.air && s.bossHp && !s.spin) keys.add(s.x < 0 ? "d" : "a");
   else {
-    const error = goal - (s.x + s.vx * (s.air ? 8 : 4));
+    const error = goal - (s.x + s.vx * (s.air ? 8 : 1.8));
     if (Math.abs(error) > 0.018) keys.add(error > 0 ? "d" : "a");
   }
   input.bombRequested = bombReady(sim) &&

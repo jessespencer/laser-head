@@ -11,19 +11,28 @@ export function buildCourse() {
   const coins = (at: number, x: number, n = 3) => {
     for (let j = 0; j < n; j++) add("star", at + j * 31, x, 0.2);
   };
-  coins(180, 0);
+  // Lead into the first turn, then back across the slope to the ramp.
+  for (const [i, x] of [0, -0.19, -0.38, -0.48, -0.31, -0.12].entries()) {
+    add("star", 109 + i * 38, x, 0.2);
+  }
+  tree(265, 0.51);
   ramp(385, 0);
+  tree(545, -0.85);
   tree(600, -0.52);
+  coins(572, 0.39, 2);
   tree(790, 0.26);
   coins(774, -0.42);
   ramp(975, -0.28);
   for (const fork of [1150, 3120]) add("fork", fork, 0, 1);
+  tree(1380, 0.84);
   tree(1440, 0.45);
   tree(1650, -0.2);
   coins(1640, 0.5);
   ramp(1840, 0.38);
   for (let i = 0; i < 5; i++) add("mogul", 2060 + 95 * i, i % 2 ? 0.52 : -0.22, 0.25);
+  tree(2370, 0.83);
   tree(2580, 0.28);
+  coins(2540, -0.42, 2);
   tree(2750, -0.6);
   tree(2750, 0.65);
   ramp(2900, 0);
@@ -54,8 +63,11 @@ export function skiMotion(s: Ski, steer: number, throttle: number) {
   const target = s.stumble ? 0.58 : throttle < 0 ? 1 + throttle * 0.45 : 1 + throttle * 0.55;
   if (s.stumble) s.stumble--;
   s.speed += (target - s.speed) * 0.075;
-  const turning = s.air ? 0.024 : 0.032;
-  s.vx += (steer * turning - s.vx) * (s.air ? 0.105 : 0.2);
+  // Edge into the snow on release or reversal. Keep the longer airborne drift.
+  const turning = s.air ? 0.024 : 0.03;
+  const edging = !steer || steer * s.vx < 0;
+  const response = s.air ? 0.105 : edging ? 0.36 : 0.22;
+  s.vx += (steer * turning - s.vx) * response;
   s.x = bound(s.x + s.vx);
   if (Math.abs(s.x) === 1) s.vx = 0;
   s.distance += s.speed * (s.hard ? 1.28 : 1);
