@@ -35,4 +35,7 @@ test("the final jump repeats until the skier fires through the center lane", () 
   for (let i = 0; i < 300 && !sim.state.gameOver; i++) stepSim(sim, input(" "));
   assert.ok(sim.state.gameOver);
   assert.equal(sim.state.score, score);
+  assert.equal(s.lift, 0);
+  assert.equal(s.air, 0);
+  assert.equal(sim.player.firing, false);
 });
