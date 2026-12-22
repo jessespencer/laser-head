@@ -340,10 +340,11 @@ function pauseGame() {
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
-    overlay.insertAdjacentHTML("beforeend", `<p>Playtest · 1–6 skip to landmarks</p>
+    overlay.insertAdjacentHTML("beforeend", `<p>Playtest · Jump to a checkpoint</p>
       <button data-jump="0">Campaign</button> <button data-jump="1">Denver</button> <button data-jump="k">Krampus</button>
       <button data-jump="t">Train</button> <button data-jump="v">Avalanche</button> <button data-jump="b">Phantom</button>
-      <button data-jump="g">Downhill</button> <button data-jump="j">Park</button> <button data-jump="y">Yeti</button>`);
+      <button data-jump="g">Green</button> <button data-jump="r">Blue</button>
+      <button data-jump="i">Black</button> <button data-jump="j">Park</button> <button data-jump="y">Yeti</button>`);
     for (const button of overlay.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
       button.onclick = () => {
         jumpTo(button.dataset.jump!);

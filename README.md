@@ -90,9 +90,8 @@ run replays exactly.
   simulation tick, peak entity counts, and a digest of the run. A change that
   is meant to be behaviour-neutral should leave the digests unchanged.
 - On the dev server, `?playtest` preselects Denver and skips score submission. Use **1–6** for landmarks, **K** for Krampus, **0** for the campaign or **P** for the pause menu. Each jump resets the run.
-- `?playtest=ski` preselects Winter Park. Use **G** for green, **R** for blue, **I** for black, **J** for the terrain park and **Y** for the Yeti on the dev server.
+- `?playtest=ski` preselects Winter Park. Use **G** for green, **R** for blue, **I** for black, **J** for the terrain park and **Y** for the Yeti on the dev server. You can also jump to each run from the pause menu.
 - `?playtest=train` preselects the train. Use **T** for Union Station, **F** for the foothills, **C** for the climb, **V** for the avalanche, **U** for Moffat Tunnel or **B** for the Phantom Express. These shortcuts only run on the dev server.
-- In dev playtest mode use **G** for Winter Park, **R** for blue, **I** for black, **J** for the terrain park and **Y** for the Yeti. The pause menu also offers level jumps.
 - `?bench=swarm`, `?bench=sector1`, `?bench=sector2`, `?bench=sector3`, `?bench=sector4` or `?bench=sector5` (optionally `&seed=3`) on the dev server
   flies the same scene on screen with live frame timings; the full report is
   `window.__laserHeadBench()` in the console. Nothing a bench plays reaches the
