@@ -58,6 +58,21 @@ export function bells(w: number, h: number) {
   return c.canvas;
 }
 
+// A close shoreline masks the lower reflection until the last wave clears.
+export function shoreline() {
+  const c = layer(960, 124), rand = mulberry32(175);
+  for (let x = 0; x < 960; x++) {
+    const a = x * Math.PI / 480;
+    const y = round(99 + 12 * Math.cos(3 * a) + 6 * Math.sin(7 * a));
+    rect(c, "#101d40", x, y, 1, 124 - y);
+    rect(c, "#496195", x, y, 1, 2);
+    if (rand() < 0.19) spruce(c, x, y + 7, round(18 + rand() * (93 - y * 0.54)));
+  }
+  c.globalCompositeOperation = "source-atop";
+  rect(c, "#07143286", 0, 0, 960, 124);
+  return c.canvas;
+}
+
 export function aurora(c: Context, w: number, h: number, time: number) {
   for (let i = 0; i < 2; i++) {
     const color = i ? "#52ffda" : "#c085ff";
@@ -69,9 +84,13 @@ export function aurora(c: Context, w: number, h: number, time: number) {
     c.fillStyle = wash;
     for (let x = 0; x < w; x += 2) {
       const a = x * 0.02 + time / 96 + i;
-      const y = round(h * 0.24 + 19 * Math.sin(a) + 8 * Math.sin(a * 2 + time / 82));
+      const fold = Math.sin(3 * a + time / 82) + 0.34 * Math.cos(7 * a);
+      const y = round(h * 0.22 + 19 * Math.sin(a + 0.32 * fold) + 7 * fold);
+      const ray = 0.5 + 0.5 * Math.sin(x * 1.32 + Math.sin(a * 6) * 4);
+      const height = round(47 + 11 * fold + ray * 16);
       c.translate(x, y);
-      c.fillRect(0, -69, 2, 78);
+      c.fillRect(0, -height, 2, height + 9);
+      if (ray > 0.68) c.fillRect(0, -height + 11, 1, height - 15);
       c.translate(-x, -y);
     }
   }
