@@ -9,6 +9,9 @@ export const BOSS_HEALTH = 65,
   YETI_Z = 151;
 export const trails = ["GREEN RUN", "BLUE CRUISER", "BLACK DIAMOND", "TERRAIN PARK", "YETI RUN"];
 export type SkiKind =
+  | "skier"
+  | "turret"
+  | "bolt"
   | "snowboarder"
   | "snowman"
   | "patrol"
@@ -29,6 +32,7 @@ export type SkiUnit = {
   hit: number;
   dir: number;
   origin: number;
+  target?: number;
 };
 export type YetiAttack = "run" | "throw" | "stomp" | "rage" | "crash";
 export type Gate = {
