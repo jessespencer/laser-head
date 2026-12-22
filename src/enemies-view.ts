@@ -17,7 +17,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 // Cache at display size, including the glow and hit flashes. Every drawing
 // uses three screen pixels per cell and the same center as its collision box.
 const cache = new Map<string, HTMLCanvasElement>();
-function spriteFor(kind: Guardian, active: boolean, damaged: boolean, flash: string) {
+export function spriteFor(kind: Guardian, active: boolean, damaged: boolean, flash: string) {
   const key = `${kind}-${active}-${damaged}-${flash}`;
   const cached = cache.get(key);
   if (cached) return cached;

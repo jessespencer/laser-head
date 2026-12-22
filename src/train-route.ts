@@ -1,4 +1,5 @@
 import { CANVAS_H as H, CANVAS_W as W } from "./types";
+import type { Flight } from "./formations";
 import type { Sim, SimInput } from "./sim";
 
 export const DEPART = 240,
@@ -21,8 +22,8 @@ export type Actions = {
 };
 export type Point = { x: number; y: number };
 export type Enemy =
-  "bat" | "drone" | "vent" | "turret" | "cart" | "coal" | "claw" | "wheel" | "furnace" | "core";
-export type Target = Point & { kind: Enemy; age: number; hp: number; max: number; hit: number; lane: number };
+  "scout" | "drone" | "vent" | "turret" | "cart" | "coal" | "claw" | "wheel" | "furnace" | "core";
+export type Target = Point & { kind: Enemy; flight?: Flight; age: number; hp: number; max: number; hit: number; lane: number };
 export type Obstacle =
   | "pine"
   | "gap"

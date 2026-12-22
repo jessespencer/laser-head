@@ -9,6 +9,8 @@ import {
   type Sim,
   type SimInput,
 } from "./sim.ts";
+import { flightPosition } from "./formations.ts";
+import { ENEMY_TYPES } from "./types.ts";
 import { enemyShotCount } from "./enemy-shots.ts";
 import { getLasers, getUltraLasers } from "./laser.ts";
 import { setCanvasSize } from "./types.ts";
@@ -251,12 +253,37 @@ test("detached eyes match level one positions, rate, speed and powered shots", (
   }
 });
 
-test("a bat above the firing lane is untouched even after the volley passes", () => {
+test("the tunnel reuses Flatirons swoops, splits and dives above the rail bed", () => {
+  for (const [w, h] of [[1280, 720], [520, 926], [1040, 480]]) {
+    const s = ride(TUNNEL);
+    setCanvasSize(w, h);
+    detach(s);
+    const patterns = new Set<string>();
+    for (let tick = 0; tick < CHASE - TUNNEL; tick++) {
+      s.state.lives = 8;
+      stepSim(s, input());
+      for (const u of s.train.targets) {
+        if (u.kind !== "scout" && u.kind !== "drone") continue;
+        assert.ok(u.flight);
+        const def = ENEMY_TYPES[u.kind];
+        const p = flightPosition(u.flight, w, h * 0.7 - 102, def.size);
+        assert.equal(u.x, p.x);
+        assert.equal(u.y, p.y + 102);
+        assert.equal(u.max, def.hp);
+        assert.ok(u.y >= 102 + def.size && u.y <= h * 0.7 - def.size);
+        patterns.add(u.flight.pattern);
+      }
+    }
+    assert.deepEqual([...patterns], ["swoop", "split", "dive"]);
+  }
+});
+
+test("a squadron above the firing lane is untouched even after the volley passes", () => {
   const s = ride(TUNNEL);
   detach(s);
   s.player.y = 620;
   advance(s, 90, input(" "));
-  assert.equal(s.train.targets.length, 3);
+  assert.equal(s.train.targets.length, 5);
   assert.equal(s.state.kills, 0);
   assert.ok(getLasers().some((l) => l.x > s.train.targets[0].x));
   assert.ok(getLasers().every((l) => l.vy === 0 && Math.abs(l.y - 620) === 5));
