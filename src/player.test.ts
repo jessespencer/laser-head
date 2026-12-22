@@ -59,11 +59,11 @@ test('the glow ramps up while firing and fades more slowly after', () => {
   assert.equal(player.glowIntensity, 0);
 });
 
-test('the eyes sit level, either side of centre, and move with the head', () => {
+test('the built-in pilot looks right with level eyes', () => {
   const player = fresh();
   const [left, right] = getEyePositions(player);
   assert.equal(left.y, player.y);
   assert.equal(right.y, player.y);
-  assert.ok(left.x < player.x && right.x > player.x);
-  assert.ok(Math.abs((left.x + right.x) / 2 - player.x) < 1e-9);
+  assert.equal(left.x, player.x + PLAYER_SIZE * 0.06);
+  assert.equal(right.x, player.x + PLAYER_SIZE * 0.23);
 });

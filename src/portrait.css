@@ -30,11 +30,64 @@
 .portrait-editor h2 {
   margin: 0;
 }
+.portrait-stage {
+  position: relative;
+  width: min(100%, clamp(180px, 38dvh, 300px));
+  margin: 14px auto;
+}
 .portrait-editor #align-canvas {
   display: block;
-  width: clamp(180px, 38dvh, 300px);
+  width: 100%;
   height: auto;
-  margin: 14px auto;
+}
+.placing #align-canvas {
+  cursor: crosshair;
+}
+.portrait-stage .eye-target {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  transform: translate(-50%, -50%);
+  transition: none;
+  cursor: grab;
+  touch-action: none;
+  color: var(--gold);
+}
+.eye-target::before,
+.eye-target::after {
+  content: "";
+  position: absolute;
+  /* Leave the pupil visible between the four arms. */
+  width: 8px;
+  height: 2px;
+  box-shadow:
+    -10px 0 currentColor, 10px 0 currentColor,
+    -10px 0 0 2px var(--ink), 10px 0 0 2px var(--ink);
+}
+.eye-target::after {
+  transform: rotate(90deg);
+}
+.eye-target:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--aqua);
+}
+.eye-target:active {
+  cursor: grabbing;
+}
+.eye-target[aria-pressed="true"],
+.portrait-stage .eye-target:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 7px var(--ink);
+}
+.portrait-stage .eye-target [role="tooltip"] {
+  top: auto;
+  bottom: 100%;
+  right: 50%;
+  transform: translateX(50%);
 }
 .portrait-editor label {
   display: grid;

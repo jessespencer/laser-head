@@ -1,11 +1,12 @@
 import { rememberPosition } from "./motion";
-import { type Player, CANVAS_W, CANVAS_H, PLAYER_SPEED, PLAYER_SIZE } from "./types";
+import { type EyeOffsets, type Player, CANVAS_W, CANVAS_H, PLAYER_SPEED, PLAYER_SIZE } from "./types";
 
-export function createPlayer(image: HTMLImageElement): Player {
+export function createPlayer(image: HTMLImageElement, eyeOffsets?: EyeOffsets): Player {
   return {
     x: 120,
     y: CANVAS_H / 2,
     image,
+    eyeOffsets,
     width: PLAYER_SIZE,
     height: PLAYER_SIZE,
     glowIntensity: 0,
@@ -50,17 +51,12 @@ export function updatePlayer(
   }
 }
 
-// Default artwork looks right. Custom sprites are aligned to the two
-// preview targets instead. All offsets are relative to the head centre.
-export const customEyeOffsets = [-0.12, 0.12] as const;
-export function eyeOffsets(player: Player) {
-  return player.eyeOffsets ?? customEyeOffsets;
-}
+// The built-in portrait faces right.
+const defaultEyes: EyeOffsets = [{ x: 0.06, y: 0 }, { x: 0.23, y: 0 }];
 
-export function getEyePositions(player: Player) {
-  const [left, right] = eyeOffsets(player);
-  return [
-    { x: player.x + player.width * left, y: player.y },
-    { x: player.x + player.width * right, y: player.y },
-  ];
+export function getEyePositions(player: Player, x = player.x, y = player.y) {
+  return (player.eyeOffsets ?? defaultEyes).map((eye) => ({
+    x: x + player.width * eye.x,
+    y: y + player.height * eye.y,
+  }));
 }

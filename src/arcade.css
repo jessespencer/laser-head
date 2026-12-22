@@ -273,7 +273,7 @@ dialog :focus-visible,
   width: 800%;
   /* Reduced motion holds the firing pose, just like the default portrait. */
   transform: translateX(-50%);
-  animation: pilot-fire 1.6s steps(8) infinite;
+  animation: pilot-fire 1.6s steps(8) -0.7s infinite;
 }
 @keyframes pilot-fire {
   from { transform: translateX(0); }

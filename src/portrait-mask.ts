@@ -1,5 +1,5 @@
 export interface PortraitMask {
-  /** Lower edge in percent of the square. Eyes always sit at 50%. */
+  /** Lower edge in percent of the square. */
   chin: number;
   /** Zero gives a straight cut, 100 a tapered jaw. */
   roundness: number;
@@ -15,7 +15,7 @@ export function trimPortrait(data: Uint8ClampedArray, size: number, mask: Portra
     const distance = (row + 0.5) / size - 0.5;
     const y = distance / (distance < 0 ? 0.5 : depth);
     for (let col = 0; col < size; col++) {
-      // Start at full width on the eye line and taper towards the chin.
+      // Start at full width at the midpoint and taper towards the chin.
       const taper = mask.manual ? 1.25 : 1 + 0.4 * y;
       const x = (((col + 0.5) / size) * 2 - 1) * (mask.roundness / 100) * taper;
       if (x * x + y * y > 1) data[(row * size + col) * 4 + 3] = 0;

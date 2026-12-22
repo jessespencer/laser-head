@@ -34,7 +34,8 @@ function advance(s: Sim, ticks: number, controls = input()) {
 
 test("the Union Station intermission keeps the pilot and score and waits for explicit boarding", () => {
   const portrait = {} as HTMLImageElement;
-  const s = createSim(portrait, 3, false);
+  const eyes = [{ x: -0.08, y: 0.1 }, { x: 0.21, y: -0.02 }] as const;
+  const s = createSim(portrait, 3, eyes);
   s.waitingForNextLevel = s.stageCleared = true;
   s.state.score = 13600;
   s.sectorFrame = 7206;
@@ -47,6 +48,7 @@ test("the Union Station intermission keeps the pilot and score and waits for exp
   assert.equal(s.sectorFrame, 0);
   assert.equal(s.sector, 4);
   assert.equal(s.player.image, portrait);
+  assert.deepEqual(s.player.eyeOffsets, eyes);
   assert.equal(s.state.score, 13600);
   assert.equal(s.train.stationTick, 7206);
   assert.equal(s.state.lives, 6);
@@ -299,7 +301,7 @@ test("detached eyes match level one positions, rate, speed and powered shots", (
     }
     s.player.x = 215;
     s.player.y = 380;
-    s.player.eyeOffsets = [-0.29, 0.18];
+    s.player.eyeOffsets = [{ x: -0.29, y: 0.12 }, { x: 0.18, y: -0.07 }];
     s.state.powerTier = tier;
     s.state.powerTimer = tier ? 60 : 0;
     s.spreadTimer = tier ? 30 : 0;

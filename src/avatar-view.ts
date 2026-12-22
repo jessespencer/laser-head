@@ -1,5 +1,5 @@
 import { type PortraitMask, trimPortrait } from "./portrait-mask";
-import { customEyeOffsets } from "./player";
+import type { EyeOffsets } from "./types";
 
 // Shared sprite palette. Dark outlines lean violet, highlights warm up
 // towards peach, and the saturated ramps keep dyed hair and glasses distinct.
@@ -56,59 +56,64 @@ export function spriteImage(sprite: HTMLCanvasElement) {
   return img;
 }
 
-// Render the eight frames of default-preview.gif once at lock-in. Only the
-// title uses this strip, so the game and score thumbnails stay unlit.
-export function laserPreview(sprite: HTMLCanvasElement) {
+// Only the title uses this strip. Gameplay and score thumbnails keep the clean sprite.
+export function laserPreview(sprite: HTMLCanvasElement, eyes: EyeOffsets) {
   const strip = document.createElement("canvas");
   strip.width = spriteSize * 8;
   strip.height = spriteSize;
   const c = strip.getContext("2d")!;
-  const mid = spriteSize / 2;
-  const glow = c.createRadialGradient(mid, mid, 1, mid, mid, mid);
-  glow.addColorStop(0, "#ffed79");
-  glow.addColorStop(0.55, "#feba37");
-  glow.addColorStop(1, "#ff542e00");
-
   for (let frame = 0; frame < 8; frame++) {
-    const phase = Math.min(frame, 8 - frame);
-    c.save();
-    c.translate(frame * spriteSize, 0);
-    c.beginPath();
-    c.rect(0, 0, spriteSize, spriteSize);
-    c.clip();
-    if (phase > 0 && phase < 4) c.translate(0, -1);
-    c.drawImage(sprite, 0, 0);
-    if (phase >= 2) {
-      c.globalCompositeOperation = "source-atop";
-      c.globalAlpha = phase === 2 ? 0.15 : 0.48;
-      c.fillStyle = glow;
-      c.fillRect(0, 0, spriteSize, spriteSize);
-      c.globalAlpha = 1;
-      c.globalCompositeOperation = "source-over";
-      drawLaserEyes(c, phase >= 3);
-    }
-    c.restore();
+    drawLaserFrame(c, sprite, eyes, Math.min(frame, 8 - frame));
+    c.translate(spriteSize, 0);
   }
   return strip.toDataURL();
 }
 
-function drawLaserEyes(c: CanvasRenderingContext2D, firing: boolean) {
+// The editor shows the peak firing frame so the player can check both beams.
+export function drawLaserFrame(c: CanvasRenderingContext2D, sprite: HTMLCanvasElement, eyes: EyeOffsets, phase = 4) {
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, spriteSize, spriteSize);
+  c.clip();
+  c.clearRect(0, 0, spriteSize, spriteSize);
+  if (phase > 0 && phase < 4) c.translate(0, -1);
+  c.drawImage(sprite, 0, 0);
+  if (phase >= 2) {
+    const x = spriteSize * (1 + eyes[0].x + eyes[1].x) / 2;
+    const y = spriteSize * (1 + eyes[0].y + eyes[1].y) / 2;
+    const glow = c.createRadialGradient(x, y, 1, x, y, spriteSize / 2);
+    glow.addColorStop(0, "#ffed79");
+    glow.addColorStop(0.55, "#feba37");
+    glow.addColorStop(1, "#ff542e00");
+    c.globalCompositeOperation = "source-atop";
+    c.globalAlpha = phase === 2 ? 0.15 : 0.48;
+    c.fillStyle = glow;
+    c.fillRect(0, 0, spriteSize, spriteSize);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+    drawLaserEyes(c, eyes, phase >= 3);
+  }
+  c.restore();
+}
+
+function drawLaserEyes(c: CanvasRenderingContext2D, eyes: EyeOffsets, firing: boolean) {
   const hot = "#ff542e";
   const core = "#ffedd0";
-  const y = spriteSize / 2;
-  for (const offset of customEyeOffsets) {
-    const x = Math.round(spriteSize * (0.5 + offset));
+  for (const eye of eyes) {
+    const x = Math.floor(spriteSize * (0.5 + eye.x));
+    const y = Math.floor(spriteSize * (0.5 + eye.y));
     c.fillStyle = hot;
     c.fillRect(x - 1, y - 1, 3, 3);
     c.fillStyle = core;
     c.fillRect(x, y, 1, 1);
     if (!firing) continue;
-    // Rise one pixel every three so there's a gap between the two beams.
-    for (let col = x, row = y; col < spriteSize; col += 3, row--) {
+    // Fan the beams apart a little so close-set eyes still read as two shots.
+    const step = eye === eyes[0] ? 3 : 4;
+    for (let col = x, row = y; col < spriteSize; col += step, row--) {
       c.fillStyle = hot;
-      c.fillRect(col, row + 1, 3, 1);
+      c.fillRect(col, row + 1, step, 1);
       c.fillStyle = core;
-      c.fillRect(col, row, 3, 1);
+      c.fillRect(col, row, step, 1);
     }
   }
 }
