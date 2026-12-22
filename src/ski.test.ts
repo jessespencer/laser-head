@@ -61,7 +61,16 @@ test("the final jump repeats until the skier fires through the center lane", () 
   assert.equal(sim.player.firing, false);
 });
 
-test("touch fires from a neutral start and a diagonal drag carves and tucks", () => {
+test("Down and S accelerate downhill while Up and W brake", () => {
+  for (const key of ["arrowdown", "s", "arrowup", "w"]) {
+    const sim = start();
+    stepSim(sim, input(key));
+    if (key === "arrowdown" || key === "s") assert.ok(sim.ski.speed > CRUISE, key);
+    else assert.ok(sim.ski.speed < CRUISE, key);
+  }
+});
+
+test("touch fires at cruise, dragging diagonally down carves and tucks, and dragging up brakes", () => {
   const sim = start();
   const { x, y } = project(sim.ski, 0, 0);
   const action = { ...input(), target: { x, y } };
@@ -69,10 +78,10 @@ test("touch fires from a neutral start and a diagonal drag carves and tucks", ()
   assert.equal(sim.ski.x, 0);
   assert.equal(sim.ski.speed, CRUISE);
   assert.ok(sim.ski.shots.length);
-  action.target = { x: x + 110, y: y - 140 };
+  action.target = { x: x + 110, y: y + 140 };
   for (let i = 0; i < 12; i++) stepSim(sim, action);
   assert.ok(sim.ski.x > 0.2 && sim.ski.speed > 1.8);
-  action.target.y = y + 140;
+  action.target.y = y - 140;
   for (let i = 0; i < 12; i++) stepSim(sim, action);
   assert.ok(sim.ski.speed < 1);
   stepSim(sim, input());

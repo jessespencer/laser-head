@@ -109,10 +109,10 @@ export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions
   }
   const right =
     Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
-  const up = Number(keys.has("w") || keys.has("arrowup")) - Number(keys.has("s") || keys.has("arrowdown"));
+  const down = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
   const feet = project(s, s.x, 0);
   const steer = target ? bound((target.x - feet.x) / Math.min(W * 0.09, 85)) : right;
-  const throttle = target ? bound((feet.y - target.y) / Math.min(105, H * 0.14)) : up;
+  const throttle = target ? bound((target.y - feet.y) / Math.min(105, H * 0.14)) : down;
   const previous = s.stage;
   const landing = s.air === 1;
   const trick = skiMotion(s, steer, throttle);

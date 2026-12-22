@@ -217,8 +217,8 @@ function hud(c: Context, sim: Sim) {
   } else if (s.air) hint = s.spin ? "360 SPIN" : "LEAN TO SPIN";
   else if (next?.kind === "fork") hint = s.x > 0 ? "EXPERT   DOUBLE POINTS" : "SCENIC   RIGHT FOR EXPERT";
   else if (next && !hint) hint = "HIT THE RAMP";
-  else if (s.frame < 154) hint = touch.matches ? "DRAG TO CARVE + FIRE" : "A/D CARVE    W TUCK    S BRAKE";
-  else if (s.frame < 280) hint = touch.matches ? "UP TO TUCK   DOWN TO BRAKE" : "SPACE FIRE    X SNOWBOMB";
+  else if (s.frame < 154) hint = touch.matches ? "DRAG TO CARVE + FIRE" : "A/D CARVE    S TUCK    W BRAKE";
+  else if (s.frame < 280) hint = touch.matches ? "DOWN TO TUCK   UP TO BRAKE" : "SPACE FIRE    X SNOWBOMB";
   if (hint)
     board(
       c,
