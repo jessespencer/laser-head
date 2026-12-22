@@ -164,7 +164,18 @@ export function stepTunnel(sim: Sim, input: SimInput, a: Actions, launch: boolea
   const { train: t, player: p, state } = sim;
   t.route++;
   const firing = input.keys.has(" ") || !!input.target;
+  const x = p.x, y = p.y;
   updatePlayer(p, input.keys, firing, input.target);
+  // Lift off from the moving cab. Steering takes over immediately.
+  if (t.takeoff) {
+    const progress = Math.min(1, (t.route - TUNNEL) / 24);
+    if (!input.target && p.x === x && p.y === y) {
+      const ease = (1 - progress) ** 2;
+      p.x = W * 0.23 + (t.takeoff.x - W * 0.23) * ease;
+      p.y = H * 0.5 + (t.takeoff.y - H * 0.5) * ease;
+      if (progress === 1) t.takeoff = null;
+    } else t.takeoff = null;
+  }
   a.stepWeapons(sim, input, firing, launch);
   if (!t.phase) wave(t);
   if (t.phase) {

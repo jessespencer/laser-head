@@ -9,7 +9,6 @@ import {
   SLIDE,
   TUNNEL,
   ARRIVAL,
-  DETACH_DELAY,
   scale,
   track,
   carriage,
@@ -54,7 +53,7 @@ function drive(t: Train, input: SimInput, sim: Sim, press: boolean) {
     }
   }
   if (t.jump) {
-    if (t.jump === 7 && t.boost && (keys.has(" ") || keys.has("arrowup") || input.jumpHeld) && t.steam >= 15) {
+    if (t.jump === 7 && t.boost && (keys.has("arrowup") || input.jumpHeld) && t.steam >= 15) {
       t.steam -= 15;
       t.vy += 3.2;
       playSound("steam");
@@ -75,7 +74,7 @@ function drive(t: Train, input: SimInput, sim: Sim, press: boolean) {
     t.charge = 1;
     playSound("whistle");
   }
-  if (!keys.has("h") && !input.whistleHeld) t.charge = 0;
+  if (!keys.has(" ") && !input.whistleHeld) t.charge = 0;
   if (t.charge && ++t.charge === 31 && t.steam >= 50) {
     t.steam -= 50;
     t.shock = 26;
@@ -249,19 +248,24 @@ function avalanche(sim: Sim, a: Actions) {
   }
 }
 
-export function detach(sim: Sim) {
+export function detach(sim: Sim, fromCab = false) {
   const { train: t, player: p } = sim;
   t.detached = true;
   p.width = p.height = PLAYER_SIZE;
-  p.x = W * 0.23;
-  p.y = H * 0.5;
-  rememberPosition(p);
+  if (fromCab) {
+    t.takeoff = { x: p.x, y: p.y };
+    spawnBlastRing(p.x, p.y, 72 * scale());
+  } else {
+    p.x = W * 0.23;
+    p.y = H * 0.5;
+    rememberPosition(p);
+  }
   playSound("launch");
 }
 
 export function stepTrain(sim: Sim, input: SimInput, launch: boolean, a: Actions) {
   const { train: t, state, sectorFrame: f } = sim;
-  const press = !!(input.fireRequested || input.jumpRequested);
+  const press = !!input.jumpRequested;
   input.jumpRequested = false;
   if (t.burst && ++t.burst.age > 58) t.burst = null;
   if (t.whistle) t.whistle--;
@@ -300,21 +304,18 @@ export function stepTrain(sim: Sim, input: SimInput, launch: boolean, a: Actions
       t.speed = 3 * clamp((f - 125) / 115);
     } else if (t.route < TUNNEL) {
       drive(t, input, sim, press);
-      if (t.route >= TUNNEL) {
-        t.whistle = t.shock = t.charge = 0;
-        t.duck = false;
-        t.height = t.jump = t.hook = 0;
-        t.speed = 3;
-        sim.bomb = null;
-        playSound("incoming");
-      }
-    } else {
-      t.wait++;
-      if (press && t.wait >= DETACH_DELAY) {
-        input.target = undefined;
-        detach(sim);
-        return;
-      }
+    }
+    if (t.route >= TUNNEL) {
+      t.whistle = t.shock = t.charge = 0;
+      t.duck = false;
+      t.height = t.jump = t.hook = 0;
+      t.speed = 3;
+      sim.bomb = null;
+      input.target = undefined;
+      input.whistleRequested = false;
+      roll(t);
+      detach(sim, true);
+      return;
     }
     roll(t);
     ride(sim);

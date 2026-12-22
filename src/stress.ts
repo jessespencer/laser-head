@@ -1,4 +1,4 @@
-import { TUNNEL, DETACH_DELAY, PHANTOM_CYCLE, railDistance, bossPart } from "./train";
+import { PHANTOM_CYCLE, railDistance, bossPart } from "./train";
 import { particleCount } from "./effects";
 import { summarize, type Summary } from "./frame-stats";
 import { getEnemies, spawnMine, spawnRandomEnemy, spawnWave } from "./enemies";
@@ -147,11 +147,10 @@ export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: nu
       input.keys.add(" ");
       const goal = t.targets.find(bossPart) ?? t.targets.find((u) => u.x > sim.player.x);
       // Break off the firing line after the Phantom locks a volley.
-      if (t.phase && t.phaseAge % PHANTOM_CYCLE >= 105) input.keys.add("w");
+      const volley = t.phaseAge % PHANTOM_CYCLE;
+      if (t.phaseAge >= 105 && (volley >= 105 || volley < 15)) input.keys.add("s");
       else if (goal && Math.abs(goal.y - sim.player.y) > 5) input.keys.add(goal.y < sim.player.y ? "w" : "s");
       if (t.phaseAge % 360 === 140) input.bombRequested = true;
-    } else if (t.route >= TUNNEL) {
-      input.jumpRequested = t.wait >= DETACH_DELAY;
     } else {
       const next = t.hazards.find((h) => !h.cleared && railDistance(t, h) > -100);
       if (next) {
@@ -161,7 +160,7 @@ export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: nu
         else if (["goat", "boarder"].includes(next.kind)) input.whistleRequested = d < 175 && !t.whistle;
         else if (d < (next.kind === "leap" ? 144 : 93)) {
           input.jumpRequested = !t.jump && d > 0;
-          input.keys.add(" ");
+          input.keys.add("arrowup");
         }
       }
     }

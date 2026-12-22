@@ -11,7 +11,7 @@ import { snowfall } from "./denver-snow-view";
 import { landscapeView, boarding } from "./train-landscape-view";
 import { drawEngines } from "./locomotive-view";
 import { drawRaiders } from "./train-enemies-view";
-import { exposed, clamp, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DETACH_DELAY, railDistance, type Train } from "./train";
+import { exposed, clamp, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, railDistance, type Train } from "./train";
 import { reducedMotion } from "./flatirons-view";
 
 const cream = "#ffe5a1", aqua = "#91fbff", panel = "#070c28ed";
@@ -136,7 +136,7 @@ function instruments(c: Context, sim: Sim) {
       switch (next.kind) {
         case "icicle":
         case "eagle":
-          tip = touch ? "DRAG DOWN TO DUCK" : "DOWN OR S   DUCK";
+          tip = touch ? "DRAG DOWN TO DUCK" : "DOWN   DUCK";
           break;
         case "rock":
         case "crossing":
@@ -146,11 +146,11 @@ function instruments(c: Context, sim: Sim) {
           tip = touch ? "DRAG RIGHT TO PLOW" : "D   PLOW THROUGH";
           break;
         case "leap":
-          tip = touch ? "FULL SPEED + HOLD JUMP" : "FULL SPEED + HOLD UP OR SPACE";
+          tip = touch ? "FULL SPEED + HOLD JUMP" : "FULL SPEED + HOLD UP";
           break;
         case "goat":
         case "boarder":
-          tip = touch ? "WHISTLE" : "H   WHISTLE";
+          tip = touch ? "WHISTLE" : "SPACE   WHISTLE";
           break;
         case "ice":
           tip = "ICE   SLOW BRAKING";
@@ -159,7 +159,7 @@ function instruments(c: Context, sim: Sim) {
           tip = "JUMP TO BREAK THE HOOK";
           break;
         default:
-          tip = touch ? "TAP OR HOLD JUMP" : "UP OR SPACE   TAP OR HOLD TO JUMP";
+          tip = touch ? "TAP OR HOLD JUMP" : "UP   TAP OR HOLD TO JUMP";
       }
     }
     if (f >= SLIDE) {
@@ -167,17 +167,8 @@ function instruments(c: Context, sim: Sim) {
       rect(c, "#ff6d4f", mid - width / 2 + 4, 94, (width - 8) * t.pressure, 6);
       if (!tip) tip = touch ? "DRAG RIGHT TO ESCAPE" : "HOLD D TO OUTRUN THE SNOW";
     } else if (!tip && f > 1260 && f < 1500)
-      tip = touch ? "HOLD WHISTLE FOR A BLAST" : "HOLD H   STEAM BLAST";
-  } else if (!t.detached) {
-    rect(c, "#03041c66", 0, 0, W, H);
-    if (t.wait >= DETACH_DELAY) {
-      const y = H * 0.38;
-      rect(c, panel, mid - 215, y - 52, 430, 114);
-      rect(c, aqua, mid - 215, y - 52, 430, 3);
-      label(c, "DETACH", mid, y - 4, 34, cream);
-      label(c, touch ? "TAP DETACH TO FLY" : "PRESS SPACE TO FLY", mid, y + 33, 17, aqua);
-    }
-  } else if (f < TUNNEL + 260) tip = touch ? "DRAG TO FLY AND FIRE" : "WASD   FLY     SPACE   FIRE";
+      tip = touch ? "HOLD WHISTLE FOR A BLAST" : "HOLD SPACE   STEAM BLAST";
+  } else if (f < TUNNEL + 260) tip = touch ? "DRAG TO FLY AND FIRE" : "ARROWS   FLY     SPACE   FIRE";
   else if (t.phase === 1) tip = "SHOOT BOTH WHEELS";
   else if (t.phase === 2)
     tip = t.targets.some((u) => u.kind === "furnace" && exposed(t, u)) ? "FURNACE OPEN!" : "DODGE THE CLAWS";

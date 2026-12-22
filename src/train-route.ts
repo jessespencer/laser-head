@@ -9,8 +9,7 @@ export const DEPART = 240,
   TUNNEL = 6500;
 export const CHASE = TUNNEL + 1800,
   ARRIVAL = 510,
-  CAR_BONUS = 2500,
-  DETACH_DELAY = 100;
+  CAR_BONUS = 2500;
 export const carNames = ["PASSENGERS", "DINER", "SKIS"];
 export type Actions = {
   stepWeapons(sim: Sim, input: SimInput, firing: boolean, activate: boolean): void;
@@ -98,7 +97,7 @@ export function createTrain() {
     ice: 0,
     pressure: 0,
     slide: false,
-    wait: 0,
+    takeoff: null as Point | null,
     detached: false,
     targets: [] as Target[],
     phase: 0,
