@@ -1,7 +1,7 @@
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent } from "./portrait-consent";
 import { playtest, startGame } from "./game";
-import { levelPicker, levelPreview } from "./level-select";
+import { bindLevelPicker } from "./level-select";
 import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
@@ -103,8 +103,8 @@ function showUploadScreen() {
           </picture>
           <canvas id="logo" aria-hidden="true"></canvas>
         </h1>
-        ${levelPicker(startingLevel)}
         <div class="actions">
+          <button class="levels" role="combobox" aria-controls="level-menu" aria-expanded="false"></button>
           <button class="primary" id="play-btn">
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h1v1h2v1h2v1h2v2H6v1H4v1H2v1H1z"/></svg>
             Start game
@@ -232,12 +232,10 @@ function showUploadScreen() {
       : "Drag to move and fire · Tap Bomb to launch";
   }
   showControls();
-  const level = uploadScreen.querySelector<HTMLSelectElement>('select[name="level"]')!;
-  level.onchange = () => {
-    startingLevel = Number(level.value) as Sim["sector"];
-    uploadScreen.querySelector(".level-preview")!.innerHTML = levelPreview(startingLevel);
+  bindLevelPicker(uploadScreen.querySelector(".levels")!, startingLevel, (sector) => {
+    startingLevel = sector;
     showControls();
-  };
+  });
   start.onclick = () => {
     unlockAudio();
     if (loadedImage) launchGame();

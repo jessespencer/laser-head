@@ -65,23 +65,135 @@ function levelLabel(sector: number) {
   return "Level " + String(sector).padStart(2, "0");
 }
 
-export function levelPreview(selected: Sim["sector"]) {
-  const { sector, name, icon } = levels.find((level) => level.sector === selected)!;
+function levelArt(index: number) {
+  const { sector, name, icon } = levels[index];
   return `
-    <svg class="landmark" viewBox="0 0 32 16">${icon}</svg>
-    <span><span class="level-number">${levelLabel(sector)}</span>${name}</span>
-    <svg class="chevron" viewBox="0 0 9 5">
-      <path fill="currentColor" d="M0 0h3v1h1v1h1V1h1V0h3v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/>
-    </svg>`;
+    <svg class="landmark" viewBox="0 0 32 16" aria-hidden="true">${icon}</svg>
+    <span><span class="level-number">${levelLabel(sector)}</span> ${name}</span>`;
 }
 
-export function levelPicker(selected: Sim["sector"]) {
-  return `
-    <div class="levels">
-      <div class="level-preview" aria-hidden="true">${levelPreview(selected)}</div>
-      <select name="level" aria-label="Starting level">
-        ${levels.map(({ sector, name }) => `
-          <option value="${sector}" ${sector === selected ? "selected" : ""}>${name} (${levelLabel(sector)})</option>`).join("")}
-      </select>
-    </div>`;
+export function bindLevelPicker(
+  trigger: HTMLButtonElement,
+  selected: Sim["sector"],
+  onChange: (sector: Sim["sector"]) => void,
+) {
+  const menu = document.createElement("div");
+  menu.id = "level-menu";
+  menu.popover = "auto";
+  menu.setAttribute("role", "listbox");
+  menu.setAttribute("aria-label", "Starting level");
+  trigger.after(menu);
+  trigger.popoverTargetElement = menu;
+
+  let current = levels.findIndex(({ sector }) => sector === selected);
+  let active = current;
+  const options = levels.map(({ sector }, index) => {
+    const option = document.createElement("div");
+    option.id = "level-" + sector;
+    option.setAttribute("role", "option");
+    option.innerHTML = `
+      ${levelArt(index)}
+      <svg class="check" viewBox="0 0 7 5" aria-hidden="true">
+        <path fill="currentColor" d="M0 2h2v1h1V2h1V1h1V0h2v2H6v1H5v1H4v1H2V4H1V3H0z"/>
+      </svg>`;
+    option.onpointermove = (event) => {
+      if (event.pointerType === "mouse" && active !== index) highlight(index, false);
+    };
+    option.onmousedown = (event) => event.preventDefault();
+    option.onclick = () => choose(index);
+    menu.append(option);
+    return option;
+  });
+
+  function showSelection() {
+    const { sector, name } = levels[current];
+    trigger.setAttribute("aria-label", `Starting level, ${levelLabel(sector)} ${name}`);
+    trigger.innerHTML = `
+      <span class="level-preview">
+        ${levelArt(current)}
+        <svg class="chevron" viewBox="0 0 9 5" aria-hidden="true">
+          <path fill="currentColor" d="M0 0h3v1h1v1h1V1h1V0h3v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/>
+        </svg>
+      </span>`;
+    options.forEach((option, i) => option.setAttribute("aria-selected", String(i === current)));
+  }
+
+  function choose(index: number) {
+    current = index;
+    showSelection();
+    onChange(levels[index].sector);
+    menu.hidePopover();
+    trigger.focus({ preventScroll: true });
+  }
+
+  function highlight(index: number, scroll = true) {
+    options[active].removeAttribute("data-active");
+    active = index;
+    options[active].setAttribute("data-active", "");
+    trigger.setAttribute("aria-activedescendant", options[active].id);
+    if (scroll) options[active].scrollIntoView({ block: "nearest" });
+  }
+
+  // Prefer opening below the button. In short windows, use the roomier
+  // side and let the list scroll without pushing the controls around.
+  function position() {
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(innerWidth - 24, Math.max(272, rect.width));
+    menu.style.width = width + "px";
+    const above = rect.top - 24;
+    const below = innerHeight - rect.bottom - 24;
+    const up = below < menu.scrollHeight + 8 && above > below;
+    menu.style.left = Math.min(rect.left, innerWidth - width - 12) + "px";
+    menu.style.maxHeight = (up ? above : below) + "px";
+    menu.style.top = up ? "auto" : rect.bottom + 12 + "px";
+    menu.style.bottom = up ? innerHeight - rect.top + 12 + "px" : "auto";
+  }
+
+  menu.onbeforetoggle = (event) => {
+    const open = event.newState === "open";
+    trigger.setAttribute("aria-expanded", String(open));
+    if (open) {
+      trigger.focus({ preventScroll: true });
+      active = current;
+      window.addEventListener("resize", position);
+      requestAnimationFrame(() => {
+        if (!menu.matches(":popover-open")) return;
+        position();
+        highlight(active);
+      });
+    } else {
+      window.removeEventListener("resize", position);
+      trigger.removeAttribute("aria-activedescendant");
+      options[active].removeAttribute("data-active");
+    }
+  };
+  trigger.onkeydown = (event) => {
+    const open = menu.matches(":popover-open");
+    const { key } = event;
+    if (key === "Tab" || key === "Escape") {
+      if (open) menu.hidePopover();
+      return;
+    }
+    if (key === "Enter" || key === " ") {
+      if (open) {
+        event.preventDefault();
+        choose(active);
+      }
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    let next = levels.findIndex((_, i) =>
+      levels[(i + active + 1) % levels.length].name[0].toLowerCase() === key.toLowerCase(),
+    );
+    if (next >= 0) next = (next + active + 1) % levels.length;
+    if (key === "ArrowDown") next = Math.min(levels.length - 1, (open ? active : current) + 1);
+    if (key === "ArrowUp") next = Math.max(0, (open ? active : current) - 1);
+    if (key === "Home") next = 0;
+    if (key === "End") next = levels.length - 1;
+    if (next === -1) return;
+    event.preventDefault();
+    if (!open) menu.showPopover();
+    highlight(next);
+  };
+  showSelection();
 }
