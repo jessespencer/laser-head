@@ -162,12 +162,13 @@ function lasers(c: Context, s: Ski) {
   c.restore();
   if (s.bomb && !reducedMotion.matches) {
     const origin = project(s, s.x, 0),
+      centerY = pilotY(s),
       t = 1 - s.bomb / 35;
-    for (let i = 0; i < 56; i++) {
+    for (let i = 0; i < 28; i++) {
       const a = i * 2.4,
         r = W * t * (0.45 + (i % 5) * 0.1);
       const x = origin.x + Math.sin(a) * r,
-        y = pilotY(s) + Math.cos(a) * r;
+        y = centerY + Math.cos(a) * r;
       rect(c, "#7fd7ff", x - 5, y - 5, 13, 13);
       rect(c, "#fff", x - 4, y - 6, 10, 9);
     }

@@ -25,8 +25,8 @@ function gear(c: Context, s: Ski) {
   const tilt = -s.vx * 185;
   for (const side of [-1, 1]) {
     c.save();
-    c.translate(side * (9 + s.lift * 3), 19 - s.lift * 8);
-    c.rotate(tilt * 0.025 + side * (s.speed < 0.82 ? -0.21 : 0.07) + s.lift * side * 0.52);
+    c.translate(side * (9 + s.lift * 2), 19 - s.lift * 4);
+    c.rotate(tilt * 0.025 + side * (s.speed < 0.82 ? -0.21 : 0.07) - s.lift * side * 0.68);
     rect(c, ink, -4, -14, 9, 34);
     rect(c, ink, -3, -17, 7, 39);
     rect(c, side === 1 ? gold : red, -2, -14, 5, 33);
@@ -92,7 +92,7 @@ export function drawSkier(c: Context, s: Ski, p: Player, immune: number) {
     }
     c.stroke();
   }
-  c.translate(at.x + size * s.lift * 0.47, at.y + size * (0.38 + s.lift * 1.5));
+  c.translate(at.x + size * s.lift * 0.68, at.y + size * (0.38 + s.lift * 2.2));
   c.scale(size / 36, size / 36);
   for (let i = -2; i <= 2; i++) {
     const r = (23 - i * i * 2) * (1 - s.lift * 0.51);
