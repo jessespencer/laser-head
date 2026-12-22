@@ -283,7 +283,7 @@ export function stepTrain(sim: Sim, input: SimInput, launch: boolean, a: Actions
       triggerShake(14);
     }
     if (t.finish === 155) playSound("victory");
-    if (t.finish >= ARRIVAL) state.gameOver = true;
+    if (t.finish >= ARRIVAL) sim.waitingForNextLevel = true;
     return;
   }
   if (t.detached) {

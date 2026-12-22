@@ -838,10 +838,14 @@ function stepBomb(sim: Sim, activate: boolean) {
 }
 
 export function startNextLevel(sim: Sim) {
-  if (!sim.waitingForNextLevel || sim.sector === 4) return;
+  if (!sim.waitingForNextLevel || sim.sector === 5) return;
   sim.waitingForNextLevel = false;
   const { state, player } = sim;
-  sim.sector = sim.sector === 1 ? 2 : sim.sector === 2 ? 3 : 4;
+  sim.sector = sim.sector === 1 ? 2 : sim.sector === 2 ? 3 : sim.sector === 3 ? 4 : 5;
+  if (sim.sector === 5) {
+    sim.train = createTrain();
+    sim.ski = createSki();
+  }
   if (sim.sector >= 3) sim.bombCharge = BOMB_CAPACITY;
   if (sim.sector === 4) {
     sim.train = createTrain();
