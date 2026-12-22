@@ -1,0 +1,184 @@
+import { CANVAS_W as W, CANVAS_H as H } from "./types";
+import type { Sim } from "./sim";
+import { drawHUD } from "./hud";
+import { drawSlope } from "./ski-slope-view";
+import { drawSkier, pilotY, skiSize } from "./ski-pilot-view";
+import { drawGate, board } from "./ski-gates-view";
+import { drawSkiEnemy } from "./ski-enemies-view";
+import { drawYeti } from "./ski-yeti-view";
+import { visibleGates } from "./ski-course";
+import { BOSS_HEALTH, PURSUIT, YETI_Z, project, trails, type Ski, type SkiUnit } from "./ski-route";
+import { drawBlastRings, drawParticles } from "./effects";
+import { rect, glow, type Context } from "./denver-sky-view";
+import { reducedMotion } from "./flatirons-view";
+
+const ice = "#7aeeff",
+  red = "#ff3355",
+  gold = "#ffd052",
+  ink = "#101539";
+const touch = matchMedia("(pointer: coarse)");
+function actor(c: Context, s: Ski, u: SkiUnit) {
+  const p = project(s, u.x, u.z);
+  let h = Math.min(W * 0.24, H * 0.215) * p.scale;
+  let bottom = p.y;
+  switch (u.kind) {
+    case "wall":
+    case "wave":
+      h = p.half * 0.2;
+      break;
+    case "snowball":
+      h *= 0.72;
+      break;
+    case "log":
+      h = p.half * 0.135;
+      break;
+    case "dynamite":
+      h *= 0.65;
+      bottom -= Math.max(0, 1 - u.age / 44) * H * 0.18;
+      break;
+    case "goblin":
+      bottom -= Math.min(H * 0.32, h * 1.55);
+      rect(c, ink, p.x - 1, 0, 2, bottom - h * 0.78);
+      break;
+  }
+  rect(c, "#294c8b66", p.x - h * 0.51, p.y - 2, h * 1.02, h * 0.046);
+  drawSkiEnemy(c, u.kind, p.x, bottom, h, reducedMotion.matches ? 0 : s.frame, !!u.hit, u.dir);
+}
+
+function pursuit(c: Context, s: Ski) {
+  const p = project(s, s.bossX, YETI_Z - Math.min(95, s.finish));
+  const size = Math.min(W * 0.52, H * 0.34) * (1 + Math.min(75, s.finish) / 260);
+  if (s.bossHp <= 22 && !reducedMotion.matches) {
+    for (let i = 0; i < 64; i++) {
+      const x = ((i * 0.618) % 1) * W;
+      const y = H * 0.33 + Math.sin(i * 0.28 + s.frame * 0.09) * 19;
+      rect(c, i % 3 ? "#dbecffab" : "#ffffffbd", x - 14, y, 37, H * 0.094);
+    }
+  }
+  if (s.finish > 110) return;
+  const floor = p.y + size * 0.23;
+  rect(c, "#4070a972", p.x - size * 0.4, floor - 4, size * 0.82, 10);
+  drawYeti(c, p.x, floor, size, reducedMotion.matches ? 0 : s.frame, !!s.bossHit, s.attack);
+  if (!s.bossHp) {
+    for (const side of [-1, 1]) {
+      const x = W * 0.5 + side * W * 0.36;
+      rect(c, ink, x - 6, H * 0.26, 12, H * 0.38);
+      rect(c, red, x - 3, H * 0.26, 6, H * 0.38);
+    }
+    for (let j = 0; j < 26; j++)
+      for (let k = 0; k < 2; k++)
+        rect(
+          c,
+          (j + k) % 2 ? ink : "#fff",
+          W * (0.14 + (j * 0.72) / 26),
+          H * 0.26 + k * 10,
+          (W * 0.72) / 26 + 1,
+          10,
+        );
+  }
+}
+
+function lasers(c: Context, s: Ski) {
+  c.save();
+  c.lineCap = "round";
+  for (const shot of s.shots) {
+    const a = project(s, shot.x, Math.max(0, shot.z - 15));
+    const b = project(s, shot.x, shot.z);
+    const elevation = skiSize() * 0.67 + shot.lift * H * 0.185;
+    for (const side of [-1, 1]) {
+      const offset = side * skiSize() * 0.2;
+      c.beginPath();
+      c.moveTo(a.x + offset * a.scale, a.y - elevation * a.scale);
+      c.lineTo(b.x + offset * b.scale, b.y - elevation * b.scale);
+      c.strokeStyle = red;
+      c.lineWidth = Math.max(3, 8 * a.scale);
+      c.stroke();
+      c.strokeStyle = "#fffdda";
+      c.lineWidth = Math.max(1, 3 * a.scale);
+      c.stroke();
+      glow(c, "#ff3649a8", b.x + offset * b.scale, b.y - elevation * b.scale, Math.max(5, 13 * b.scale));
+    }
+  }
+  c.restore();
+  if (s.bomb && !reducedMotion.matches) {
+    const origin = project(s, s.x, 0),
+      t = 1 - s.bomb / 35;
+    for (let i = 0; i < 56; i++) {
+      const a = i * 2.4,
+        r = W * t * (0.45 + (i % 5) * 0.1);
+      const x = origin.x + Math.sin(a) * r,
+        y = pilotY(s) + Math.cos(a) * r;
+      rect(c, "#7fd7ff", x - 5, y - 5, 13, 13);
+      rect(c, "#fff", x - 4, y - 6, 10, 9);
+    }
+  }
+}
+
+function hud(c: Context, sim: Sim) {
+  const s = sim.ski;
+  drawHUD(c, sim);
+  const mid = W / 2,
+    size = W < 800 ? 12 : 14;
+  const title =
+    s.stage === 4 ? (s.reverse ? "LOOK BACK" : "YETI CHASE") : s.hard ? "EXPERT CUT" : trails[s.stage];
+  const color = s.stage === 4 ? red : s.hard ? gold : ice;
+  board(c, title, mid, 86, size, color);
+  board(c, Math.round(s.speed * 42) + " MPH", 62, 86, 12, gold, 112);
+  board(c, "STARS " + s.stars, W - 64, 86, 12, gold, 112);
+  const bar = Math.min(W * 0.44, 388);
+  rect(c, ink, mid - bar / 2, 99, bar, 10);
+  rect(
+    c,
+    color,
+    mid - bar / 2 + 2,
+    101,
+    (bar - 4) * (s.stage === 4 ? s.bossHp / BOSS_HEALTH : s.distance / PURSUIT),
+    6,
+  );
+  if (s.finish > 104) {
+    board(c, "WINTER PARK", mid, H * 0.39, Math.min(38, W / 18), gold);
+    board(c, "YETI DOWN   " + s.tricks + " TRICKS", mid, H * 0.39 + 53, 17, ice);
+    return;
+  }
+  let hint = s.notice ? s.message : "";
+  const next = s.gates.find((g) => g.at - s.distance < 178 && (g.kind === "ramp" || g.kind === "fork"));
+  if (s.stage === 4) {
+    if (s.finish) hint = "FINISH!";
+    else if (!s.bossHp) hint = s.air ? "CENTER + FIRE!" : "FINAL JUMP   GET CENTERED";
+    else if (s.reverse)
+      hint =
+        s.attack === "stomp"
+          ? "STOMP!   DODGE THE WAVE"
+          : s.attack === "throw"
+            ? "WATCH THE LOG!"
+            : "LINE UP AND FIRE";
+    else hint = "AVALANCHE   DODGE!";
+  } else if (s.air) hint = s.spin ? "360 SPIN" : "LEAN TO SPIN";
+  else if (next?.kind === "fork") hint = "LEFT   SCENIC     /     RIGHT   EXPERT";
+  else if (next && !hint) hint = "HIT THE RAMP";
+  else if (s.frame < 154) hint = touch.matches ? "DRAG TO CARVE + FIRE" : "A/D CARVE    W TUCK    S BRAKE";
+  else if (s.frame < 280) hint = touch.matches ? "UP TO TUCK   DOWN TO BRAKE" : "SPACE FIRE    X SNOWBOMB";
+  if (hint) board(c, hint, mid, touch.matches ? 139 : H - 23, size, gold);
+}
+
+export function drawSki(c: Context, sim: Sim) {
+  const s = sim.ski;
+  c.imageSmoothingEnabled = false;
+  drawSlope(c, s);
+  if (s.reverse) pursuit(c, s);
+  const gates = visibleGates(s);
+  const units = s.units.slice().sort((a, b) => a.z - b.z);
+  while (gates.length || units.length) {
+    if (
+      !units.length ||
+      (gates.length && gates[gates.length - 1].at - s.distance > units[units.length - 1].z)
+    )
+      drawGate(c, s, gates.pop()!);
+    else actor(c, s, units.pop()!);
+  }
+  lasers(c, s);
+  drawSkier(c, s, sim.player, sim.damageImmunity);
+  drawBlastRings(c);
+  drawParticles(c);
+  hud(c, sim);
+}
