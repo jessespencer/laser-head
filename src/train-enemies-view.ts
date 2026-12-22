@@ -1,5 +1,6 @@
 import { rect, glow, type Context } from "./denver-sky-view";
 import { scale, track, railDistance, gapWidth, TUNNEL, SLIDE, type Hazard, type Train } from "./train";
+import { drawRaider } from "./train-sprites-view";
 import { spriteFor } from "./enemies-view";
 import { reducedMotion } from "./flatirons-view";
 import { venting } from "./train-tunnel";
@@ -28,11 +29,6 @@ const sprites = {
     "    ssssss    ", "  ssssssssdd  ", " sswwssssssdd ", " ssddssssddsd ",
     " sskkksskkkdd ", " ddgooggoogdd ", "  dddsssssdd  ", "sssdkkkkkkdsss",
     "sdsdwwwwwwdsds", "ddssssddssssdd", "dd  ddddd  ddd", "    dd  dd    ",
-  ],
-  eagle: [
-    "     wwwww    ", "    wwwwwww   ", "   wwwkkwww   ", "  ggggrkwww   ",
-    " ggggwwwwwwb  ", "  g  wwwwwbb  ", "    bbbwwbbb  ", "   bbbbbbbbd  ",
-    "    dbbbbbd   ", "    gdggdg    ", "   gg    gg   ",
   ],
   sled: [
     "     rrroo     ", "    rrrrrrr    ", "    kccccck    ", "    kkkkkkk    ",
@@ -113,7 +109,8 @@ function signal(c: Context, h: Hazard, armed: boolean) {
   if (bomb) {
     dynamite(c, 2);
   } else if (sound) {
-    sprite(c, sprites.goat);
+    if (k === "boarder") drawRaider(c, k, 0, false, 0.45);
+    else sprite(c, sprites.goat);
   } else if (k === "rock") {
     sprite(c, sprites.rock);
   } else if (k === "crossing" || k === "ice") {
@@ -256,32 +253,16 @@ function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
       c.lineWidth = 3;
       c.stroke();
     }
-    if (k === "bandit") {
-      rect(c, gold, -40, -18, 80, 9);
-      for (const x of [-24, 24]) disc(c, ink, x, -7, 8);
-      c.save();
-      c.translate(
-        68 - Math.min(1, h.age / 125) * 104,
-        -32 - 82 * Math.sin(Math.min(1, h.age / 125) * Math.PI),
-      );
-      dynamite(c, 0);
-      c.restore();
+    if (k === "eagle" || k === "bandit" || k === "boarder") {
+      const lift = k === "eagle" ? 84 + Math.min(110, Math.abs(d) * 0.36)
+        : k === "boarder" ? 25 + 52 * Math.abs(Math.sin(f * 0.07)) : 24;
+      c.translate(0, -lift);
+      drawRaider(c, k, f);
+    } else if (k === "sled" || k === "goat") {
+      c.translate(0, -29);
+      c.scale(2, 2);
+      sprite(c, sprites[k]);
     }
-    let lift = 29;
-    if (k === "eagle") lift = 89 + Math.min(110, Math.abs(d) * 0.36);
-    if (k === "bandit") lift = 44;
-    if (k === "boarder") {
-      lift = 39 + 52 * Math.abs(Math.sin(f * 0.07));
-      rect(c, ink, -38, -lift + 26, 72, 8);
-      rect(c, gold, -37, -lift + 27, 70, 4);
-      rect(c, gold, -40, -lift + 23, 7, 6);
-    }
-    c.translate(0, -lift);
-    c.scale(2, 2);
-    if (k === "eagle")
-      for (const i of [-1, 1]) rect(c, "#92593f", i * 18 - 11, -5 + Math.sin(f * 0.21) * 5, 22, 6);
-    if (k === "eagle" || k === "sled" || k === "goat") sprite(c, sprites[k]);
-    else sprite(c, sprites.bandit);
   }
   c.restore();
 }
