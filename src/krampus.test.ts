@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { damageBossPart } from "./boss.ts";
-import { chainSwing, createKrampus, krampusPhase, stepKrampus } from "./krampus.ts";
+import { chainSwing, createKrampus, krampusPhase, stepKrampus, MIDNIGHT_HP } from "./krampus.ts";
 
 const player = { x: 200, y: 270 };
 const create = () => createKrampus(1280, 720);
@@ -16,13 +16,15 @@ test("Krampus's engines have distinct firing windows and stop firing when broken
   assert.equal(top.charging, true);
   assert.equal(bottom.charging, false);
   const shots = Array.from({ length: 40 }, () => step(b)).flatMap(a => a.shots);
-  assert.equal(shots.length, 2);
-  assert.ok(shots.every(s => s.dy === top.aimY && s.dx === top.aimX));
-  damageBossPart(b, top, 32);
+  assert.equal(shots.length, 6);
+  assert.deepEqual(shots.slice(0, 3).map(s => [s.dx, s.dy]), shots.slice(3).map(s => [s.dx, s.dy]));
+  assert.equal(shots[1].dx, top.aimX);
+  assert.equal(shots[1].dy, top.aimY);
+  damageBossPart(b, top, top.maxHp);
   assert.equal(damageBossPart(b, core, 50), "shield");
   const turn = Array.from({ length: 240 }, () => step(b));
   assert.equal(turn.flatMap(a => a.bombs).length, 3);
-  assert.equal(turn.flatMap(a => a.shots).length, 4);
+  assert.equal(turn.flatMap(a => a.shots).length, 12);
 });
 
 test("engine hitboxes stay in the corridor at the smallest landscape and portrait sizes", () => {
@@ -45,8 +47,8 @@ test("engine hitboxes stay in the corridor at the smallest landscape and portrai
 function exposed() {
   const b = create();
   b.tick = 235;
-  damageBossPart(b, b.parts[1], 32);
-  damageBossPart(b, b.parts[2], 32);
+  damageBossPart(b, b.parts[1], b.parts[1].maxHp);
+  damageBossPart(b, b.parts[2], b.parts[2].maxHp);
   return b;
 }
 
@@ -56,7 +58,7 @@ test("breaking both engines starts a fresh homing and reindeer cycle", () => {
   const cycle = Array.from({ length: 330 }, () => step(b));
   assert.equal(cycle[60].reindeer, true);
   assert.equal(cycle.filter(a => a.reindeer).length, 1);
-  assert.equal(cycle.flatMap(a => a.shots).length, 0);
+  assert.equal(cycle.flatMap(a => a.shots).length, 9);
   assert.deepEqual(cycle.flatMap(a => a.bombs.map(bomb => bomb.kind)), ["homing", "homing", "homing"]);
   assert.equal(cycle.slice(0, 60).flatMap(a => a.bombs).length, 0);
   assert.equal(damageBossPart(b, b.parts[0], 1), "hit");
@@ -83,12 +85,13 @@ test("midnight interrupts an active chain and alternates split and ice barrages"
   const b = exposed();
   for (let i = 0; i <= 249; i++) step(b);
   assert.equal(chainSwing(b)?.warning, false);
-  damageBossPart(b, b.parts[0], 77);
+  damageBossPart(b, b.parts[0], b.parts[0].maxHp - MIDNIGHT_HP);
   assert.equal(krampusPhase(b), 3);
   const sequence = Array.from({ length: 360 }, () => step(b));
   assert.equal(chainSwing(b), null);
   assert.ok(sequence.every(a => !a.chainHit && !a.reindeer));
-  assert.equal(sequence[54].shots.length, 3);
+  assert.ok(sequence.slice(0, 54).every(a => !a.shots.length));
+  for (const i of [54, 62, 70]) assert.equal(sequence[i].shots.length, 5);
   for (const { dx, dy } of sequence.flatMap(a => a.shots)) {
     assert.ok(Math.abs(Math.hypot(dx, dy) - 1) < 0.0001);
   }
@@ -97,7 +100,7 @@ test("midnight interrupts an active chain and alternates split and ice barrages"
 
 test("destroyed Krampus stops attacking for all seven seconds of the city finale", () => {
   const b = exposed();
-  damageBossPart(b, b.parts[0], 132);
+  damageBossPart(b, b.parts[0], b.parts[0].maxHp);
   assert.ok(b.dead);
   for (let i = 0; i < 420; i++) {
     assert.deepEqual(step(b), { shots: [], bombs: [], reindeer: false, chainHit: false });

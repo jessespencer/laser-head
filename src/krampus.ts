@@ -5,22 +5,41 @@ type Shot = Point & { dx: number; dy: number };
 type Parcel = Shot & { kind: "red" | "split" | "homing" | "ice" | "present" };
 type Attacks = { shots: Shot[]; bombs: Parcel[]; reindeer: boolean; chainHit: boolean };
 
+export const MIDNIGHT_HP = 72;
+
 export function createKrampus(w: number, h: number): Boss {
   const b = createBoss(w, h);
   b.variant = "krampus";
-  for (const p of b.parts) p.hp = p.maxHp = p.kind === "core" ? 132 : 32;
+  for (const p of b.parts) p.hp = p.maxHp = p.kind === "core" ? 168 : 44;
   return b;
 }
 
 export function krampusPhase(b: Boss): 1 | 2 | 3 {
   if (bossPhase(b)) return 1;
-  return b.parts[0].hp > 55 ? 2 : 3;
+  return b.parts[0].hp > MIDNIGHT_HP ? 2 : 3;
 }
 
 function aim(source: Point, target: Point) {
   const x = target.x - source.x, y = target.y - source.y;
   const length = Math.hypot(x, y) || 1;
   return { dx: x / length, dy: y / length };
+}
+
+// Use the same bearings for the warning dots and every shot in the burst.
+const engineFan = [-0.16, 0, 0.16];
+const midnightFan = [-0.34, -0.17, 0, 0.17, 0.34];
+export function krampusFan(phase: number) {
+  return phase === 3 ? midnightFan : engineFan;
+}
+
+function fireFan(attacks: Attacks, source: Boss["parts"][number], angles: number[]) {
+  for (const a of angles) {
+    attacks.shots.push({
+      x: source.x, y: source.y,
+      dx: source.aimX * Math.cos(a) - source.aimY * Math.sin(a),
+      dy: source.aimX * Math.sin(a) + source.aimY * Math.cos(a),
+    });
+  }
 }
 
 // Independent cannons. Each engine locks its bearing, lights up for half
@@ -30,14 +49,14 @@ function sleigh(b: Boss, player: Point, attacks: Attacks) {
   for (let i = 1; i <= 2; i++) {
     const p = b.parts[i];
     if (p.hp <= 0) continue;
-    const t = (age + (i - 1) * 75) % 150;
+    const t = (age + (i - 1) * 60) % 120;
     if (t === 0) {
       const { dx, dy } = aim(p, player);
       p.aimX = dx;
       p.aimY = dy;
     }
     p.charging = t < 30;
-    if (t === 30 || t === 38) attacks.shots.push({ x: p.x, y: p.y, dx: p.aimX, dy: p.aimY });
+    if (t === 30 || t === 38) fireFan(attacks, p, engineFan);
   }
 
   // A rack ejects three presents in a row. Each has its own intercept window.
@@ -104,13 +123,12 @@ function freeFlight(b: Boss, player: Point, w: number, h: number, attacks: Attac
   }
   core.charging = salvo >= 30 && salvo < 60;
   if (salvo === 60) {
+    fireFan(attacks, core, engineFan);
     attacks.bombs.push({
       x: core.x, y: core.y, dx: core.aimX * 3.4, dy: core.aimY * 3.4, kind: "homing",
     });
   }
 }
-
-export const fanAngles = [-0.24, 0, 0.24];
 
 function meltdown(b: Boss, player: Point, attacks: Attacks) {
   b.midnight ??= b.tick;
@@ -125,15 +143,7 @@ function meltdown(b: Boss, player: Point, attacks: Attacks) {
     core.aimY = dy;
   }
   core.charging = t >= 24 && t < 54;
-  if (t === 54) {
-    for (const a of fanAngles) {
-      attacks.shots.push({
-        x: b.x, y: b.y,
-        dx: core.aimX * Math.cos(a) - core.aimY * Math.sin(a),
-        dy: core.aimX * Math.sin(a) + core.aimY * Math.cos(a),
-      });
-    }
-  }
+  if (t === 54 || t === 62 || t === 70) fireFan(attacks, core, midnightFan);
   // Leave an opening between fans. Intercepting close to the reactor
   // can chain through the next parcel while it's still in the rack.
   if (t === 90 || t === 110 || t === 130) {

@@ -1,4 +1,4 @@
-import { TUNNEL, DETACH_DELAY, railDistance, bossPart } from "./train";
+import { TUNNEL, DETACH_DELAY, PHANTOM_CYCLE, railDistance, bossPart } from "./train";
 import { particleCount } from "./effects";
 import { summarize, type Summary } from "./frame-stats";
 import { getEnemies, spawnMine, spawnRandomEnemy, spawnWave } from "./enemies";
@@ -146,7 +146,9 @@ export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: nu
     if (t.detached) {
       input.keys.add(" ");
       const goal = t.targets.find(bossPart) ?? t.targets.find((u) => u.x > sim.player.x);
-      if (goal && Math.abs(goal.y - sim.player.y) > 5) input.keys.add(goal.y < sim.player.y ? "w" : "s");
+      // Break off the firing line after the Phantom locks a volley.
+      if (t.phase && t.phaseAge % PHANTOM_CYCLE >= 105) input.keys.add("w");
+      else if (goal && Math.abs(goal.y - sim.player.y) > 5) input.keys.add(goal.y < sim.player.y ? "w" : "s");
       if (t.phaseAge % 360 === 140) input.bombRequested = true;
     } else if (t.route >= TUNNEL) {
       input.jumpRequested = t.wait >= DETACH_DELAY;

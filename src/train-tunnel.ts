@@ -12,6 +12,8 @@ import {
   TUNNEL,
   CAR_BONUS,
   phantom,
+  phantomFan,
+  PHANTOM_CYCLE,
   scale,
   exposed,
   bossPart,
@@ -30,14 +32,15 @@ function add(t: Train, kind: Enemy, lane: number, hp = 1, offset = 0) {
 function phase(t: Train, n: number) {
   t.phase = n;
   t.phaseAge = 0;
+  t.aim = null;
   t.targets = [];
   clearEnemyShots();
   playSound("warning");
   if (n === 1) {
-    add(t, "wheel", -1, 20);
-    add(t, "wheel", 1, 20);
-  } else if (n === 2) add(t, "furnace", 0, 42);
-  else add(t, "core", 0, 64);
+    add(t, "wheel", -1, 28);
+    add(t, "wheel", 1, 28);
+  } else if (n === 2) add(t, "furnace", 0, 62);
+  else add(t, "core", 0, 88);
 }
 function wave(t: Train) {
   const age = t.route - TUNNEL;
@@ -151,8 +154,15 @@ export function stepTunnel(sim: Sim, input: SimInput, a: Actions, launch: boolea
     const age = ++t.phaseAge,
       b = phantom(t);
     if (t.phase === 2 && age % 100 === 25) add(t, "claw", age % 200 < 100 ? 0.42 : 0.62, 3);
-    if (age % 100 === 90) {
-      for (const rise of [-0.21, 0, 0.21]) spawnEnemyShot(b.x, b.y, -1, rise, W / 170);
+    // Show the bearing for half a second. Both volleys keep that direction.
+    const beat = age % PHANTOM_CYCLE;
+    if (beat === 60) t.aim = Math.atan2(p.y - b.y, p.x - b.x);
+    if (t.aim !== null && (beat === 90 || beat === 98)) {
+      for (const angle of phantomFan(t)) {
+        const a = t.aim + angle;
+        spawnEnemyShot(b.x, b.y, Math.cos(a), Math.sin(a), W / 92);
+      }
+      if (beat === 98) t.aim = null;
     }
   }
   updateEnemyShots();

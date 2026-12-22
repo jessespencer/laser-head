@@ -5,7 +5,7 @@ export const SECTION = 1350,
   SIGHT = 265;
 // Trail distance per 60 Hz tick. A full brake still gives the same slow approach.
 export const CRUISE = 1.55, TUCK = 2.3, BRAKE = 0.55, EXPERT_BOOST = 1.28;
-export const BOSS_HEALTH = 65,
+export const BOSS_HEALTH = 108,
   YETI_Z = 151;
 export const trails = ["GREEN RUN", "BLUE CRUISER", "BLACK DIAMOND", "TERRAIN PARK", "YETI RUN"];
 export type SkiKind =

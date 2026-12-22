@@ -1,5 +1,5 @@
 import type { Boss } from "./boss";
-import { chainSwing, fanAngles, krampusPhase } from "./krampus";
+import { chainSwing, krampusFan, krampusPhase, MIDNIGHT_HP } from "./krampus";
 import { armor, burningWing, chest, engine, helmet, ring, sleigh, wing } from "./krampus-sprites-view";
 import { renderX, renderY } from "./motion";
 import { CANVAS_H, CANVAS_W } from "./types";
@@ -140,7 +140,7 @@ function warnings(c: Context, b: Boss, phase: number) {
   for (const p of b.parts) {
     if (p.hp <= 0 || !p.charging) continue;
     const aim = Math.atan2(p.aimY, p.aimX);
-    for (const delta of phase === 3 ? fanAngles : [0]) {
+    for (const delta of krampusFan(phase)) {
       const dx = Math.cos(aim + delta), dy = Math.sin(aim + delta);
       for (let i = 0; i < 8; i++) {
         const d = p.half + 12 + 13 * i;
@@ -239,7 +239,7 @@ function drawGauge(c: Context, b: Boss, phase: number) {
     c.fillRect(left, 94, Math.ceil(span * part.hp / part.maxHp), 7);
     if (phase === 2) {
       c.fillStyle = armor.S;
-      c.fillRect(left + Math.round(55 * span / part.maxHp), 94, 3, 7);
+      c.fillRect(left + Math.round(MIDNIGHT_HP * span / part.maxHp), 94, 3, 7);
     }
   });
   c.restore();
