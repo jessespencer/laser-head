@@ -1,5 +1,7 @@
 import { rect, glow, type Context } from "./denver-sky-view";
 import { scale, track, railDistance, gapWidth, TUNNEL, SLIDE, type Hazard, type Train } from "./train";
+import { spriteFor } from "./enemies-view";
+import { reducedMotion } from "./flatirons-view";
 import { venting } from "./train-tunnel";
 import { disc } from "./locomotive-view";
 import { renderX, renderY } from "./motion";
@@ -36,10 +38,6 @@ const sprites = {
     "     rrroo     ", "    rrrrrrr    ", "    kccccck    ", "    kkkkkkk    ",
     "  o  ddrrdd    ", "  rrskdrrdd    ", "  rrrrdddkd oo ", " oggrrrrrrrrrr ",
     " ooorrrrrrdddd ", "  k  kkkkkkkk  ", "cckcccdddddddc ", "     kkkkkkkk  ",
-  ],
-  bat: [
-    "k      k   k      k", "dk     dk kd     kd", "dddk   ddddd   kddd", "dsdddkdrd drdkdddsd",
-    "ddkdddkrkkkrkdddkdd", "dk kdddkkkkkdddk kd", "k   kdkdsssdkdk   k", "      k g g k      ",
   ],
 };
 function sprite(c: Context, rows: string[]) {
@@ -264,13 +262,16 @@ export function drawRaiders(c: Context, t: Train, f: number) {
     if (["wheel", "furnace", "core"].includes(u.kind)) continue;
     c.save();
     c.translate(renderX(u), renderY(u));
+    if (u.kind === "scout" || u.kind === "drone") {
+      const active = !reducedMotion.matches && Math.floor(f / (u.kind === "drone" ? 9 : 5)) % 2 === 0;
+      const sheet = spriteFor(u.kind, active, false, u.hit ? "#fff" : "");
+      c.drawImage(sheet, -sheet.width / 2, -sheet.height / 2);
+      c.restore();
+      continue;
+    }
     c.scale(1.65 * s, 1.65 * s);
     if (u.hit) glow(c, "#ffed94ca", 0, 0, 33);
     switch (u.kind) {
-      case "bat":
-        c.scale(1, 1.2 + 0.43 * Math.sin(f * 0.28));
-        sprite(c, sprites.bat);
-        break;
       case "cart":
       case "coal":
         for (const i of [-8, 8]) disc(c, ink, i, 10, 4);
@@ -292,14 +293,8 @@ export function drawRaiders(c: Context, t: Train, f: number) {
       case "claw":
         claw(c, f);
         break;
-      case "drone":
       case "turret":
-        if (u.kind === "turret") rect(c, blue, -5, -72, 10, 65);
-        else
-          for (const i of [-1, 1]) {
-            rect(c, gold, i * 15 - 5, -8, 10, 13);
-            rect(c, snow, i * 15 - 10, -10, 20, 2);
-          }
+        rect(c, blue, -5, -72, 10, 65);
         rect(c, ink, -12, -10, 24, 22);
         rect(c, blue, -11, -8, 22, 5);
         rect(c, red, -14, -2, 17, 6);

@@ -1,5 +1,6 @@
+import { flightPosition, type Pattern } from "./formations";
 import type { Sim, SimInput } from "./sim";
-import { CANVAS_W as W, CANVAS_H as H } from "./types";
+import { CANVAS_W as W, CANVAS_H as H, ENEMY_TYPES } from "./types";
 import { rememberPosition, shotHits } from "./motion";
 import { updatePlayer } from "./player";
 import { clearLasers, clearUltraLasers, getLasers, getUltraLasers } from "./laser";
@@ -43,6 +44,17 @@ function phase(t: Train, n: number) {
   else add(t, "core", 0, 88);
   t.phaseMax = t.targets.reduce((sum, part) => sum + part.max, 0);
 }
+// Flatirons formations in the airspace between the tunnel lights and the train.
+function squadron(t: Train, pattern: Pattern, lane: number, count: number) {
+  const speed = Math.max(5.5, Math.min(11, W / 158));
+  for (let slot = 0; slot < count; slot++) {
+    const kind = (slot + 1) % 3 === 0 ? "drone" : "scout";
+    const hp = ENEMY_TYPES[kind].hp;
+    const flight = { pattern, lane, slot, count, speed, age: -12 * slot };
+    t.targets.push({ kind, lane, flight, hp, max: hp, x: W + 70, y: H * lane, age: 0, hit: 0 });
+  }
+}
+
 function wave(t: Train) {
   const age = t.route - TUNNEL;
   if (t.route >= CHASE) {
@@ -50,9 +62,10 @@ function wave(t: Train) {
     return;
   }
   if (age % 300 === 50) {
-    for (let i = 0; i < 3; i++) add(t, "bat", 0.28 + i * 0.12, 1, i * 62);
+    const wave = Math.floor(age / 300);
+    const pattern = (["swoop", "split", "dive"] as const)[wave % 3];
+    squadron(t, pattern, wave % 2 ? 0.55 : 0.42, wave < 3 ? 5 : 6);
   }
-  if (age % 300 === 155) add(t, "drone", age % 600 < 300 ? 0.59 : 0.32, 3);
   if (age % 600 === 255) {
     add(t, "cart", 0.73, 4);
     add(t, "coal", 0.73, 1, 65);
@@ -73,16 +86,19 @@ function move(t: Train, u: Target) {
     u.y = b.y + (u.kind === "wheel" ? 34 : -10) * s;
     return;
   }
-  u.x -= W / (u.kind === "bat" ? 170 : u.kind === "claw" ? 128 : 235);
+  if (u.flight && (u.kind === "scout" || u.kind === "drone")) {
+    u.flight.age++;
+    const size = ENEMY_TYPES[u.kind].size;
+    const p = flightPosition(u.flight, W, H * 0.7 - 102, size);
+    u.x = p.x;
+    u.y = 102 + p.y;
+    if (u.x < -size * 2) u.hp = 0;
+    return;
+  }
+  u.x -= W / (u.kind === "claw" ? 128 : 235);
   switch (u.kind) {
     case "claw":
       u.y = H * (u.lane + 0.16 * Math.sin(age / 27));
-      break;
-    case "bat":
-      u.y = H * (u.lane + 0.11 * Math.sin(age / 17));
-      break;
-    case "drone":
-      u.y = H * (u.lane + 0.12 * Math.sin(age / 31));
       break;
     case "coal":
     case "cart":
@@ -90,8 +106,8 @@ function move(t: Train, u: Target) {
       u.y = track(t, u.x) - 22 * s;
       break;
   }
-  if ((u.kind === "drone" || u.kind === "turret") && age % 75 === 52) {
-    for (const dy of u.kind === "drone" ? [0] : [0, 0.24, 0.48]) spawnEnemyShot(u.x, u.y, -1, dy, W / 165);
+  if (u.kind === "turret" && age % 75 === 52) {
+    for (const dy of [0, 0.24, 0.48]) spawnEnemyShot(u.x, u.y, -1, dy, W / 165);
   }
   if (u.kind === "vent" && u.age === 85) playSound("steam");
   if (u.x < -45 * s) u.hp = 0;
@@ -173,7 +189,8 @@ export function stepTunnel(sim: Sim, input: SimInput, a: Actions, launch: boolea
     if (!u.hp) continue;
     move(t, u);
     if (!u.hp || !exposed(t, u)) continue;
-    const r = scale() * (u.kind === "wheel" ? 17 : bossPart(u) ? 23 : 21);
+    const flyer = u.kind === "scout" || u.kind === "drone" ? ENEMY_TYPES[u.kind].size : 0;
+    const r = flyer ? flyer / 2 : scale() * (u.kind === "wheel" ? 17 : bossPart(u) ? 23 : 21);
     if (
       bomb &&
       bomb.age > 0 &&
@@ -186,14 +203,15 @@ export function stepTunnel(sim: Sim, input: SimInput, a: Actions, launch: boolea
     }
     for (const shots of [getLasers(), getUltraLasers()]) {
       for (let i = shots.length - 1; i >= 0 && u.hp; i--) {
-        if (!shotHits(shots[i], u, r, r)) continue;
+        if (!shotHits(shots[i], u, r, flyer ? flyer * 0.6 : r)) continue;
         shots.splice(i, 1);
         hit(sim, u, 1, a);
       }
     }
     if (!u.hp || sim.damageImmunity) continue;
     const plume = venting(u) && p.y < u.y && p.y > u.y - 220 * scale();
-    if (Math.abs(p.x - u.x) < r + p.width * 0.25 && (plume || Math.abs(p.y - u.y) < r + p.height * 0.25)) {
+    const contact = flyer ? flyer * 0.4 : r;
+    if (Math.abs(p.x - u.x) < contact + p.width * 0.25 && (plume || Math.abs(p.y - u.y) < contact + p.height * 0.25)) {
       a.damagePlayer(sim);
       if (!bossPart(u) && u.kind !== "vent") u.hp = 0;
     }
