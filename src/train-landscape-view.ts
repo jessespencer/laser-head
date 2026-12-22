@@ -4,7 +4,7 @@ import { snowfall } from "./denver-snow-view";
 import { glow, rect, layer, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
 import { mulberry32 } from "./rng";
-import { scale, platformY, track, gapWidth, railDistance, clamp, mix, HILLS, CLIMB, SLIDE, TUNNEL, type Train } from "./train";
+import { scale, platformY, track, upperRail, CHASE, gapWidth, railDistance, clamp, mix, HILLS, CLIMB, SLIDE, TUNNEL, type Train } from "./train";
 
 const ink = "#0a1029", frost = "#cff7ff", gold = "#ffcf78";
 const mod = (n: number, p: number) => ((n % p) + p) % p;
@@ -179,7 +179,7 @@ function tunnel(c: Context, d: number) {
   for (let i = 0; i < h / 25; i++)
     for (let x = -mod(d * 0.42 + i * 34, 68); x < w; x += 68)
       rect(c, i % 3 ? "#101830" : "#111b34", x, i * 25, 66, 23);
-  for (const y of [h * 0.25, h * 0.29, h * 0.54]) {
+  for (const y of [h * 0.25, h * 0.29]) {
     rect(c, "#304369", 0, y, w, 7);
     rect(c, "#6587a0", 0, y, w, 2);
   }
@@ -194,8 +194,32 @@ function tunnel(c: Context, d: number) {
     rect(c, "#ff4343", x, h * 0.6, 5, 4);
     glow(c, "#ec3551c0", x, h * 0.6, 25);
   }
-  rect(c, "#090c20", 0, h * 0.44 + 64, w, 12);
-  rect(c, "#718ca7", 0, h * 0.44 + 64, w, 3);
+  c.restore();
+}
+
+function viaduct(c: Context, t: Train, d: number) {
+  const s = scale(), w = W / s;
+  const left = w * clamp((CHASE - t.route) / 220);
+  if (left >= w) return;
+  c.save();
+  c.translate(0, upperRail(t));
+  c.scale(s, s);
+  c.beginPath();
+  c.rect(left, 0, w - left, H / s);
+  c.clip();
+  rect(c, "#08091f", 0, 0, w, 20);
+  rect(c, "#542647", 0, 4, w, 11);
+  rect(c, "#ae5361", 0, 15, w, 3);
+  for (let x = -mod(d * 0.8, 144); x < w; x += 144) {
+    rect(c, ink, x, 18, 14, H / s);
+    rect(c, "#46335c", x + 2, 18, 6, H / s);
+    for (let i = 0; i < 6; i++) {
+      rect(c, "#292446", x - 22 + i * 4, 18 + i * 4, 58 - i * 8, 4);
+      rect(c, "#b96a64", x + i * 24, 6, 12, 7);
+    }
+    rect(c, gold, x + 2, 22, 9, 4);
+  }
+  rect(c, "#ffbc86", 0, 0, w, 3);
   c.restore();
 }
 
@@ -282,8 +306,10 @@ export function landscapeView(c: Context, t: Train, f: number) {
   const reduced = reducedMotion.matches;
   const d = reduced ? 0 : t.distance;
   const inside = f >= TUNNEL && t.finish < 148;
-  if (inside) tunnel(c, d);
-  else {
+  if (inside) {
+    tunnel(c, d);
+    viaduct(c, t, d);
+  } else {
     outdoors(c, t, f, d);
     if (f >= SLIDE && !t.finish) avalanche(c, t, reduced ? SLIDE + 145 : f);
     if (f > TUNNEL - 170 && !t.finish) {

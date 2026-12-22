@@ -101,6 +101,7 @@ export function createTrain() {
     targets: [] as Target[],
     phase: 0,
     phaseAge: 0,
+    phaseMax: 0,
     aim: null as number | null,
     finish: 0,
     bonus: 0,
@@ -128,17 +129,18 @@ export function carriage(t: Train, i: number) {
     x = t.cab * W - car.offset * scale();
   return { x, y: track(t, x) - (40 + car.height) * scale() };
 }
+// The upper track rises and falls independently. Both the bridge and
+// the Phantom's wheel rims use this height throughout the encounter.
+export function upperRail(t: Train) {
+  return Math.max(105 + 155 * scale(), H * 0.47 + 14 * scale() * Math.sin(t.distance / 340));
+}
+
 export function phantom(t: Train) {
-  const s = scale(),
-    a = t.phaseAge;
-  if (t.phase === 3) {
-    const x = mix(W - 94 * s, W * t.cab + 182 * s, a / 900);
-    return { x, y: track(t, x) - 68 * s };
-  }
-  return {
-    x: mix(W + 150 * s, W * 0.76, t.phase === 1 ? a / 85 : 1),
-    y: H * (0.43 + 0.095 * Math.sin(a / 69)),
-  };
+  const s = scale(), side = W * 0.76;
+  const x = t.phase === 3
+    ? mix(side, W * t.cab + 110 * s, t.phaseAge / 900)
+    : mix(W + 150 * s, side, t.phase === 1 ? t.phaseAge / 85 : 1);
+  return { x, y: upperRail(t) - 64 * s };
 }
 export const PHANTOM_CYCLE = 140;
 export const phantomCharging = (t: Train) => t.aim !== null && t.phaseAge % PHANTOM_CYCLE < 90;

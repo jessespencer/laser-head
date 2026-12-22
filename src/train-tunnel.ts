@@ -41,6 +41,7 @@ function phase(t: Train, n: number) {
     add(t, "wheel", 1, 28);
   } else if (n === 2) add(t, "furnace", 0, 62);
   else add(t, "core", 0, 88);
+  t.phaseMax = t.targets.reduce((sum, part) => sum + part.max, 0);
 }
 function wave(t: Train) {
   const age = t.route - TUNNEL;
@@ -68,8 +69,8 @@ function move(t: Train, u: Target) {
   if (u.hit) u.hit--;
   if (bossPart(u)) {
     const b = phantom(t);
-    u.x = b.x + u.lane * 64 * s;
-    u.y = b.y + (u.kind === "wheel" ? 43 : -10) * s;
+    u.x = b.x + (u.kind === "wheel" ? u.lane * 62 - 26 : 0) * s;
+    u.y = b.y + (u.kind === "wheel" ? 34 : -10) * s;
     return;
   }
   u.x -= W / (u.kind === "bat" ? 170 : u.kind === "claw" ? 128 : 235);

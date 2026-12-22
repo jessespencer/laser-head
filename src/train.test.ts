@@ -13,7 +13,7 @@ import { enemyShotCount } from "./enemy-shots.ts";
 import { getLasers, getUltraLasers } from "./laser.ts";
 import { setCanvasSize } from "./types.ts";
 import { runScene } from "./stress.ts";
-import { ARRIVAL, CAR_BONUS, CHASE, DEPART, SLIDE, TUNNEL, DETACH_DELAY, detach } from "./train.ts";
+import { ARRIVAL, CAR_BONUS, CHASE, DEPART, SLIDE, TUNNEL, DETACH_DELAY, detach, phantom, upperRail, track, scale } from "./train.ts";
 
 const input = (...keys: string[]): SimInput => ({ keys: new Set(keys), fireRequested: false });
 
@@ -66,6 +66,38 @@ test("boarding consumes one-shot inputs and pausing stops movement and attacks",
   const frozen = structuredClone(s);
   advance(s, 90, input("d", " "));
   assert.deepEqual(s, frozen);
+});
+
+test("holding Up extends the same leap as Space and Down ducks after landing", () => {
+  const up = ride(DEPART), space = ride(DEPART);
+  for (const [s, key] of [[up, "arrowup"], [space, " "]] as const) {
+    stepSim(s, { ...input(key), jumpRequested: true });
+    advance(s, 17, input(key));
+  }
+  assert.ok(up.train.height > 0);
+  assert.equal(up.train.height, space.train.height);
+  advance(up, 60, input("arrowup"));
+  assert.equal(up.train.jump, 0);
+  stepSim(up, input("arrowdown"));
+  assert.equal(up.train.duck, true);
+});
+
+test("the Phantom stays on the upper rail through the final charge", () => {
+  for (const [w, h] of [[1280, 720], [520, 926], [1040, 480]]) {
+    const t = ride(CHASE).train;
+    setCanvasSize(w, h);
+    for (const phase of [1, 2, 3]) {
+      t.phase = phase;
+      for (let age = 0; age <= 900; age += 10) {
+        t.phaseAge = age;
+        t.distance += 30;
+        const b = phantom(t);
+        assert.ok(Math.abs(b.y + 64 * scale() - upperRail(t)) < 0.01);
+        assert.ok(upperRail(t) < track(t, b.x) - 70 * scale());
+        assert.ok(b.y - 34 * scale() > 105);
+      }
+    }
+  }
 });
 
 test("Space jumps the engine, then each coach, without shooting", () => {
