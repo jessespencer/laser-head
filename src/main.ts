@@ -9,7 +9,7 @@ import { fetchTop } from "./leaderboard";
 import { drawTitleSky } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
 import { portrait, spriteImage, spriteSize } from "./avatar-view";
-import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic } from "./audio";
+import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
 
 const uploadScreen = document.getElementById("upload-screen")!;
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
@@ -49,6 +49,12 @@ const defaultSprite = original.decode().then(async () => {
   await img.decode();
   return img;
 });
+
+function syncTitleMusic() {
+  titleMusic(!document.hidden && uploadScreen.style.display !== "none" && !!document.getElementById("play-btn"));
+}
+document.addEventListener("visibilitychange", syncTitleMusic);
+uploadScreen.addEventListener("click", syncTitleMusic);
 
 function showUploadScreen() {
   canvas.style.display = "none";
@@ -218,9 +224,11 @@ function showUploadScreen() {
       });
   };
   bindPortraitConsent(document.getElementById("drop-zone")!, handleFile);
+  syncTitleMusic();
 }
 
 window.addEventListener("keydown", (e) => {
+  if (!e.repeat && uploadScreen.style.display !== "none") syncTitleMusic();
   if (e.key === "Escape") {
     uploadScreen.querySelectorAll(".icon-button").forEach((button) => button.setAttribute("data-dismissed", ""));
     uploadScreen.querySelector<HTMLButtonElement>("#back, #photo-cancel")?.click();
@@ -230,6 +238,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 function handleFile(file: File) {
+  titleMusic(false);
   uploadScreen.innerHTML = `
     <section class="panel">
       <p role="status" id="photo-status">Reading photo…</p>
@@ -450,6 +459,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
 
 function launchGame() {
   if (!loadedImage) return;
+  titleMusic(false);
   uploadScreen.style.display = "none";
   canvas.style.display = "block";
 

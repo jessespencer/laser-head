@@ -43,7 +43,7 @@ let muted = preference("muted");
 let silent = preference("musicOff");
 let paused = false;
 let context: AudioContext | undefined;
-let effects: GainNode, music: GainNode, noise: AudioBuffer;
+let effects: GainNode, music: GainNode, noise: AudioBuffer, limiter: DynamicsCompressorNode;
 let voices = 0,
   beat = 0,
   nextBeat = 0;
@@ -61,7 +61,7 @@ export function unlockAudio() {
   try {
     if (!context) {
       const ctx = new AudioContext();
-      const limiter = ctx.createDynamicsCompressor();
+      limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -13;
       limiter.connect(ctx.destination);
       effects = ctx.createGain();
@@ -106,6 +106,7 @@ function voice(
   duration: number,
   level: number,
   delay = 0,
+  attack = 0.003,
 ) {
   const ctx = context;
   if (!ctx || voices >= 36) return;
@@ -132,7 +133,7 @@ function voice(
   pitch.setValueAtTime(from, start);
   pitch.exponentialRampToValueAtTime(to, start + duration);
   gain.gain.setValueAtTime(0, start);
-  gain.gain.linearRampToValueAtTime(level, start + 0.003);
+  gain.gain.linearRampToValueAtTime(level, start + attack);
   gain.gain.linearRampToValueAtTime(level * 0.65, start + duration * 0.18);
   gain.gain.exponentialRampToValueAtTime(0.0005, start + duration);
   gain.connect(bus);
@@ -309,6 +310,64 @@ function downhillBeat(step: number, delay: number, chase: boolean) {
   voice(music, "sine", note * 2, note * 2, 0.28, 0.14, delay + 0.05);
 }
 
+const flatironsRoots = [55, 43.65, 65.41, 49];
+let stopTitle: (() => void) | undefined;
+
+// A quiet variation on the Flatirons progression. Leave the drums out and
+// let the last bar breathe before looping back to A minor.
+export function titleMusic(active: boolean) {
+  if (!active || silent) {
+    stopTitle?.();
+    stopTitle = undefined;
+    return;
+  }
+  // Retry on a gesture if the browser blocked playback on first load.
+  unlockAudio();
+  if (!context || stopTitle) return;
+  const ctx = context;
+  // Gameplay can still be paused here. Keep its clock and volume untouched.
+  const bus = ctx.createGain();
+  bus.gain.value = 0.055;
+  bus.connect(limiter);
+  const melody = [
+    [12, 15, 10],
+    [12, 16, 19],
+    [12, 7, 4],
+    [12, 7],
+  ];
+  let tick = 0, next = 0, timer = 0;
+  function schedule() {
+    window.clearTimeout(timer);
+    if (ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    next = Math.max(next, now);
+    if (next <= now + 0.15) {
+      const bar = Math.floor(tick / 3) % 4;
+      const step = tick % 3;
+      const bass = flatironsRoots[bar] * 2;
+      const delay = next - now;
+      if (step === 0) voice(bus, "sine", bass, bass, 2.4, 0.34, delay, 0.09);
+      const interval = melody[bar][step];
+      if (interval !== undefined) {
+        const note = bass * 2 * 2 ** (interval / 12);
+        voice(bus, "triangle", note, note, 1.1, 0.24, delay, 0.035);
+      }
+      tick++;
+      // Three gently syncopated entries per bar at 84 BPM.
+      next += [3, 2, 3][step] * (30 / 84);
+    }
+    timer = window.setTimeout(schedule, (next - now - 0.12) * 1000);
+  }
+  ctx.addEventListener("statechange", schedule);
+  schedule();
+  stopTitle = () => {
+    ctx.removeEventListener("statechange", schedule);
+    window.clearTimeout(timer);
+    bus.gain.setTargetAtTime(0, ctx.currentTime, 0.018);
+    window.setTimeout(() => bus.disconnect(), 120);
+  };
+}
+
 // Schedule sixteenths against the audio clock, never against display FPS.
 // Skip missed beats after suspending the tab instead of playing a backlog.
 export function scoreMusic(sector: number, boss: boolean, combo: number, finale = false) {
@@ -342,7 +401,7 @@ export function scoreMusic(sector: number, boss: boolean, combo: number, finale 
     }
     const bar = Math.floor(beat / 16) % 4;
     const root = (
-      boss ? [55, 55, 58.27, 49] : sector === 1 ? [55, 43.65, 65.41, 49] : [73.42, 55, 65.41, 49]
+      boss ? [55, 55, 58.27, 49] : sector === 1 ? flatironsRoots : [73.42, 55, 65.41, 49]
     )[bar];
     const bass = root * (step === 6 || step === 14 ? 2 : 1);
     if (step % 2 === 0 || step === 11) voice(music, "triangle", bass, bass, 0.25, 0.64, delay);
