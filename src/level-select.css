@@ -112,14 +112,14 @@
 }
 @media (max-height: 570px) and (min-width: 481px) {
   .levels {
-    width: min(100%, 580px);
-    gap: 12px;
+    width: min(100%, 680px);
+    gap: 7px;
     margin-bottom: 12px;
   }
   .levels label {
     padding-block: 14px 5px;
     gap: 4px;
-    font-size: clamp(9px, 1.63vw, 11px);
+    font-size: clamp(8px, 1.55vw, 11px);
   }
   .landmark {
     width: 56px;
