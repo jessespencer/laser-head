@@ -64,7 +64,9 @@ pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 
 Find the deployed version in **About** or [version.txt](https://jessespencer.dev/laser-head/version.txt).
 GitHub Pages increments the patch for each new commit it ships from `main` and
-tags it `vX.Y.Z` after deployment. A retry of the same commit keeps its number.
+tags it `vX.Y.Z` after deployment. Each [GitHub release](https://github.com/jessespencer/laser-head/releases)
+lists the merged PRs and links to the full comparison since the previous version.
+Retrying the same deployment preserves its number and any published notes.
 For a minor or major release, raise the baseline in `package.json` in the PR.
 Run `git fetch --tags` before building locally to include recent releases.
 
