@@ -536,8 +536,20 @@ progress {
     cursor: default;
   }
 }
-#intermission.boarding {
-  margin-top: 5dvh;
+#intermission {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+#intermission h2 {
+  margin-top: 0;
+}
+#intermission p {
+  text-wrap: balance;
 }
 #intermission.boarding::backdrop {
   background: color-mix(in srgb, var(--shadow) 45%, transparent);
