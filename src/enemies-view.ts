@@ -21,7 +21,13 @@ export function spriteFor(kind: Guardian, active: boolean, damaged: boolean, fla
   const key = `${kind}-${active}-${damaged}-${flash}`;
   const cached = cache.get(key);
   if (cached) return cached;
-  const sprite = guardianSprite(kind, active, damaged);
+  const color = active && (kind === "hunter" || kind === "spreader") ? "#fff6ac" : glow[kind];
+  const canvas = glowingSprite(guardianSprite(kind, active, damaged), color, flash);
+  cache.set(key, canvas);
+  return canvas;
+}
+
+export function glowingSprite(sprite: HTMLCanvasElement, color: string, flash: string) {
   if (flash) {
     const c = sprite.getContext("2d")!;
     c.globalCompositeOperation = "source-atop";
@@ -29,14 +35,13 @@ export function spriteFor(kind: Guardian, active: boolean, damaged: boolean, fla
     c.fillRect(0, 0, sprite.width, sprite.height);
   }
   const canvas = document.createElement("canvas");
-  const size = sprite.width * 3;
-  canvas.width = canvas.height = size + GLOW_PAD * 2;
+  canvas.width = sprite.width * 3 + GLOW_PAD * 2;
+  canvas.height = sprite.height * 3 + GLOW_PAD * 2;
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingEnabled = false;
-  ctx.shadowColor = flash || (active && (kind === "hunter" || kind === "spreader") ? "#fff6ac" : glow[kind]);
+  ctx.shadowColor = flash || color;
   ctx.shadowBlur = 15;
-  ctx.drawImage(sprite, GLOW_PAD, GLOW_PAD, size, size);
-  cache.set(key, canvas);
+  ctx.drawImage(sprite, GLOW_PAD, GLOW_PAD, sprite.width * 3, sprite.height * 3);
   return canvas;
 }
 
