@@ -13,12 +13,6 @@ const palette: Record<string, string> = {
   k: ink, w: snow, r: red, g: gold, s: "#8597ae", d: "#384060", b: "#91503e", c: "#67f6ff", o: "#f27b32",
 };
 const sprites = {
-  bandit: [
-    "    bbbbbbb    ", "    bgobbbb    ", " bbbbbbbbbbbbb ", "  kkssssssskk  ",
-    "  sksssssssks  ", "  swkkssskkws  ", "  skkwkkkwkks  ", "   skkwkwkks   ",
-    "   rwwkkkwwr rr", "   rrrrrrrrrrr ", "  ssbrrrrrbs   ", "  sdbbbgbbds   ",
-    "   kkkbbkkk    ", "  kkk    kkk   ",
-  ],
   goat: [
     "  ggg     ggg  ", " gg  g   g  gg ", " g   g   g   g ", "  g  g   g  g  ",
     " wwggwwwwwggww ", "  sswwwwwwwss  ", "   wkkwwwkkw   ", "   wrrwwwrrw   ",
@@ -55,24 +49,6 @@ function dynamite(c: Context, y: number) {
   glow(c, "#ffb533dd", 2, y - 12, 11);
   rect(c, gold, 0, y - 13, 4, 3);
 }
-function claw(c: Context, frame: number) {
-  const spread = Math.round(3 * Math.sin(frame * 0.16));
-  for (const side of [-1, 1]) {
-    c.save();
-    c.scale(1, side);
-    for (let i = 0; i < 5; i++) {
-      rect(c, blue, 4 - i * 4, 2 + i * 2 + spread, 6, 5);
-      rect(c, snow, 4 - i * 4, 5 + i * 2 + spread, 6, 2);
-    }
-    rect(c, snow, -16, 6 + spread, 5, 8);
-    rect(c, gold, -17, 4 + spread, 3, 6);
-    c.restore();
-  }
-  disc(c, ink, 6, 0, 10);
-  disc(c, red, 6, 0, 6);
-  disc(c, snow, 6, 0, 3);
-}
-
 // Each trackside board marks a takeoff point at cruising speed.
 function signal(c: Context, h: Hazard, armed: boolean) {
   const k = h.kind;
@@ -280,7 +256,7 @@ export function drawRaiders(c: Context, t: Train, f: number, armed = false) {
     }
   }
   for (const u of t.targets) {
-    if (["wheel", "furnace", "core"].includes(u.kind)) continue;
+    if (u.kind === "wheel" || u.kind === "core" || u.kind === "furnace") continue;
     c.save();
     c.translate(renderX(u), renderY(u));
     if (u.kind === "scout" || u.kind === "drone") {
@@ -290,38 +266,32 @@ export function drawRaiders(c: Context, t: Train, f: number, armed = false) {
       c.restore();
       continue;
     }
-    c.scale(1.65 * s, 1.65 * s);
-    if (u.hit) glow(c, "#ffed94ca", 0, 0, 33);
-    switch (u.kind) {
-      case "cart":
-      case "coal":
-        for (const i of [-8, 8]) disc(c, ink, i, 10, 4);
-        rect(c, blue, -15, -5, 30, 13);
-        rect(c, ink, -16, -7, 32, 4);
-        if (u.kind === "coal") dynamite(c, -8);
-        else {
-          c.translate(0, -17);
-          sprite(c, sprites.bandit);
+    c.scale(s, s);
+    if (u.kind === "turret") {
+      const mount = Math.max(120, Math.ceil(u.y / s));
+      rect(c, ink, -2, -mount, 19, mount - 12);
+      rect(c, "#374060", 1, -mount, 13, mount - 12);
+      rect(c, "#778bb1", 2, -mount, 3, mount - 12);
+      for (let i = 0; 24 + i * 22 <= mount; i++) {
+        rect(c, ink, -4, -24 - i * 22, 23, 8);
+        rect(c, blue, -2, -23 - i * 22, 18, 2);
+      }
+      if (u.age % 75 >= 35 && u.age % 75 < 52) {
+        glow(c, "#ff582baa", -24, 2, 20);
+        rect(c, gold, -26, 0, 5, 5);
+      }
+    } else if (u.kind === "vent") {
+      if (venting(u)) {
+        for (let i = 0; i < 20; i++) {
+          const dx = reducedMotion.matches ? 0 : Math.sin(f * 0.25 + i) * 8;
+          disc(c, "#c4edffad", dx, -i * 11, 13 + i % 8);
         }
-        break;
-      case "vent":
-        rect(c, ink, -14, -8, 28, 21);
-        for (let i = 0; i < 5; i++) rect(c, gold, -12 + i * 5, -6, 3, 15);
-        if (venting(u)) {
-          for (let i = 0; i < 20; i++) disc(c, "#c4edffad", Math.sin(f + i) * 5, -i * 6.5, 8 + (i % 6));
-        } else if (u.age < 85) for (let i = 0; i < 10; i++) rect(c, red, -2, -i * 13 - 11, 4, 7);
-        break;
-      case "claw":
-        claw(c, f);
-        break;
-      case "turret":
-        rect(c, blue, -5, -72, 10, 65);
-        rect(c, ink, -12, -10, 24, 22);
-        rect(c, blue, -11, -8, 22, 5);
-        rect(c, red, -14, -2, 17, 6);
-        glow(c, "#ff673ebc", -11, 1, 12);
-        break;
+      } else if (u.age < 85) {
+        for (let i = 0; i < 10; i++) rect(c, red, -3, -i * 21 - 28, 6, 11);
+      }
+      rect(c, ink, -23, 10, 46, 12);
     }
+    drawRaider(c, u.kind, f, !!u.hit);
     c.restore();
   }
 }
