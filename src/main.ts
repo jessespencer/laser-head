@@ -1,12 +1,12 @@
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent } from "./portrait-consent";
 import { playtest, startGame } from "./game";
-import { levelPicker } from "./level-select";
+import { bindLevelPicker } from "./level-select";
 import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
 import { fetchTop } from "./leaderboard";
-import { drawTitleSky } from "./flatirons-view";
+import { drawTitleSky, reducedMotion } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
 import { portrait, spriteImage, spriteSize } from "./avatar-view";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
@@ -56,6 +56,27 @@ function syncTitleMusic() {
 document.addEventListener("visibilitychange", syncTitleMusic);
 uploadScreen.addEventListener("click", syncTitleMusic);
 
+let titleTimer: number;
+let paintTitle: ((t: number) => void) | null = null;
+
+function syncTitleAnimation() {
+  clearInterval(titleTimer);
+  if (!paintTitle || document.hidden) return;
+  paintTitle(0);
+  if (!reducedMotion.matches) {
+    const start = performance.now();
+    titleTimer = window.setInterval(() => paintTitle?.((performance.now() - start) / 1000), 1000 / 12);
+  }
+}
+document.addEventListener("visibilitychange", syncTitleAnimation);
+reducedMotion.addEventListener("change", syncTitleAnimation);
+
+function stopTitle() {
+  paintTitle = null;
+  clearInterval(titleTimer);
+  titleMusic(false);
+}
+
 function showUploadScreen() {
   canvas.style.display = "none";
   uploadScreen.style.display = "grid";
@@ -82,8 +103,8 @@ function showUploadScreen() {
           </picture>
           <canvas id="logo" aria-hidden="true"></canvas>
         </h1>
-        ${levelPicker(startingLevel)}
         <div class="actions">
+          <button class="levels" role="combobox" aria-controls="level-menu" aria-expanded="false"></button>
           <button class="primary" id="play-btn">
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h1v1h2v1h2v1h2v2H6v1H4v1H2v1H1z"/></svg>
             Start game
@@ -120,8 +141,16 @@ function showUploadScreen() {
       </dialog>
     </section>`;
 
-  drawTitleSky(document.querySelector(".backdrop")!);
-  drawMarquee(document.querySelector("#logo")!);
+  const sky = drawTitleSky(document.querySelector(".backdrop")!);
+  const marquee = drawMarquee(document.querySelector("#logo")!);
+  paintTitle = (t) => {
+    sky(t);
+    marquee(t);
+  };
+  syncTitleAnimation();
+
+  // The pixel GIF uses all eight frames of default-preview.gif, including
+  // the eye lasers, with the same 44×44 palette treatment as the game.
   const pilot = document.querySelector<HTMLImageElement>(".pilot")!;
   const still = document.querySelector<HTMLSourceElement>(".scene source")!;
   const swap = document.getElementById("swap");
@@ -129,8 +158,8 @@ function showUploadScreen() {
     loadedImage = image;
     const custom = image === userUploadedImage;
     if (custom) still.removeAttribute("srcset");
-    else still.srcset = original.src;
-    pilot.src = custom ? image.src : `${import.meta.env.BASE_URL}default-preview.gif`;
+    else still.srcset = `${import.meta.env.BASE_URL}default-preview-still.png`;
+    pilot.src = custom ? image.src : `${import.meta.env.BASE_URL}default-preview-pixel.gif`;
     if (swap) swap.textContent = custom ? "Use default head" : "Use saved face";
   }
   defaultSprite.then((img) => {
@@ -203,15 +232,10 @@ function showUploadScreen() {
       : "Drag to move and fire · Tap Bomb to launch";
   }
   showControls();
-  for (const option of uploadScreen.querySelectorAll<HTMLInputElement>('input[name="level"]')) {
-    option.onchange = () => {
-      startingLevel = Number(option.value) as Sim["sector"];
-      showControls();
-    };
-    option.onkeydown = (event) => {
-      if (event.key === "Enter" && !event.repeat) start.click();
-    };
-  }
+  bindLevelPicker(uploadScreen.querySelector(".levels")!, startingLevel, (sector) => {
+    startingLevel = sector;
+    showControls();
+  });
   start.onclick = () => {
     unlockAudio();
     if (loadedImage) launchGame();
@@ -238,7 +262,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 function handleFile(file: File) {
-  titleMusic(false);
+  stopTitle();
   uploadScreen.innerHTML = `
     <section class="panel">
       <p role="status" id="photo-status">Reading photo…</p>
@@ -459,7 +483,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false) {
 
 function launchGame() {
   if (!loadedImage) return;
-  titleMusic(false);
+  stopTitle();
   uploadScreen.style.display = "none";
   canvas.style.display = "block";
 
