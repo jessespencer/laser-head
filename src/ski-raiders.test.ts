@@ -14,6 +14,7 @@ function ride(speed: number, hard: boolean) {
     stepRaiders(s);
     for (const u of s.units) if (u.age === 1) spawns.push(u.kind);
   }
+  assert.equal(s.units.length, 0, "the approach clears before the Yeti arrives");
   return spawns;
 }
 
@@ -43,11 +44,11 @@ test("snowballs aim when thrown and cannot follow a last-second carve", () => {
   const s = createSki();
   s.distance = 395;
   s.x = -0.6;
-  for (let i = 0; i < 105; i++) stepRaiders(s);
+  for (let i = 0; i < 60; i++) stepRaiders(s);
   const ball = s.units.find((u) => u.kind === "snowball")!;
   assert.ok(ball);
   s.x = 0.9;
-  for (let i = 0; i < 80; i++) stepRaiders(s);
+  for (let i = 0; i < 60; i++) stepRaiders(s);
   assert.equal(ball.x, -0.6);
   assert.ok(ball.z > 0 && ball.z < 32);
   for (let i = 0; i < 130; i++) stepRaiders(s);
@@ -67,4 +68,37 @@ test("patrol overtakes from outside the track, commits to a lane and brakes", ()
   s.x = -0.9;
   for (let i = 0; i < 119; i++) stepRaiders(s);
   assert.ok(patrol.z < 5 && Math.abs(patrol.x - 0.1) < 0.01);
+});
+
+test("the first pack enters within a second and overlapping attacks stay within six visible threats", () => {
+  const s = createSki();
+  let crowded = 0;
+  for (let tick = 1; tick < PURSUIT; tick++) {
+    s.distance = tick;
+    s.stage = Math.floor(tick / SECTION);
+    stepRaiders(s);
+    const onSlope = s.units.filter((u) => u.z > 0 && u.z <= 230);
+    if (tick === 60) {
+      assert.deepEqual(onSlope.map((u) => u.kind), ["snowman", "snowboarder"]);
+      assert.ok(onSlope[0].x < 0 && onSlope[1].x > 0);
+    }
+    if (onSlope.length >= 2) crowded++;
+    assert.ok(onSlope.length <= 6);
+  }
+  assert.ok(crowded > PURSUIT * 0.7);
+});
+
+test("a checkpoint enters its own wave without replaying earlier packs", () => {
+  for (const [index, expected] of [
+    [1, ["goblin", "patrol"]],
+    [2, ["snowcat", "patrol"]],
+    [3, ["snowboarder", "goat"]],
+  ] as const) {
+    const s = createSki();
+    s.stage = index;
+    s.distance = SECTION * index + 1.55;
+    stepRaiders(s);
+    assert.deepEqual(s.units.map((u) => u.kind), expected);
+    assert.ok(s.nextSpawn > s.distance);
+  }
 });

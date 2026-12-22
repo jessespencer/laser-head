@@ -4,58 +4,82 @@ import { bound, PURSUIT, type Ski, type SkiKind, type SkiUnit } from "./ski-rout
 // clear approach, followed by optional extra traffic on its shortcut.
 const armor = { snowboarder: 2, snowman: 3, patrol: 4, goblin: 2, snowcat: 5, goat: 2 };
 type Raider = keyof typeof armor;
-const course: [at: number, kind: Raider, lane: number, expertOnly?: boolean][] = [
-  [160, "snowboarder", -0.77],
-  [395, "snowman", 0.58],
-  [640, "snowboarder", 0.67],
-  [965, "goat", -1],
-  [1210, "patrol", 1, true],
-  [1270, "snowman", -0.64],
-  [1420, "goblin", 0.78],
-  [1580, "goat", 1, true],
-  [1685, "snowboarder", -0.72],
-  [1860, "patrol", -1],
-  [2030, "snowcat", 0.52],
-  [2250, "snowman", -0.62],
-  [2400, "goat", 1],
-  [2595, "goblin", -0.66],
-  [2740, "snowboarder", 0.71],
-  [2990, "snowcat", -0.56],
-  [3160, "patrol", 1, true],
-  [3255, "goat", -1],
-  [3390, "snowman", 0.61],
-  [3530, "goblin", 0.79, true],
-  [3690, "snowcat", -0.45],
-  [3820, "snowboarder", 0.73],
-  [3950, "patrol", -1],
-  [4170, "goblin", 0.68],
-  [4340, "snowboarder", -0.75],
-  [4490, "snowman", -0.58],
-  [4620, "goat", 1],
-  [4770, "snowcat", 0.52],
-  [4910, "patrol", 1],
-  [5030, "snowboarder", -0.7],
+type Entry = [kind: Raider, lane: number, expertOnly?: boolean];
+const course: [at: number, ...pack: Entry[]][] = [
+  // Green run. Give the pilot a paired target, then introduce cross traffic.
+  [9, ["snowman", -0.6], ["snowboarder", 0.8]],
+  [130, ["goat", -1]],
+  [245, ["snowboarder", -0.68]],
+  [395, ["snowman", 0.58]],
+  [475, ["snowboarder", 0.74]],
+  [595, ["goat", 1], ["snowman", -0.65]],
+  [715, ["snowboarder", -0.76]],
+  [810, ["snowman", 0.52]],
+  [925, ["goat", -1]],
+  [1080, ["snowboarder", 0.74]],
+  [1190, ["snowman", -0.62], ["patrol", 1, true]],
+  // Blue cruiser. Overtakes come from the opposite side of the lift.
+  [1350, ["goblin", 0.84], ["patrol", -1]],
+  [1480, ["snowman", -0.64]],
+  [1580, ["snowboarder", 0.8], ["goat", -1, true]],
+  [1710, ["snowman", 0.65]],
+  [1790, ["goat", 1]],
+  [1860, ["patrol", -1]],
+  [1980, ["goblin", -0.74]],
+  [2080, ["snowcat", 0.68]],
+  [2200, ["goat", -1], ["snowboarder", 0.72]],
+  [2340, ["patrol", 1]],
+  [2450, ["snowman", -0.58], ["goat", 1]],
+  [2575, ["snowboarder", -0.67]],
+  // Black diamond. Stagger the snowbanks and throws around the second fork.
+  [2700, ["snowcat", -0.66], ["patrol", 1]],
+  [2820, ["snowman", 0.58]],
+  [2920, ["goat", -1]],
+  [3030, ["goblin", 0.8]],
+  [3150, ["snowboarder", -0.75], ["patrol", 1, true]],
+  [3250, ["goat", 1]],
+  [3340, ["snowman", -0.63], ["goat", 1, true]],
+  [3435, ["patrol", -1]],
+  [3540, ["snowcat", 0.66]],
+  [3670, ["snowboarder", -0.7], ["goat", 1]],
+  [3780, ["goblin", -0.8]],
+  [3875, ["snowman", 0.58]],
+  [3970, ["patrol", 1]],
+  // Terrain park. The ramp lines carry the pilot over crossing pairs.
+  [4050, ["snowboarder", 0.8], ["goat", -1]],
+  [4160, ["snowman", -0.6]],
+  [4250, ["goblin", 0.74]],
+  [4360, ["snowcat", -0.68], ["patrol", 1]],
+  [4480, ["goat", -1]],
+  [4550, ["snowboarder", -0.72]],
+  [4650, ["goblin", -0.78], ["goat", 1]],
+  [4750, ["snowman", 0.65]],
+  [4850, ["patrol", -1]],
+  [4940, ["snowboarder", 0.76]],
+  [5040, ["snowcat", 0.7], ["goat", -1]],
+  [5130, ["snowman", -0.58]],
 ];
 
+// Stagger paired entries in depth. Goats launch from the trees and patrol
+// overtakes from beside the skier before cutting back into the run.
+const entryZ = { snowboarder: 245, snowman: 218, patrol: 28, goblin: 238, snowcat: 232, goat: 158 };
+
 function spawn(s: Ski) {
-  // Playtest shortcuts can skip entire sections. Never replay missed waves.
+  // A tuck on an expert shortcut advances by almost two distance units per
+  // tick. Skip older cues on checkpoint jumps, but allow for that overshoot.
   const index = course.findIndex(([at]) => at >= s.distance - 2);
   const cue = course[index];
-  if (!cue) {
-    s.nextSpawn = PURSUIT;
-    return;
-  }
-  const [at, kind, lane, expertOnly] = cue;
-  if (at > s.distance) {
-    s.nextSpawn = at;
+  if (!cue || cue[0] > s.distance) {
+    s.nextSpawn = cue?.[0] ?? PURSUIT;
     return;
   }
   s.nextSpawn = course[index + 1]?.[0] ?? PURSUIT;
-  if (expertOnly && !s.hard) return;
-  const dir = -Math.sign(lane);
-  // Patrol overtakes from outside the player's path before cutting in.
-  const x = kind === "patrol" ? 1.26 * lane : lane;
-  s.units.push({ kind, x, z: kind === "patrol" ? 28 : 295, age: 0, hp: armor[kind], hit: 0, dir, origin: x });
+  const [, ...pack] = cue;
+  for (const [kind, lane, expertOnly] of pack) {
+    if (expertOnly && !s.hard) continue;
+    const x = kind === "patrol" ? 1.26 * lane : lane;
+    s.units.push({ kind, x, z: entryZ[kind], age: 0, hp: armor[kind], hit: 0, dir: -Math.sign(x), origin: x });
+  }
 }
 
 type Missile = Exclude<SkiKind, Raider>;
@@ -75,29 +99,30 @@ export function launch(s: Ski, kind: Missile, x: number, z: number, target = x) 
   });
 }
 
-// Keep Yeti volleys on the countdown to the next camera turn. On the
-// downhill sections the attack and skier both contribute to closing speed.
-function closingSpeed(s: Ski, kind: Missile) {
+// The boss paces the skier. Elsewhere the slope scrolls beneath the
+// missile, including the extra speed of the expert shortcut.
+function closingSpeed(s: Ski, kind: Missile, scroll: number) {
   if (s.stage === 4) return kind === "log" ? 1.65 : 1.42;
-  if (kind === "dynamite") return s.speed + 0.85;
-  return s.speed + (kind === "wall" ? 0.48 : 1.12);
+  if (kind === "dynamite") return scroll + 0.85;
+  return scroll + (kind === "wall" ? 0.48 : 1.12);
 }
 
 function move(s: Ski, u: SkiUnit) {
   const z = u.z;
+  const scroll = s.speed * (s.hard ? 1.28 : 1);
   u.age++;
   switch (u.kind) {
     case "snowboarder": {
-      u.z -= s.speed * 0.82;
-      // Two broad slalom turns followed by a cut back across the fall line.
-      const t = (295 - u.z) / 295;
-      u.x = u.origin * Math.cos(t * Math.PI * 2.62);
-      u.dir = -Math.sign(u.origin * Math.sin(t * Math.PI * 2.62)) || u.dir;
+      u.z -= scroll * 0.82;
+      // Sweep across, hold the outside edge, then cut back through the center.
+      const t = 1 - u.z / entryZ.snowboarder;
+      u.x = u.origin * Math.cos(t * Math.PI * 1.65);
+      u.dir = -Math.sign(u.origin * Math.sin(t * Math.PI * 1.65)) || u.dir;
       break;
     }
     case "snowman":
-      u.z -= s.speed;
-      if (z > 190 && u.z <= 190) launch(s, "snowball", u.x, u.z, s.x);
+      u.z -= scroll;
+      if (z > 165 && u.z <= 165) launch(s, "snowball", u.x, u.z, s.x);
       break;
     case "patrol":
       if (u.age <= 72) {
@@ -105,26 +130,26 @@ function move(s: Ski, u: SkiUnit) {
         u.x = u.origin * (1 - 0.48 * (u.age / 72) ** 2);
         if (u.age === 72) u.origin = s.x;
       } else {
-        u.z -= s.speed * 0.9;
+        u.z -= scroll * 0.9;
         u.x += (u.origin - u.x) * 0.048;
       }
       break;
     case "goblin":
-      u.z -= s.speed;
-      u.x = u.origin * Math.cos((295 - u.z) / 86);
-      if ((z > 210 && u.z <= 210) || (z > 120 && u.z <= 120)) launch(s, "dynamite", u.x, u.z);
+      u.z -= scroll;
+      u.x = u.origin * Math.cos((entryZ.goblin - u.z) / 62);
+      if ((z > 197 && u.z <= 197) || (z > 96 && u.z <= 96)) launch(s, "dynamite", u.x, u.z);
       break;
     case "snowcat":
-      u.z -= s.speed * 0.94;
+      u.z -= scroll * 0.94;
       if (z > 165 && u.z <= 165) launch(s, "wall", u.x, u.z, u.x * 0.58);
       break;
     case "goat":
-      u.z -= s.speed + 0.26;
+      u.z -= scroll + 0.26;
       // Charge out of the tree line, then commit to the crossing.
       u.x = u.origin * bound((u.z - 31) / 95);
       break;
     default: {
-      const dz = closingSpeed(s, u.kind);
+      const dz = closingSpeed(s, u.kind, scroll);
       u.z -= dz;
       u.x += (u.origin - u.x) * Math.min(1, dz / Math.max(1, z - 32));
     }
