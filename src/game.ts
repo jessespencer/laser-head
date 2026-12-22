@@ -343,7 +343,7 @@ function pauseGame() {
       <p>Shoot downhill at the Yeti. Dodge logs and ice spikes, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${sim.sector === 5 ? "" : sim.sector === 4 && !sim.train.detached
-      ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Speed restores steam.</p>
+      ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Bomb striped roadblocks or jump over them.</p>
         <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Space to whistle</p>
         <p class="touch">Drag sideways to change speed or down to duck.</p>
         <p>You launch automatically in Moffat Tunnel. Hold Space to fire.</p>`

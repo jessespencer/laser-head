@@ -151,6 +151,36 @@ test("a bomb clears timber before the locomotive reaches it", () => {
   assert.equal(s.state.kills, 1);
 });
 
+test("a single X lobs a bomb and blasts the roadblock at different speeds and sizes", () => {
+  for (const [w, h] of [[1280, 720], [520, 926], [1040, 480]]) {
+    for (const key of ["arrowleft", "", "arrowright"]) {
+      const s = ride(1360);
+      setCanvasSize(w, h);
+      const wall = s.train.hazards.find(h => h.kind === "barricade")!;
+      stepSim(s, { ...input(key), bombRequested: true });
+      const y = s.bomb!.y;
+      advance(s, 6, input(key));
+      assert.ok(s.bomb!.y < y);
+      advance(s, 68, input(key));
+      assert.ok(wall.broken && wall.cleared);
+      assert.ok(s.bombCharge < BOMB_CAPACITY);
+      assert.equal(s.state.kills, 1);
+      assert.equal(s.state.lives, 8);
+    }
+  }
+});
+
+test("a roadblock can be jumped on an empty charge, but a whistle cannot clear it", () => {
+  for (const jump of [false, true]) {
+    const s = ride(1442);
+    s.bombCharge = 0;
+    s.train.shock = 24;
+    advance(s, 22, { ...input(), jumpRequested: jump });
+    assert.equal(s.state.lives, jump ? 8 : 7);
+    assert.equal(s.state.kills, 0);
+  }
+});
+
 test("dragging and holding the touch controls drive the train without firing", () => {
   const s = ride(DEPART);
   stepSim(s, input());

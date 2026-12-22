@@ -1,6 +1,6 @@
 import { createSki, type Ski } from "./ski-route";
 import { stepSki } from "./ski";
-import { createTrain, stepTrain, DEPART, TUNNEL, type Train } from "./train";
+import { createTrain, stepTrain, scale as trainScale, lobBomb, DEPART, TUNNEL, type Train } from "./train";
 import { createKrampus, stepKrampus } from "./krampus";
 import { advanceOrnaments, intercept, launchOrnament, type Ornament } from "./barrage";
 import { createDenver, spawnReindeer, hitDenverUnit, stepDenver, type Denver, type DenverUnit } from "./denver";
@@ -758,10 +758,11 @@ function updateGifts(sim: Sim) {
   }
 }
 
-// The launch locks in the lane. X again during flight shortens the fuse.
+// Flight bombs stay in their lane. Rail bombs arc ahead of the locomotive.
 // Damage and the visible front use exactly the same expanding circle.
 function stepBomb(sim: Sim, activate: boolean) {
   const { player, boss } = sim;
+  const onRails = sim.sector === 4 && !sim.train.detached;
   if (activate && bombReady(sim)) {
     if (sim.bomb) sim.bomb.fuse = 1;
     else {
@@ -770,7 +771,7 @@ function stepBomb(sim: Sim, activate: boolean) {
       sim.bomb = {
         x: player.x + 24,
         y: player.y,
-        speed: (CANVAS_W * 0.42) / FUSE_TICKS,
+        speed: (onRails ? 260 * trainScale() : CANVAS_W * 0.42) / FUSE_TICKS,
         fuse: FUSE_TICKS,
         age: 0,
         radius: 0,
@@ -787,7 +788,10 @@ function stepBomb(sim: Sim, activate: boolean) {
   if (bomb.fuse > 0) {
     rememberPosition(bomb);
     const limit = CANVAS_W - 32;
-    if (bomb.fuse > 1) bomb.x = Math.min(limit, bomb.x + bomb.speed);
+    if (bomb.fuse > 1) {
+      bomb.x = Math.min(limit, bomb.x + bomb.speed);
+      if (onRails) lobBomb(sim.train, bomb, FUSE_TICKS);
+    }
     if (--bomb.fuse > 0 && bomb.x < limit) return;
     bomb.fuse = 0;
     spawnBombExplosion(bomb.x, bomb.y);

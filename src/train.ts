@@ -1,4 +1,4 @@
-import type { Sim, SimInput } from "./sim";
+import type { Detonator, Sim, SimInput } from "./sim";
 import { CANVAS_H as H, CANVAS_W as W, PLAYER_SIZE } from "./types";
 import { rememberPosition } from "./motion";
 import { playSound } from "./audio";
@@ -150,6 +150,15 @@ function hurt(sim: Sim, a: Actions, carHit = false, lost = false) {
   } else if (!sim.damageImmunity) a.damagePlayer(sim);
 }
 
+// Rail bombs follow a fixed arc and burst when they cross a barrier.
+export function lobBomb(t: Train, bomb: Detonator, fuse: number) {
+  const s = scale();
+  bomb.y += (fuse / 2 + 2 - bomb.fuse) * 0.65 * s;
+  const front = (bomb.x - t.cab * W) / s + 35;
+  if (t.hazards.some(h => h.kind === "barricade" && !h.cleared &&
+    railDistance(t, h) >= 0 && railDistance(t, h) <= front)) bomb.fuse = 1;
+}
+
 function obstacle(sim: Sim, h: Hazard, a: Actions) {
   const t = sim.train,
     d = railDistance(t, h),
@@ -166,10 +175,16 @@ function obstacle(sim: Sim, h: Hazard, a: Actions) {
   const animal = k === "goat" || k === "boarder";
   const canBlast = !width && k !== "crossing" && k !== "icicle" && k !== "ice";
   const whistle = animal && t.whistle && d < 300;
-  if (canBlast && (blast || whistle || t.shock)) {
+  if (canBlast && (blast || whistle || (t.shock && k !== "barricade"))) {
     h.cleared = h.broken = true;
     if (k === "sled") t.hook = 0;
     spawnExplosion(x, y, whistle ? "#97f5ff" : "#ffbc66");
+    if (k === "barricade") {
+      h.brokenAt = sim.sectorFrame;
+      spawnBombExplosion(x, y);
+      spawnBlastRing(x, y, 95 * scale());
+      notice(sim, "TRACK CLEAR!", { x, y });
+    }
     if (whistle) notice(sim, "SPOOKED!", sim.player);
     a.recordKill(sim, t.cars[0].hp ? 300 : 200, 1);
     return;
@@ -217,7 +232,8 @@ function obstacle(sim: Sim, h: Hazard, a: Actions) {
       safe = t.height > 35;
   }
   if (!safe) {
-    if (k === "bandit") {
+    if (k === "bandit" || k === "barricade") {
+      h.brokenAt = sim.sectorFrame;
       h.broken = true;
       spawnBombExplosion(x, y);
       playSound("blast");

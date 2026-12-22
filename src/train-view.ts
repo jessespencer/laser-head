@@ -1,5 +1,5 @@
 import { CANVAS_H as H, CANVAS_W as W } from "./types";
-import { KRAMPUS_TICK, type Sim } from "./sim";
+import { bombReady, KRAMPUS_TICK, type Sim } from "./sim";
 import { drawLasers, drawUltraLasers } from "./laser";
 import { drawEnemyShots } from "./enemy-shots";
 import { drawPowerUp } from "./powerup-view";
@@ -134,6 +134,11 @@ function instruments(c: Context, sim: Sim) {
     if (f < 410) tip = touch ? "DRAG SIDEWAYS FOR SPEED" : "A / D   BRAKE / ACCELERATE";
     if (next) {
       switch (next.kind) {
+        case "barricade":
+          tip = sim.bomb ? "STAND CLEAR!" : bombReady(sim)
+            ? touch ? "TAP BOMB TO CLEAR THE TRACK" : "X   BOMB THE ROADBLOCK"
+            : touch ? "JUMP THE ROADBLOCK" : "UP   JUMP THE ROADBLOCK";
+          break;
         case "icicle":
         case "eagle":
           tip = touch ? "DRAG DOWN TO DUCK" : "DOWN   DUCK";
@@ -166,7 +171,7 @@ function instruments(c: Context, sim: Sim) {
       rect(c, panel, mid - width / 2, 93, width, 11);
       rect(c, "#ff6d4f", mid - width / 2 + 4, 94, (width - 8) * t.pressure, 6);
       if (!tip) tip = touch ? "DRAG RIGHT TO ESCAPE" : "HOLD D TO OUTRUN THE SNOW";
-    } else if (!tip && f > 1260 && f < 1500)
+    } else if (!tip && f > 1030 && f < 1220)
       tip = touch ? "HOLD WHISTLE FOR A BLAST" : "HOLD SPACE   STEAM BLAST";
   } else if (f < TUNNEL + 260) tip = touch ? "DRAG TO FLY AND FIRE" : "ARROWS   FLY     SPACE   FIRE";
   else if (t.phase === 1) tip = "SHOOT BOTH WHEELS";
@@ -190,7 +195,7 @@ export function drawTrain(c: Context, sim: Sim) {
   const { train: t, sectorFrame: f } = sim;
   c.imageSmoothingEnabled = false;
   landscapeView(c, t, f);
-  drawRaiders(c, t, f);
+  drawRaiders(c, t, f, !!sim.bomb || bombReady(sim));
   drawEngines(c, sim);
   if (t.detached) {
     drawLasers(c, 1);
