@@ -379,7 +379,7 @@ function pauseGame() {
       <p>Red skiers drop dynamite. Dodge the turret’s marked lane or shoot its orange bolt.</p>
       <p class="keys">A/D carve · S/↓ tuck · W/↑ brake<br>Space fire · X snowbomb</p>
       <p class="touch">Drag sideways to carve and fire. Drag down to tuck or up to brake. Tap Bomb to clear the trail.</p>
-      <p>Shoot downhill at the Yeti. Shoot or dodge snowballs and avoid ice spikes, then take the center ramp and fire in midair.</p>`
+      <p>Shoot downhill at the Yeti. Shoot or dodge snowballs, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${downhill ? "" : sim.sector === 4 && !sim.train.detached
       ? `<p>Hold accelerate and clear three obstacles for 140 mph overdrive. Smash through debris, duck low lifts and hold Jump across gaps. Bomb frozen waterfalls below 90 mph.</p>

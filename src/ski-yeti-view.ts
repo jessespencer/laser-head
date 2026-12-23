@@ -8,9 +8,9 @@ const poses = new Map<string, HTMLCanvasElement>();
 // Build a pose from the feet up. Positive X runs outwards on both
 // halves so the opposite limbs can swing in counterpoint.
 function paint(c: Context, step: number, attack: YetiAttack) {
-  const crash = attack === "crash", rage = attack === "rage";
+  const crash = attack === "crash";
   const swing = [0, 1, 2, 1, 0, -1, -2, -1][step];
-  const drop = crash ? 8 : attack === "stomp" ? 4 : Math.abs(swing);
+  const drop = crash ? 8 : Math.abs(swing);
   const box = (color: string, x: number, y: number, w: number, h: number) => {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
@@ -31,7 +31,7 @@ function paint(c: Context, step: number, attack: YetiAttack) {
   };
   c.translate(40, 0);
   flanks(side => {
-    const lift = attack === "stomp" ? (side === 1 ? 10 : 0) : Math.max(0, side * swing * 3);
+    const lift = Math.max(0, side * swing * 3);
     c.translate(0, -lift);
     box(shadow, 3, 38, 11, 14);
     box(blue, 5, 43, 10, 10);
@@ -47,7 +47,7 @@ function paint(c: Context, step: number, attack: YetiAttack) {
   c.translate(0, drop);
   flanks(side => {
     // Furry shoulder, long swinging forearm and a heavy fist.
-    const raise = crash || rage || attack === "throw";
+    const raise = crash || attack === "throw";
     c.save();
     c.translate(attack === "throw" ? 10 : 17, 25);
     if (raise) c.scale(1, -1);
@@ -120,7 +120,7 @@ function paint(c: Context, step: number, attack: YetiAttack) {
     }
   });
   // Nose and alternating rows of fangs. The roar opens the entire jaw.
-  const jaw = rage || crash || attack === "stomp" ? 9 : 5 + Math.abs(swing);
+  const jaw = crash ? 9 : 5 + Math.abs(swing);
   box(ink, -9, 23, 18, jaw);
   box(ink, -7, 22, 14, jaw + 2);
   box("#972455", -6, 24, 12, jaw - 2);
