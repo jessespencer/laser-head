@@ -21,13 +21,14 @@ function cornice(c: Context, x: number, y: number, w: number) {
 function facade(c: Context, x: number, slot: number, rand: () => number) {
   const high = slot % 4 === 0, wall = brick[slot % brick.length];
   const floors = high ? 3 : 1 + slot % 2;
+  const trim = ["#b93354", "#196056", "#304689", "#973754"][slot % 4];
   const roof = 107 - 21 * floors;
   rect(c, ink, x + 9, roof - 11, 8, 15);
   rect(c, frost, x + 8, roof - 12, 10, 2);
   rect(c, ink, x + 1, roof, 94, 140 - roof);
   rect(c, wall, x + 3, roof + 2, 89, 137 - roof);
   cornice(c, x, roof, 96);
-  if (high) {
+  if (slot === 0) {
     rect(c, ink, x + 58, roof - 16, 28, 18);
     for (let i = 0; i < 17; i++) {
       const w = round(i * i / 17);
@@ -58,14 +59,23 @@ function facade(c: Context, x: number, slot: number, rand: () => number) {
     rect(c, "#d66e49", a, 118, 7, 17);
     rect(c, brass, a, 124, 7, 10);
     rect(c, wall, a, 132, 6, -round(rand() * 7));
-    rect(c, i % 2 ? "#b93354" : "#f7b290", a - 1, 113, 8, 6);
+    rect(c, i % 2 ? trim : "#f7cfac", a - 1, 113, 8, 6);
     lamp(c, a, 118, bulbs[i % 4]);
   }
-  if (high) {
+  const sign = ["A S P E N", "", "S K I S", "", "H O T E L", "", "C A F E", ""][slot];
+  if (sign) {
     rect(c, ink, x + 34, 105, 51, 12);
     c.font = "bold 10px monospace";
     c.fillStyle = "#ffda83";
-    c.fillText("A S P E N", x + 36, 114, 47);
+    c.fillText(sign, x + 36, 114, 47);
+  }
+  if (slot === 4) {
+    // A stepped parapet breaks up the street between the hotel and the cupola.
+    for (let step = 0; step < 3; step++) {
+      const side = step * 11 + 9;
+      rect(c, wall, x + side, roof - 6 * (step + 1), 96 - 2 * side, 7);
+      rect(c, frost, x + side, roof - 6 * (step + 1), 96 - 2 * side, 2);
+    }
   }
   for (let i = 0; i < 19; i++) lamp(c, x + 2 + 5 * i, roof + 5 + Math.sin(i * Math.PI / 6) ** 2 * 4, bulbs[i % 4]);
 }
