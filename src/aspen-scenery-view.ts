@@ -3,13 +3,13 @@ import { dark, light, layer, rect, round, winterSky, type Context } from "./denv
 import { snowfall } from "./denver-snow-view";
 import { reducedMotion } from "./flatirons-view";
 import { skiHill, creekGrove, creekWalls, gondolas } from "./aspen-forest-view";
-import { bells, aurora } from "./aspen-bells-view";
+import { bells, aurora, shoreline } from "./aspen-bells-view";
 import { aspenTown } from "./aspen-town-view";
 
 function sheets(w: number, h: number, day: boolean) {
   return {
     w, h, day, canvas: layer(w, h), sky: winterSky(day ? light : dark, w, h),
-    street: aspenTown(), hill: skiHill(), wall: creekWalls(), grove: creekGrove(), lake: bells(w, h),
+    street: aspenTown(), hill: skiHill(), wall: creekWalls(), grove: creekGrove(), lake: bells(w, h), bank: shoreline(),
   };
 }
 let cached: ReturnType<typeof sheets> | undefined;
@@ -65,6 +65,7 @@ export function drawAspen(c: Context, tick: number, finale: number) {
   }
   scroll(wall, 0.39, 320 * (1 - forest + reveal));
   scroll(grove, 1.17, 320 * (1 - forest + reveal));
+  if (reveal && emergence < 1) scroll(cached.bank, 0.74, 124 * (1 - reveal + emergence));
   c.save();
   c.imageSmoothingEnabled = false;
   c.drawImage(g.canvas, 0, 0, W, H);
