@@ -382,7 +382,8 @@ function showNextLevel() {
   controls.hidden = true;
   const destination = sim.sector === 1 ? "Downtown Boulder"
     : sim.sector === 2 ? "Denver · Christmas Chaos" : sim.sector === 3
-    ? "Union Station · Board the Ski Train" : "Winter Park · Downhill Chaos";
+    ? "Union Station · Board the Ski Train" : sim.sector === 4
+    ? "Winter Park · Downhill Chaos" : "Aspen · Maroon Bells";
   openIntermission(`<h2>Sector 0${sim.sector} cleared</h2>
     <strong>${String(sim.state.score).padStart(7, "0")}</strong>
     <p>${destination} · ${repair}</p>
@@ -453,7 +454,7 @@ async function endGame() {
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
-  const title = stageCleared ? (sim.sector === 6 ? "Sector 06 cleared" : "Yeti down!") : collision ? "Collision!" : "Game over";
+  const title = stageCleared ? "Sector 06 cleared" : collision ? "Collision!" : "Game over";
   const stats = sim.sector === 6
     ? `<p>${sim.aspen.shattered} crystals · Longest cascade ${sim.aspen.bestCascade}</p>`
     : sim.sector === 5

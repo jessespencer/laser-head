@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSim, stepSim, BOMB_CAPACITY } from "./sim.ts";
+import { createSim, startNextLevel, stepSim, BOMB_CAPACITY } from "./sim.ts";
 import { CRUISE, PURSUIT, project } from "./ski-route.ts";
 import { launch } from "./ski-raiders.ts";
 
@@ -53,12 +53,26 @@ test("the final jump repeats until the skier fires through the center lane", () 
   for (let i = 0; i < 200; i++) stepSim(sim, input(" "));
   assert.ok(sim.stageCleared);
   const score = sim.state.score;
-  for (let i = 0; i < 300 && !sim.state.gameOver; i++) stepSim(sim, input(" "));
-  assert.ok(sim.state.gameOver);
+  for (let i = 0; i < 300; i++) stepSim(sim, input(" "));
+  assert.equal(sim.state.gameOver, false);
+  assert.ok(sim.waitingForNextLevel);
+  assert.equal(s.finish, 290);
   assert.equal(sim.state.score, score);
   assert.equal(s.lift, 0);
   assert.equal(s.air, 0);
   assert.equal(sim.player.firing, false);
+  const pilot = sim.player.image;
+  sim.state.lives = 3;
+  startNextLevel(sim);
+  assert.equal(sim.sector, 6);
+  assert.equal(sim.ski.stage, 0);
+  assert.equal(sim.state.score, score);
+  assert.equal(sim.player.image, pilot);
+  assert.equal(sim.state.lives, 5);
+  assert.equal(sim.bombCharge, BOMB_CAPACITY);
+  assert.equal(sim.sectorFrame, 0);
+  assert.equal(sim.stageCleared, false);
+  assert.equal(sim.waitingForNextLevel, false);
 });
 
 test("Down and S accelerate downhill while Up and W brake", () => {

@@ -85,7 +85,7 @@ function finishRun(sim: Sim) {
     playSound("blast");
   }
   if (s.finish === 112) playSound("victory");
-  if (s.finish >= 290) sim.state.gameOver = true;
+  if (s.finish >= 290) sim.waitingForNextLevel = true;
 }
 
 export function stepSki(sim: Sim, input: SimInput, activate: boolean, a: Actions) {
