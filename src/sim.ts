@@ -1,3 +1,4 @@
+import { createAspen, stepAspen } from "./aspen";
 import { createSki, type Ski } from "./ski-route";
 import { stepSki } from "./ski";
 import { createTrain, stepTrain, scale as trainScale, lobBomb, DEPART, TUNNEL, type Train } from "./train";
@@ -149,6 +150,7 @@ export function bombReady(sim: Sim) {
 }
 
 export interface Sim {
+  aspen: ReturnType<typeof createAspen>;
   ski: Ski;
   train: Train;
   denver: Denver;
@@ -168,7 +170,7 @@ export interface Sim {
   boss: Boss | null;
   /** The sector's boss is dead; the player can no longer be hurt. */
   stageCleared: boolean;
-  sector: 1 | 2 | 3 | 4 | 5;
+  sector: 1 | 2 | 3 | 4 | 5 | 6;
   sectorFrame: number;
   /** Ticks left in the eruption before the Next level prompt. */
   transition: number;
@@ -196,6 +198,7 @@ export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] 
     player: createPlayer(image, eyeOffsets),
     train: createTrain(),
     ski: createSki(),
+    aspen: createAspen(),
     denver: createDenver(),
     ornaments: [],
     interceptions: 0,
@@ -312,9 +315,10 @@ export function stepSim(sim: Sim, input: SimInput) {
     updateShake();
     return;
   }
-  if (sim.sector === 4) {
+  if (sim.sector === 4 || sim.sector === 6) {
     sim.chainNotices = sim.chainNotices.filter(n => --n.life > 0);
-    stepTrain(sim, input, !!activate, { stepWeapons, stepBomb, damagePlayer, recordKill, chargeBomb, offerHeart });
+    const step = sim.sector === 6 ? stepAspen : stepTrain;
+    step(sim, input, !!activate, { stepWeapons, stepBomb, damagePlayer, recordKill, chargeBomb, offerHeart });
     updateParticles();
     updateBlastRings();
     updateShake();
@@ -842,10 +846,17 @@ function stepBomb(sim: Sim, activate: boolean) {
 }
 
 export function startNextLevel(sim: Sim) {
-  if (!sim.waitingForNextLevel || sim.sector === 5) return;
+  if (!sim.waitingForNextLevel || sim.sector === 6) return;
   sim.waitingForNextLevel = false;
   const { state, player } = sim;
-  sim.sector = sim.sector === 1 ? 2 : sim.sector === 2 ? 3 : sim.sector === 3 ? 4 : 5;
+  const next = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6 } as const;
+  sim.sector = next[sim.sector];
+  if (sim.sector === 6) {
+    sim.ski = createSki();
+    sim.aspen = createAspen();
+    player.firing = false;
+    player.glowIntensity = 0;
+  }
   if (sim.sector === 5) {
     sim.train = createTrain();
     sim.ski = createSki();

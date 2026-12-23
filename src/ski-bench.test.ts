@@ -25,7 +25,7 @@ test("the ski benchmark completes both shortcuts and defeats the Yeti in midair 
     assert.equal(shortcuts, 2);
     assert.ok(tricks > 0);
     assert.ok(bossShot && finalJump && crash);
-    assert.ok(result.gameOver && result.lives > 0);
+    assert.ok(!result.gameOver && result.lives > 0 && result.ticksRun < options.ticks);
     assert.ok(result.peak.enemies && result.peak.lasers && result.peak.enemyShots);
     assert.equal(result.digest, runScene(options).digest);
   }
