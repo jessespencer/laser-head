@@ -58,15 +58,15 @@ function drawWheel(c: Context, x: number, r: number, angle: number, rim: string)
   disc(c, gold, x, -r, 3);
   c.restore();
 }
-function steam(c: Context, x: number, y: number, frame: number, burst: boolean, phantom: boolean) {
+function phantomSmoke(c: Context, frame: number) {
   if (reducedMotion.matches) return;
   c.save();
   for (let i = 0; i < 13; i++) {
     const a = ((frame + i * 7) % 91) / 91;
     c.globalAlpha *= 0.75 * (1 - a);
-    const dx = x - a * (burst ? 55 : 177), dy = y - a * (burst ? 220 : 94) - 6 * Math.sin(a * 16);
-    disc(c, phantom ? "#e63255" : "#b1c6d7", dx, dy, Math.floor(5 + a * 22));
-    disc(c, phantom ? "#69244a" : "#e2fcff", dx + 4, dy - 6, Math.floor(4 + a * 18));
+    const dx = 59 - a * 177, dy = -76 - a * 94 - 6 * Math.sin(a * 16);
+    disc(c, "#e63255", dx, dy, Math.floor(5 + a * 22));
+    disc(c, "#69244a", dx + 4, dy - 6, Math.floor(4 + a * 18));
     c.globalAlpha = 1;
   }
   c.restore();
@@ -74,20 +74,22 @@ function steam(c: Context, x: number, y: number, frame: number, burst: boolean, 
 function car(c: Context, t: Train, i: number, f: number) {
   const at = carriage(t, i), car = t.cars[i];
   if (at.x < -90) return;
-  const s = scale(), y = track(t, at.x) - car.height * s;
+  const s = scale(t), y = track(t, at.x) - car.height * s;
   c.save();
   c.translate(at.x, y);
   c.rotate(Math.atan2(track(t, at.x + 24) - track(t, at.x), 24));
   c.scale(s, s);
+  const tail = car.hp && !t.cars[i + 1]?.hp;
+  if (tail) exhaust(c, f, t);
   rect(c, ink, -39, -50, 78, 40);
   rect(c, [teal, rust, "#465684"][i], -37, -47, 74, 33);
-  rect(c, ice, -37, -51, 74, 4);
-  rect(c, "#f8f5de", -33, -53, 60, 2);
-  rect(c, gold, -36, -25, 72, 2);
+  rect(c, pearl, -38, -51, 76, 7);
+  rect(c, pearl, -38, -27, 76, 5);
+  rect(c, red, -38, -26, 76, 3);
   rect(c, ink, -35, -43, 70, 16);
   for (let j = -32; j <= 27; j += 12) {
     rect(c, car.hp ? gold : steel, j, -41, 9, 12);
-    rect(c, car.hp ? sun : ink, j, -41, 9, 4);
+    rect(c, car.hp ? plasma : ink, j, -41, 9, 4);
     if (car.hp) {
       const bob = t.finish > 190 ? 3 * Math.sin(j + f * 0.2) : 0;
       rect(c, rust, j + 2, -35 + bob, 5, 5);
@@ -102,27 +104,34 @@ function car(c: Context, t: Train, i: number, f: number) {
       rect(c, j ? gold : red, 28, -60 - j * 4, 5, 3);
     }
   } else if (i === 1) rect(c, steel, -10, -58, 20, 6);
+  rect(c, cobalt, -38, -17, 76, 10);
+  rect(c, plasma, -38, -16, 76, 3);
+  if (tail && t.slide && !t.detached && !t.finish && t.pressure > 0.56) {
+    for (let j = 0; j < 8; j++) {
+      const r = Math.floor((t.pressure - 0.56) * (34 - j * 3));
+      disc(c, pearl, -36 + j * 9, -52, r);
+      disc(c, ice, -36, -48 + j * 5, r);
+    }
+  }
   if (car.flash && car.flash % 12 < 6) rect(c, "#ff335c95", -38, -52, 76, 41);
   if (!car.hp) rect(c, "#17152a99", -38, -52, 76, 41);
   c.restore();
 }
 
-function engine(c: Context, t: Train, f: number, ghost = false) {
-  const paint = ghost ? "#30243f" : red;
-  const trim = ghost ? "#ff5535" : gold;
-  steam(c, 59, -76, f, !!t.whistle && !ghost, ghost);
-  if (t.whistle && !ghost) steam(c, 23, -65, f * 2, true, false);
+function phantomEngine(c: Context, t: Train, f: number) {
+  const paint = "#30243f", trim = "#ff5535";
+  phantomSmoke(c, f);
   rect(c, ink, -39, -55, 60, 45);
   rect(c, paint, -36, -51, 54, 34);
-  rect(c, ghost ? ink : rust, -31, -48, 46, 19);
-  for (let i = 0; i < 3; i++) rect(c, ghost ? "#ff4d2c" : sun, -28 + i * 15, -46, 11, 14);
+  rect(c, ink, -31, -48, 46, 19);
+  for (let i = 0; i < 3; i++) rect(c, "#ff4d2c", -28 + i * 15, -46, 11, 14);
   rect(c, ink, -42, -59, 66, 9);
-  rect(c, ghost ? steel : ice, -40, -60, 62, 4);
+  rect(c, steel, -40, -60, 62, 4);
   rect(c, trim, -38, -54, 60, 2);
   rect(c, ink, 16, -50, 68, 35);
-  rect(c, ghost ? "#452d49" : "#164660", 19, -47, 62, 25);
-  rect(c, ghost ? steel : teal, 19, -46, 61, 7);
-  rect(c, ghost ? "#b593a0" : ice, 19, -46, 61, 2);
+  rect(c, "#452d49", 19, -47, 62, 25);
+  rect(c, steel, 19, -46, 61, 7);
+  rect(c, "#b593a0", 19, -46, 61, 2);
   for (let x = 22; x < 80; x += 16) {
     rect(c, ink, x - 1, -50, 6, 32);
     rect(c, trim, x, -49, 3, 31);
@@ -140,8 +149,8 @@ function engine(c: Context, t: Train, f: number, ghost = false) {
   for (let i = -34; i < 84; i += 9) rect(c, sun, i, -23, 2, 2);
   for (let i = 0; i < 7; i++) {
     rect(c, ink, 77, -23 + i * 3, 13 + i * 2, 4);
-    rect(c, t.speed >= 3.8 && !ghost ? ice : paint, 80 + i * 2, -22 + i * 3, 8, 3);
-    if (ghost) rect(c, "#ffdfba", 81 + i * 2, -22 + i * 3, 7 - i % 3 * 2, 2);
+    rect(c, paint, 80 + i * 2, -22 + i * 3, 8, 3);
+    rect(c, "#ffdfba", 81 + i * 2, -22 + i * 3, 7 - i % 3 * 2, 2);
   }
   const angle = t.distance / 14;
   for (const x of [-22, 9, 40]) wheel(c, x, 15, angle, trim);
@@ -150,24 +159,22 @@ function engine(c: Context, t: Train, f: number, ghost = false) {
   rect(c, ink, dx - 26, dy - 18, 70, 7);
   rect(c, ice, dx - 25, dy - 17, 68, 3);
   for (const x of [-22, 9, 40]) rect(c, steel, x + dx - 2, dy - 18, 5, 5);
-  if (ghost) {
-    // Serrated roof, armored cab and two furnace eyes.
-    for (let i = -32; i < 20; i += 13) {
-      for (let j = 0; j < 5; j++) rect(c, steel, i - j, -70 + j * 2, 2 * j + 1, 3);
-    }
-    rect(c, ink, -32, -49, 46, 22);
-    for (const side of [-1, 1]) {
-      const x = -9 + 11 * side;
-      for (let j = 0; j < 5; j++) rect(c, red, x - side * (j - 2) * 3, -46 + j, 4, 6);
-      rect(c, sun, x, -41, 3, 4);
-      glow(c, "#ff3518a0", x, -40, 14);
-      for (let j = 0; j < 4; j++) rect(c, ice, x + 5 - j * 4, -33, 2, j % 2 ? 4 : 6);
-    }
-    rect(c, ink, 68, -51, 18, 13);
-    for (let i = 0; i < 5; i++) rect(c, red, 70 + 3 * i, -48 + i, 4, 4);
-    for (let i = 0; i < 6; i++) rect(c, sun, 72 + i * 2, -35, 1, 6 - i % 2 * 3);
+  // Serrated roof, armored cab and two furnace eyes.
+  for (let i = -32; i < 20; i += 13) {
+    for (let j = 0; j < 5; j++) rect(c, steel, i - j, -70 + j * 2, 2 * j + 1, 3);
   }
-  const lamp = ghost ? "#ff4137" : "#ffed96";
+  rect(c, ink, -32, -49, 46, 22);
+  for (const side of [-1, 1]) {
+    const x = -9 + 11 * side;
+    for (let j = 0; j < 5; j++) rect(c, red, x - side * (j - 2) * 3, -46 + j, 4, 6);
+    rect(c, sun, x, -41, 3, 4);
+    glow(c, "#ff3518a0", x, -40, 14);
+    for (let j = 0; j < 4; j++) rect(c, ice, x + 5 - j * 4, -33, 2, j % 2 ? 4 : 6);
+  }
+  rect(c, ink, 68, -51, 18, 13);
+  for (let i = 0; i < 5; i++) rect(c, red, 70 + 3 * i, -48 + i, 4, 4);
+  for (let i = 0; i < 6; i++) rect(c, sun, 72 + i * 2, -35, 1, 6 - i % 2 * 3);
+  const lamp = "#ff4137";
   disc(c, ink, 83, -39, 8);
   disc(c, lamp, 83, -39, 5);
   glow(c, lamp + "af", 84, -39, 23);
@@ -177,9 +184,73 @@ function engine(c: Context, t: Train, f: number, ghost = false) {
   c.fillStyle = beam;
   c.beginPath(); c.moveTo(84, -42); c.lineTo(330, -95); c.lineTo(330, 5); c.lineTo(84, -36); c.fill();
 }
+const plasma = "#51faff", cobalt = "#176cf3", pearl = "#f4ffff";
+
+function exhaust(c: Context, f: number, t: Train) {
+  if (!t.overdrive) return;
+  const tick = reducedMotion.matches ? 0 : f;
+  c.save();
+  c.globalAlpha *= t.overdrive;
+  if (t.surge) {
+    c.translate(-40, 0);
+    c.scale(1.55, 1.15);
+    c.translate(40, 0);
+  }
+  glow(c, "#37cfffbb", -50, -28, 59);
+  for (let i = 0; i < 13; i++) {
+    const width = 25 + (6 - Math.abs(i - 6)) * 19 + 13 * Math.sin(tick * 0.32 + i);
+    rect(c, "#287dff91", -40 - width, -42 + i * 2, width, 3);
+    rect(c, plasma, -40 - width * 0.7, -42 + i * 2, width * 0.7, 2);
+    if (i > 2 && i < 10) rect(c, pearl, -40 - width * 0.48, -42 + i * 2, width * 0.48, 2);
+  }
+  c.restore();
+}
+
+// The profile, glass and trim share the same two-pixel contour.
+function streamliner(c: Context) {
+  const profile = (i: number) => 28 + Math.round(108 * Math.min(1, i / 18) ** 0.79) - Math.max(0, i - 18) ** 2;
+  for (let i = 0; i < 24; i++) rect(c, ink, -41, -58 + i * 2, profile(i) + 44, 6);
+  for (let i = 0; i < 24; i++) {
+    const y = -56 + i * 2, tip = profile(i);
+    rect(c, i < 15 ? pearl : i < 19 ? "#9fd9f7" : cobalt, -38, y, tip + 38, 2.5);
+    if (i > 1 && i < 12) {
+      const end = tip - 12;
+      rect(c, ink, -38, y, end + 38, 2);
+      if (i > 2 && i < 10) {
+        rect(c, i < 6 ? "#2274bb" : "#133b78", 6 + i, y, end - 11 - i, 2);
+        rect(c, plasma, end - 12, y, 5, 2);
+      }
+    }
+  }
+  for (const x of [-33, -17]) {
+    rect(c, "#1a4f88", x, -49, 12, 13);
+    rect(c, plasma, x, -49, 12, 4);
+  }
+  for (let i = 0; i < 7; i++) {
+    rect(c, red, -38, -30 + i, 57 + i * 8, 1);
+    rect(c, cobalt, 25 + i * 8, -30 + i, 34, 1);
+  }
+  rect(c, ink, -39, -17, 158, 8);
+  rect(c, plasma, -39, -16, 157, 3);
+  for (const x of [-22, 10, 77]) {
+    rect(c, ink, x, -10, 23, 8);
+    rect(c, cobalt, x + 2, -7, 19, 3);
+  }
+  rect(c, ink, 95, -25, 23, 7);
+  rect(c, pearl, 98, -24, 18, 4);
+  glow(c, "#4efaffdd", 114, -22, 37);
+  const beam = c.createLinearGradient(115, 0, 365, 0);
+  beam.addColorStop(0, "#82faffaa");
+  beam.addColorStop(1, "#82faff00");
+  c.fillStyle = beam;
+  c.beginPath();
+  c.moveTo(115, -24); c.lineTo(365, -69); c.lineTo(365, 1); c.lineTo(115, -20);
+  c.fill();
+}
+
 export function drawEngines(c: Context, sim: Sim) {
   const { train: t, sectorFrame: f, player: p } = sim;
-  const s = scale(),
+  const s = scale(t),
     x = W * t.cab,
     y = track(t, x) - t.height * s;
   if (t.phase && t.finish < 105) {
@@ -188,7 +259,7 @@ export function drawEngines(c: Context, sim: Sim) {
     c.translate(b.x, b.y + 64 * s);
     c.scale(t.phase === 3 ? -2 * s : 2 * s, 2 * s);
     c.translate(-22, 0);
-    engine(c, t, f, true);
+    phantomEngine(c, t, f);
     c.restore();
     if (!t.finish) {
       if (t.aim !== null && phantomCharging(t)) {
@@ -249,7 +320,8 @@ export function drawEngines(c: Context, sim: Sim) {
   c.translate(x, y);
   c.rotate(Math.atan2(track(t, x + 42) - track(t, x), 42));
   c.scale(s, s);
-  engine(c, t, f);
+  if (!t.cars[0].hp) exhaust(c, f, t);
+  streamliner(c);
   c.restore();
   c.restore();
   if (sim.damageImmunity && f > 130 && f % 8 < 4) glow(c, "#75ebffaa", p.x, p.y, p.width);

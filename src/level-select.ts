@@ -41,11 +41,10 @@ const levels = [
     name: "Ski Train",
     icon: `
       <path fill="var(--glass)" d="M0 12 9 1l4 5 3-4 12 10z"/>
-      <path fill="var(--sun)" d="M21 1h6v2h-6zM19 3h4v2h-4z"/>
-      <path fill="var(--stone)" d="M3 4h11v4h5V5h4v3h3v4H3z"/>
-      <path fill="var(--ink)" d="M5 5h6v3H5z"/>
-      <path fill="var(--sun)" d="M1 3h14v1H1zM4 10h23v2H4z"/>
-      <path fill="var(--pine)" d="M3 12h4v3H3zm7 0h4v3h-4zm7 0h4v3h-4zm6 0h4l4 3h-8zM0 15h32v1H0z"/>`,
+      <path fill="var(--stone)" d="M1 5h17l12 6v2H1z"/>
+      <path fill="var(--ink)" d="M2 6h4v3H2zm5 0h4v3H7zm6 0h5l7 4H13z"/>
+      <path fill="var(--sun)" d="M0 10h17l6 2H0zm26 0h3v1h-3z"/>
+      <path fill="var(--pine)" d="M2 13h7v2H2zm13 0h9v2h-9zM0 15h32v1H0z"/>`,
   },
   {
     sector: 5,

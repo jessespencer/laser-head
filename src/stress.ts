@@ -1,5 +1,5 @@
+import { PHANTOM_CYCLE, railDistance, bossPart, duckUnder, gapWidth } from "./train";
 import { onTrail } from "./ski-route";
-import { PHANTOM_CYCLE, railDistance, bossPart } from "./train";
 import { particleCount } from "./effects";
 import { summarize, type Summary } from "./frame-stats";
 import { getEnemies, spawnMine, spawnRandomEnemy, spawnWave } from "./enemies";
@@ -174,14 +174,12 @@ export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: nu
       else if (goal && Math.abs(goal.y - sim.player.y) > 5) input.keys.add(goal.y < sim.player.y ? "w" : "s");
       if (t.phaseAge % 360 === 140) input.bombRequested = true;
     } else {
-      const next = t.hazards.find((h) => !h.cleared && railDistance(t, h) > -100);
+      input.keys.add("d");
+      const next = t.hazards.find(h => !h.cleared);
       if (next) {
         const d = railDistance(t, next);
-        if (d < 420 || t.slide) input.keys.add("d");
-        if (["eagle", "icicle"].includes(next.kind)) input.keys.add("s");
-        else if (["goat", "boarder"].includes(next.kind)) input.whistleRequested = d < 175 && !t.whistle;
-        else if (next.kind === "barricade" && d < 310 && bombReady(sim)) input.bombRequested = !sim.bomb;
-        else if (d < (next.kind === "leap" ? 144 : 93)) {
+        if (duckUnder(next.kind)) input.keys.add("s");
+        if (gapWidth(next.kind) && d < t.speed * 27) {
           input.jumpRequested = !t.jump && d > 0;
           input.keys.add("arrowup");
         }
