@@ -6,6 +6,8 @@ import { drawAspenChapters } from "./aspen-chapters-view";
 import { drawCrystals, drawShards } from "./crystals-view";
 import { drawAspenEnemies } from "./aspen-enemies-view";
 import { drawSentinels } from "./sentinels-view";
+import { drawRiver } from "./river-view";
+import { checkpoints, createRiver, riverPoint } from "./river-route";
 import { drawSki } from "./ski-view";
 import { project, PURSUIT, SECTION } from "./ski-route";
 import { drawTrain } from "./train-view";
@@ -81,7 +83,6 @@ let onRestart: () => void;
 let onUpload: () => void;
 
 export const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
-const aspenPreview = playtest && new URLSearchParams(location.search).get("playtest") === "aspen";
 let runEnded = false; // endGame has started for this run
 
 /** A seeded scene to fly on screen with frame timings instead of a player's
@@ -140,7 +141,8 @@ function bindControls() {
     unlockAudio();
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
-    const origin = sim.sector === 5 ? project(sim.ski, sim.ski.x, 0) : sim.player;
+    const origin = sim.sector === 7 ? riverPoint(sim.river.x, 0)
+      : sim.sector === 5 ? project(sim.ski, sim.ski.x, 0) : sim.player;
     originX = origin.x - (e.clientX * CANVAS_W) / innerWidth;
     originY = origin.y - (e.clientY * CANVAS_H) / innerHeight;
     steer(e);
@@ -243,14 +245,19 @@ export function startGame(
 // or earned upgrades can leak into the encounter under test.
 function jumpTo(key: string) {
   const { image, eyeOffsets } = sim.player;
-  const aspen = aspenPreview && /^[1-8]$/.test(key);
+  const aspen = sim.sector === 6 && /^[1-8]$/.test(key);
+  const reach = aspen ? -1 : ["7", "8", "9", "h", "o", "q"].indexOf(key);
   const descent = ["g", "r", "i", "j", "y"].indexOf(key);
   const stop = ["t", "f", "c", "v", "u", "b"].indexOf(key);
-  sim = createSim(image, aspen ? 6 : descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3, eyeOffsets);
+  const sector = reach >= 0 ? 7 : aspen ? 6 : descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3;
+  sim = createSim(image, sector, eyeOffsets);
   sim.sectorFrame = stop >= 0 ? [0, HILLS, CLIMB, SLIDE, TUNNEL, CHASE][stop]
     : key === "k" || key === "l" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
-  if (aspen) {
+  if (reach >= 0) {
+    sim.sectorFrame = checkpoints[reach];
+    sim.river = createRiver(sim.sectorFrame);
+  } else if (aspen) {
     sim.sectorFrame = [0, 1500, 3000, 4800, LAKE_REVEAL, SENTINEL_TICK - 1,
       SENTINEL_TICK, SENTINEL_TICK][Number(key) - 1];
     if (key === "7") {
@@ -314,7 +321,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (sim.state.paused) return;
-  if (playtest && !bench && (/^[0-6kltfcvubgrijy]$/.test(key) || (aspenPreview && /^[78]$/.test(key)))) {
+  if (playtest && !bench && /^[0-9kltfcvubgrijyhoq]$/.test(key)) {
     jumpTo(key);
     return;
   }
@@ -360,14 +367,19 @@ function openIntermission(content: string) {
 function pauseGame() {
   if (sim.state.gameOver || sim.state.paused || sim.waitingForNextLevel) return;
   sim.state.paused = true;
+  const downhill = sim.sector === 5 || sim.sector === 7;
   openIntermission(`<h2>Paused</h2>
-    ${sim.sector === 5 ? `<p>Follow the stars. Go right for expert shortcuts. Lean in the air to spin.</p>
+    ${sim.sector === 7 ? `<p>Ride waves over rocks. Follow the gold. Six nuggets restore a heart.</p>
+      <p>Fire when Troutzilla surfaces. Break both cannons, the mill and the dam, then hit the engine.</p>
+      <p class="keys">A/D steer · S paddle · W brake<br>Space fire · X water blast</p>
+      <p class="touch">Drag to steer and fire. Drag down to paddle or up to brake. Tap Bomb for a water blast.</p>`
+    : sim.sector === 5 ? `<p>Follow the stars. Go right for expert shortcuts. Lean in the air to spin.</p>
       <p>Red skiers drop dynamite. Dodge the turret’s marked lane or shoot its orange bolt.</p>
       <p class="keys">A/D carve · S/↓ tuck · W/↑ brake<br>Space fire · X snowbomb</p>
       <p class="touch">Drag sideways to carve and fire. Drag down to tuck or up to brake. Tap Bomb to clear the trail.</p>
       <p>Shoot downhill at the Yeti. Dodge logs and ice spikes, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
-    ${sim.sector === 5 ? "" : sim.sector === 4 && !sim.train.detached
+    ${downhill ? "" : sim.sector === 4 && !sim.train.detached
       ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Bomb striped roadblocks or jump over them.</p>
         <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Space to whistle</p>
         <p class="touch">Drag sideways to change speed or down to duck.</p>
@@ -377,11 +389,11 @@ function pauseGame() {
       : sim.sector === 3
       ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Green gifts give 10s of spread fire.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
-    <p class="keys">${sim.sector !== 5 && (sim.sector !== 4 || sim.train.detached) ? "WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>" : ""}M · Effects &nbsp; N · Music</p>
+    <p class="keys">${!downhill && (sim.sector !== 4 || sim.train.detached) ? "WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>" : ""}M · Effects &nbsp; N · Music</p>
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
-    if (aspenPreview) {
+    if (sim.sector === 6) {
       const stops = ["Aspen", "Ski hill", "Creek", "Bells", "Lake", "Twins", "Core", "Aurora"];
       overlay.insertAdjacentHTML("beforeend", "<p>Playtest · Jump to a checkpoint</p>" +
         stops.map((name, i) => `<button data-jump="${i + 1}">${i + 1} ${name}</button>`).join(" "));
@@ -390,7 +402,10 @@ function pauseGame() {
       <button data-jump="l">Fireworks</button>
       <button data-jump="t">Train</button> <button data-jump="v">Avalanche</button> <button data-jump="b">Phantom</button>
       <button data-jump="g">Green</button> <button data-jump="r">Blue</button>
-      <button data-jump="i">Black</button> <button data-jump="j">Park</button> <button data-jump="y">Yeti</button>`);
+      <button data-jump="i">Black</button> <button data-jump="j">Park</button> <button data-jump="y">Yeti</button>
+      <button data-jump="7">River</button> <button data-jump="8">Canyon</button>
+      <button data-jump="9">Troutzilla</button> <button data-jump="h">Falls</button>
+      <button data-jump="o">Gorge</button> <button data-jump="q">Bucktooth</button>`);
     for (const button of overlay.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
       button.onclick = () => {
         jumpTo(button.dataset.jump!);
@@ -407,7 +422,8 @@ function showNextLevel() {
   const destination = sim.sector === 1 ? "Downtown Boulder"
     : sim.sector === 2 ? "Denver · Christmas Chaos" : sim.sector === 3
     ? "Union Station · Board the Ski Train" : sim.sector === 4
-    ? "Winter Park · Downhill Chaos" : "Aspen · Maroon Bells";
+    ? "Winter Park · Downhill Chaos" : sim.sector === 5
+    ? "Aspen · Maroon Bells" : "Arkansas River · Whitewater Rampage";
   openIntermission(`<h2>Sector 0${sim.sector} cleared</h2>
     <strong>${String(sim.state.score).padStart(7, "0")}</strong>
     <p>${destination} · ${repair}</p>
@@ -479,8 +495,10 @@ async function endGame() {
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
-  const title = stageCleared ? "Sector 06 cleared" : collision ? "Collision!" : "Game over";
-  const stats = sim.sector === 6
+  const title = stageCleared ? "Bucktooth down!" : collision ? "Collision!" : "Game over";
+  const stats = sim.sector === 7
+    ? `<p>${sim.river.gold} nuggets · ${sim.river.falls} waterfalls</p>`
+    : sim.sector === 6
     ? `<p>${sim.aspen.shattered} crystals · Longest cascade ${sim.aspen.bestCascade}</p>`
     : sim.sector === 5
     ? `<p>${sim.ski.tricks} tricks · ${sim.ski.stars} stars</p>`
@@ -597,7 +615,7 @@ function loop(now: number) {
     if (train || sim.sector >= 5) controls.hidden = sim.stageCleared;
     if (!sim.stageCleared || restored)
       scoreMusic(sim.sector === 6 ? 1 : sim.sector,
-        !!sim.boss || !!sim.train.phase || sim.ski.stage === 4 || sim.aspen.twins?.phase === 3,
+        !!sim.boss || !!sim.train.phase || sim.ski.stage === 4 || sim.aspen.twins?.phase === 3 || !!sim.river.boss,
         state.multiplier, restored);
     const disabled = !bombReady(sim);
     const label = sim.bomb?.fuse ? "Burst" : "Bomb";
@@ -665,9 +683,10 @@ function renderGame() {
   ctx.fillStyle = BG_COLOR;
   ctx.fillRect(-10, -10, CANVAS_W + 20, CANVAS_H + 20);
 
-  if (sector === 4 || sector === 5) {
+  if (sector === 4 || sector === 5 || sector === 7) {
     ctx.translate(shake.x, shake.y);
-    if (sector === 5) drawSki(ctx,sim);
+    if (sector === 7) drawRiver(ctx, sim);
+    else if (sector === 5) drawSki(ctx, sim);
     else drawTrain(ctx, sim);
     ctx.restore();
     drawCRT(ctx);

@@ -99,9 +99,11 @@ test("the last hit clears combat and holds the aurora for the entire finale", ()
   const score = s.state.score;
   for (let i = 1; i < FINALE_TICKS; i++) {
     assert.equal(s.state.gameOver, false);
+    assert.equal(s.waitingForNextLevel, false);
     stepSim(s, input(" "));
   }
-  assert.equal(s.state.gameOver, true);
+  assert.equal(s.state.gameOver, false);
+  assert.equal(s.waitingForNextLevel, true);
   assert.equal(s.state.score, score);
   assert.equal(s.aspen.finish, FINALE_TICKS);
 });

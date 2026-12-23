@@ -19,7 +19,7 @@ test("a pilot on normal lives can complete Aspen through the aurora on wide and 
     assert.deepEqual([...phases], [1, 2, 3]);
     assert.ok(cascade >= 3);
     assert.equal(finish, FINALE_TICKS);
-    assert.ok(run.gameOver && run.lives > 0);
+    assert.ok(!run.gameOver && run.lives > 0 && run.ticksRun < options.ticks);
     assert.equal(run.digest, runScene(options).digest);
   }
 });

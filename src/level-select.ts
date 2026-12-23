@@ -68,6 +68,16 @@ const levels = [
       <path fill="var(--stone)" d="m0 12 10-10-4 8 5-3-3 5zm10 0L19 0l-3 9 4-2-3 5z"/>
       <path fill="var(--glass)" d="M5 7l5-5 4 4 5-6 7 7-7-4-1 2-2-1-2 5-4-4zM0 13h32v1H0zm5 2h19v1H5z"/>`,
   },
+  {
+    sector: 7,
+    name: "Arkansas River",
+    icon: `
+      <path fill="var(--glass)" d="M5 6h22v10H5z"/>
+      <path fill="var(--stone)" d="M0 0h7v3h3v2h3v4H9v2H7v5H0zM32 1h-9v3h-4v5h5v3h3v4h5z"/>
+      <path fill="var(--ridge)" d="M0 3h4v4h3v3H4v6H0zm32 1h-5v3h-4v2h5v4h4z"/>
+      <path fill="var(--sun)" d="M12 10h9v3h-2v1h-5v-1h-2zM14 2h3v3h-3z"/>
+      <path fill="currentColor" d="M9 14h3v1H9zm11 1h4v1h-4zm-5-8h3v2h-3z"/>`,
+  },
 ] as const;
 
 function levelLabel(sector: number) {
