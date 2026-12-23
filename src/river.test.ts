@@ -66,6 +66,31 @@ test("falls and standing waves launch the raft over rocks and leave it vulnerabl
   }
 });
 
+test("Troutzilla follows the last fish without waiting for the raft to cross empty water", () => {
+  const sim = start(), r = sim.river = createRiver(1849);
+  stepSim(sim, input());
+  assert.equal(r.boss, null);
+  assert.ok(r.units.some(u => u.kind === "fish"));
+  stepSim(sim, input());
+  assert.equal(r.boss?.phase, "trout");
+  assert.ok(submerged(r.boss!));
+  assert.equal(r.scroll, 1851);
+  assert.equal(r.distance, TROUT);
+});
+
+test("blasting the final fish leaves time to collect the cooler before Troutzilla surfaces", () => {
+  const sim = start(), r = sim.river = createRiver(1778);
+  sim.state.lives = 4;
+  stepSim(sim, { ...input(), bombRequested: true });
+  assert.deepEqual(r.units.map(u => u.kind), ["cooler"]);
+  stepSim(sim, input());
+  assert.equal(sim.state.lives, 6);
+  assert.equal(r.boss, null);
+  stepSim(sim, input());
+  assert.equal(r.boss?.phase, "trout");
+  assert.equal(r.units.length, 0);
+});
+
 test("Troutzilla must surface before the raft can damage it", () => {
   const sim = start(),
     r = (sim.river = createRiver(TROUT));

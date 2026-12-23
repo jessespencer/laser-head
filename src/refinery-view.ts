@@ -5,9 +5,9 @@ import type {Refinery} from './refinery';
 import { CANVAS_H, CANVAS_W } from './types';
 import {renderX,renderY} from './motion';
 
-export function drawRefineryBackground(c:CanvasRenderingContext2D,t:number,w:number,h:number) {
+export function drawRefineryBackground(c:CanvasRenderingContext2D,t:number,w:number,h:number,bossAge:number) {
   drawNightRange(c, w, h, t);
-  drawBoulder(c, t, w, h);
+  drawBoulder(c, t, w, h, bossAge);
 }
 // Fuel, the supply ship and the turret still use their original collision boxes.
 const supply = pixelSprite([

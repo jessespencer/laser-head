@@ -1,5 +1,4 @@
 import { reducedMotion } from "./flatirons-view";
-import { REFINERY_BOSS_TICK } from "./refinery";
 import { fxRandom } from "./rng";
 
 type Context = CanvasRenderingContext2D;
@@ -229,7 +228,7 @@ function street(p: Palette) {
 }
 
 let cache: { p: Palette; far: HTMLCanvasElement; near: HTMLCanvasElement } | undefined;
-export function drawBoulder(c: Context, tick: number, w: number, h: number) {
+export function drawBoulder(c: Context, tick: number, w: number, h: number, bossAge: number) {
   const p = document.documentElement.dataset.theme === "light" ? moonlight : night;
   if (cache?.p !== p) cache = { p, far: skyline(p), near: street(p) };
   const scale = Math.min(3, h / 320, w / 190);
@@ -243,7 +242,7 @@ export function drawBoulder(c: Context, tick: number, w: number, h: number) {
   c.save();
   c.imageSmoothingEnabled = false;
   // Let the streetlights dim as the guardian enters the city.
-  const arrival = Math.max(0, Math.min(1, (tick - REFINERY_BOSS_TICK) / 100));
+  const arrival = Math.min(1, bossAge / 100);
   c.globalAlpha = 0.9 - arrival * 0.32;
   scroll(cache.far, 0.85);
   scroll(cache.near, 1.8);

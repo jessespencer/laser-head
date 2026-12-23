@@ -1,5 +1,5 @@
 import {
-  bound, BRAKE, CRUISE, TUCK, EXPERT_BOOST, SECTION, SIGHT, forks, slopeAt, trailCenter, type Gate, type Ski,
+  bound, BRAKE, CRUISE, TUCK, EXPERT_BOOST, SECTION, PURSUIT, SIGHT, forks, slopeAt, trailCenter, type Gate, type Ski,
 } from "./ski-route";
 
 // The trail is measured in distance, so braking buys time to choose a line.
@@ -102,7 +102,11 @@ export function skiMotion(s: Ski, steer: number, throttle: number) {
   const response = s.air ? 0.105 : edging ? 0.4 : 0.22;
   s.vx += (steer * (s.air ? turning * 0.8 : turning) - s.vx) * response;
   s.distance += s.speed * (s.hard ? EXPERT_BOOST : 1);
-  s.stage = Math.min(4, Math.floor(s.distance / SECTION));
+  // Once the final pack is spent, let the Yeti run alongside the skier
+  // while the camera finishes opening up at the player's downhill speed.
+  const clearRun = s.nextSpawn === PURSUIT && !s.gates.length && !s.air &&
+    !s.units.some(u => u.z >= 0);
+  s.stage = s.bossFrame || clearRun ? 4 : Math.min(4, Math.floor(s.distance / SECTION));
   const { inner, outer } = slopeAt(s.distance);
   // Once the tips pass the trees, even a fast reversal can't skip across
   // the narrow end of the island. Release the inside edge at the merge.

@@ -21,7 +21,7 @@ import { getLasers, getUltraLasers, spawnLaser } from "./laser.ts";
 import { getPowerUp, tryDropPowerUp } from "./powerup.ts";
 import { spawnExplosion } from "./effects.ts";
 import { enemyShotCount, spawnEnemyShot } from "./enemy-shots.ts";
-import { addFacility, REFINERY_BOSS_TICK } from "./refinery.ts";
+import { addFacility, FINAL_BANK_TICK, REFINERY_BOSS_TICK } from "./refinery.ts";
 import { BOSS_ARRIVAL_TICK } from "./boss.ts";
 import { POWER_TIERS } from "./power.ts";
 import {
@@ -192,6 +192,56 @@ test("destroying the Flatiron Titan protects the pilot and carries the score int
   assert.equal(sim.stageCleared, false);
   assert.equal(sim.boss, null);
   assert.equal(sim.state.gameOver, false);
+});
+
+test("Boulder waits for the final bank, then starts the reactor as soon as its defenses fall", () => {
+  const sim = quietSim();
+  sim.sector = 2;
+  sim.sectorFrame = sim.refinery.tick = FINAL_BANK_TICK - 1;
+  stepSim(sim, idle());
+  const turret = sim.refinery.units.find(u => u.kind === "turret")!;
+  steps(sim, 70);
+  assert.equal(sim.boss, null);
+  turret.hp = 1;
+  spawnLaser(turret.x - 10, turret.y);
+  stepSim(sim, idle());
+  assert.ok(turret.dead);
+  stepSim(sim, idle());
+  assert.equal(sim.boss?.variant, "refinery");
+  assert.equal(sim.boss?.tick, 1);
+  assert.equal(sim.state.kills, 3);
+  assert.equal(sim.state.score, 900);
+  assert.equal(sim.refinery.units.length, 0);
+  steps(sim, 59);
+  assert.ok(sim.boss!.parts[1].charging);
+  steps(sim, 35);
+  assert.equal(enemyShotCount(), 0);
+  stepSim(sim, idle());
+  assert.equal(enemyShotCount(), 3);
+});
+
+test("the 66-second Boulder shockwave scores stragglers once and preserves an earned supply", () => {
+  const sim = quietSim();
+  sim.sector = 2;
+  sim.sectorFrame = sim.refinery.tick = 66 * 60 - 2;
+  place("scout", 900, 200);
+  addFacility(sim.refinery, "turret", 650, 240);
+  addFacility(sim.refinery, "fuel", 750, 240);
+  const carrier = addFacility(sim.refinery, "carrier", 800, 350);
+  carrier.hp = 1;
+  spawnLaser(carrier.x - 10, carrier.y);
+  spawnEnemyShot(900, 400, -1, 0);
+  stepSim(sim, idle());
+  assert.equal(sim.boss, null);
+  assert.ok(carrier.dead);
+  stepSim(sim, idle());
+  assert.equal(sim.boss?.variant, "refinery");
+  assert.equal(getEnemies().length + sim.refinery.units.length + enemyShotCount(), 0);
+  assert.equal(sim.state.combo, 1);
+  assert.ok(sim.refinery.pickup);
+  steps(sim, 10);
+  assert.equal(sim.state.kills, 4);
+  assert.equal(sim.state.score, 100 + 500 + 200 + 700);
 });
 
 test("Boulder waits for confirmation before taking the pilot and score to Denver", () => {
