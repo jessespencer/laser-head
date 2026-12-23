@@ -3,7 +3,7 @@ import { pixelSprite } from "./guardians-view";
 import { renderX, renderY } from "./motion";
 import { reducedMotion } from "./flatirons-view";
 
-const ribbon = [
+const parcel = pixelSprite([
   "...##...##...",
   "..#WL#.#WL#..",
   "...#LM#LM#...",
@@ -17,34 +17,21 @@ const ribbon = [
   ".#MMMWLMMMB#.",
   ".#BBBMBBBBB#.",
   "..#########..",
-];
-function parcel(L: string, M: string, B: string) {
-  return pixelSprite(ribbon, { W: "#fff9d5", L, M, B });
-}
-const parcels = {
-  gold: parcel("#ffe230", "#e88618", "#944322"),
-  spread: parcel("#66ffad", "#11a98b", "#17656f"),
-  heart: parcel("#ff7391", "#e22367", "#9e154b"),
-};
-const names = { gold: "BOMB", spread: "SPREAD", heart: "REPAIR" };
+], { W: "#fff9d5", L: "#ffe230", M: "#e88618", B: "#944322" });
 
-export function drawGifts(c: CanvasRenderingContext2D, gifts: Gift[], width: number) {
+export function drawGifts(c: CanvasRenderingContext2D, gifts: Gift[]) {
   c.save();
   c.imageSmoothingEnabled = false;
-  c.textAlign = "center";
-  c.font = "11px Circuit, monospace";
   for (const g of gifts) {
     const x = Math.round(renderX(g)), y = Math.round(renderY(g));
     c.shadowColor = "#ffcc34";
     c.shadowBlur = reducedMotion.matches ? 8 : 12 + Math.cos(g.life * 0.1) * 5;
-    c.drawImage(parcels[g.kind], x - 20, y - 20, 39, 39);
+    c.drawImage(parcel, x - 20, y - 20, 39, 39);
     c.shadowBlur = 0;
-    const mid = Math.max(44, Math.min(width - 44, x));
     c.fillStyle = "#100721";
-    c.fillRect(mid - 42, y + 23, 84, 18);
+    c.fillRect(x - 21, y + 23, 41, 4);
     c.fillStyle = "#fff4ac";
-    c.fillText(names[g.kind], mid, y + 36);
-    c.fillRect(mid - 42, y + 41, Math.ceil(g.life * 84 / 540), 2);
+    c.fillRect(x - 20, y + 24, Math.ceil(g.life * 39 / 540), 2);
   }
   c.restore();
 }

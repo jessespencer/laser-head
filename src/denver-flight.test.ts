@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { holidayBursts, HOLIDAY_TICKS } from "./effects.ts";
-import { BOMB_CAPACITY, FUSE_TICKS, createSim, stepSim } from "./sim.ts";
+import { BOMB_CAPACITY, FUSE_TICKS, KRAMPUS_TICK, createSim, stepSim } from "./sim.ts";
 import { dropGift } from "./gifts.ts";
 import { launchOrnament } from "./barrage.ts";
 import { getLasers, spawnLaser } from "./laser.ts";
-import { spawnEnemyShot } from "./enemy-shots.ts";
+import { enemyShotCount, spawnEnemyShot } from "./enemy-shots.ts";
 import { setCanvasSize } from "./types.ts";
 
 function fly() {
@@ -87,10 +87,58 @@ test("spread pickups keep waves, enemy shots and the player moving together", ()
   assert.equal(s.state.lives, 7);
 });
 
+test("a points gift leaves health alone and a repair restores just one heart", () => {
+  const s = fly();
+  s.state.lives = 3;
+  dropGift(s.gifts, "points", s.player.x, s.player.y, 1280, 720);
+  stepSim(s, input());
+  assert.equal(s.state.score, 500);
+  assert.equal(s.state.lives, 3);
+  assert.equal(s.chainNotices.at(-1)?.text, "+500");
+  dropGift(s.gifts, "heart", s.player.x, s.player.y, 1280, 720);
+  stepSim(s, input());
+  assert.equal(s.state.lives, 4);
+  assert.equal(s.chainNotices.at(-1)?.text, "+1 HEART");
+});
+
+test("Krampus sweeps the street at Union Station even with a wave still alive", () => {
+  const s = fly();
+  s.sectorFrame = 79 * 60 - 1;
+  while (s.sectorFrame < 82.5 * 60 - 1) stepSim(s, input());
+  assert.equal(s.boss, null);
+  const units = s.denver.units;
+  assert.ok(units.length > 0);
+  const points = units.reduce((total, u) => total + u.maxHp * 50, 0);
+  const kills = units.length;
+  launchOrnament(s.ornaments, red);
+  spawnEnemyShot(660, 300, -1, 0);
+  dropGift(s.gifts, "gold", 880, 200, 1280, 720);
+  stepSim(s, input());
+  assert.equal(s.boss?.variant, "krampus");
+  assert.equal(s.denver.units.length + s.ornaments.length + enemyShotCount(), 0);
+  assert.equal(s.state.score, points);
+  assert.equal(s.state.kills, kills);
+  assert.equal(s.state.combo, 1);
+  assert.equal(s.gifts.length, 1);
+});
+
+test("on an empty street Krampus arrives on time and warns before the first volley", () => {
+  const s = fly();
+  s.sectorFrame = KRAMPUS_TICK - 1;
+  for (let i = 0; i < 60; i++) stepSim(s, input());
+  assert.ok(s.boss?.parts[1].charging);
+  assert.equal(s.state.score, 0);
+  assert.equal(s.state.combo, 0);
+  for (let i = 0; i < 29; i++) stepSim(s, input());
+  assert.equal(enemyShotCount(), 0);
+  stepSim(s, input());
+  assert.equal(enemyShotCount(), 3);
+});
+
 test("Krampus takes extra damage from an interception, then falls silent for a seven-second finale", () => {
   const s = fly();
-  s.sectorFrame = 5399;
-  for (let tick = 0; tick < 125; tick++) stepSim(s, input());
+  s.sectorFrame = KRAMPUS_TICK - 1;
+  for (let tick = 0; tick < 60; tick++) stepSim(s, input());
   const b = s.boss!;
   assert.equal(b.variant, "krampus");
   const [core, top, bottom] = b.parts;

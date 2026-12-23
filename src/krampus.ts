@@ -6,10 +6,12 @@ type Parcel = Shot & { kind: "red" | "split" | "homing" | "ice" | "present" };
 type Attacks = { shots: Shot[]; bombs: Parcel[]; reindeer: boolean; chainHit: boolean };
 
 export const MIDNIGHT_HP = 72;
+export const KRAMPUS_ENTRY_TICKS = 60;
 
 export function createKrampus(w: number, h: number): Boss {
   const b = createBoss(w, h);
   b.variant = "krampus";
+  b.x = w + 64 * b.scale;
   for (const p of b.parts) p.hp = p.maxHp = p.kind === "core" ? 168 : 44;
   return b;
 }
@@ -45,7 +47,7 @@ function fireFan(attacks: Attacks, source: Boss["parts"][number], angles: number
 // Independent cannons. Each engine locks its bearing, lights up for half
 // a second, then fires twice along that same bearing before disengaging.
 function sleigh(b: Boss, player: Point, attacks: Attacks) {
-  const age = b.tick - 120;
+  const age = b.tick - KRAMPUS_ENTRY_TICKS;
   for (let i = 1; i <= 2; i++) {
     const p = b.parts[i];
     if (p.hp <= 0) continue;
@@ -164,7 +166,7 @@ export function stepKrampus(b: Boss, player: Point, w: number, h: number): Attac
   const phase = krampusPhase(b);
   if (!b.chain) {
     b.x += (w * 0.78 - b.x) * 0.04;
-    const hover = Math.sin(Math.max(0, b.tick - 120) * 0.012) * Math.min(220, (h - 110) * 0.2);
+    const hover = Math.sin(Math.max(0, b.tick - KRAMPUS_ENTRY_TICKS) * 0.012) * Math.min(220, (h - 110) * 0.2);
     b.y += ((h + 90) / 2 + hover - b.y) * 0.1;
   }
   b.parts.forEach((p, i) => {
@@ -173,7 +175,7 @@ export function stepKrampus(b: Boss, player: Point, w: number, h: number): Attac
     p.half = (i ? 32 : 36) * b.scale;
     p.charging = false;
   });
-  if (b.tick < 120) return attacks;
+  if (b.tick < KRAMPUS_ENTRY_TICKS) return attacks;
   if (phase === 1) sleigh(b, player, attacks);
   else if (phase === 2) freeFlight(b, player, w, h, attacks);
   else meltdown(b, player, attacks);

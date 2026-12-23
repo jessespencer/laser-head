@@ -1,6 +1,6 @@
 import { rememberPosition } from "./motion";
 
-export type GiftKind = "gold" | "spread" | "heart";
+export type GiftKind = "gold" | "spread" | "heart" | "points";
 export interface Gift {
   kind: GiftKind;
   x: number;
