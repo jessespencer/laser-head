@@ -195,7 +195,7 @@ function hud(c: Context, sim: Sim) {
     (bar - 4) * (!s.bossHp ? 1 : s.stage === 4 ? s.bossHp / BOSS_HEALTH : s.distance / PURSUIT),
     6,
   );
-  if (s.finish > 104 && !s.air) {
+  if (s.finish > 104 && s.finish < 260 && !s.air) {
     board(c, "WINTER PARK", mid, H * 0.59, Math.min(38, W / 18), gold);
     board(c, "YETI DOWN   " + s.tricks + " TRICKS", mid, H * 0.59 + 53, 17, ice);
     return;
