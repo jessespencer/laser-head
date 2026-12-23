@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BOSS_HEALTH, createSki, YETI_Z, type SkiKind } from "./ski-route.ts";
+import { BOSS_HEALTH, createSki, YETI_Z } from "./ski-route.ts";
 import { stepRaiders } from "./ski-raiders.ts";
 import { stepPursuit } from "./ski-pursuit.ts";
 
@@ -8,7 +8,7 @@ function attacks(hp: number) {
   const s = createSki();
   s.stage = 4;
   s.bossHp = hp;
-  const launches: SkiKind[] = [];
+  const launches: number[] = [];
   for (let tick = 1; tick <= 360; tick++) {
     s.bossFrame = tick;
     stepRaiders(s);
@@ -21,20 +21,18 @@ function attacks(hp: number) {
         continue;
       }
       assert.equal(u.z, YETI_Z);
-      launches.push(u.kind);
-      if (u.kind === "snowball") {
-        assert.equal(windup, "throw");
-        assert.equal(u.x, s.bossX);
-      }
-      if (u.kind === "wave") assert.ok(s.attack === "stomp" || s.attack === "rage");
+      assert.equal(u.kind, "snowball");
+      assert.equal(windup, "throw");
+      assert.equal(u.x, s.bossX);
+      launches.push(tick);
     }
   }
   return launches;
 }
 
-test("the Yeti winds up every snowball throw and adds a second pitch and avalanche at low health", () => {
-  assert.deepEqual(attacks(BOSS_HEALTH), ["snowball", "wave", "wave", "snowball", "snowball", "snowball"]);
-  assert.deepEqual(attacks(10), ["snowball", "snowball", "wave", "wave", "wave", "wave", "snowball", "snowball", "snowball"]);
+test("the Yeti only throws snowballs and adds a quick follow-up and a wider spread at low health", () => {
+  assert.deepEqual(attacks(BOSS_HEALTH), [70, 245, 310, 310]);
+  assert.deepEqual(attacks(10), [70, 102, 245, 310, 310, 310]);
   assert.deepEqual(attacks(0), []);
 });
 

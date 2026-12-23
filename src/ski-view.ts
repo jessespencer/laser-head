@@ -79,7 +79,6 @@ function actor(c: Context, s: Ski, u: SkiUnit) {
       return;
     }
     case "wall":
-    case "wave":
       h = p.half * 0.2;
       break;
     case "snowball":
@@ -218,8 +217,6 @@ function hud(c: Context, sim: Sim) {
   if (s.stage === 4) {
     if (s.finish) hint = "";
     else if (!s.bossHp) hint = s.air ? "CENTER + FIRE!" : "FINAL JUMP   GET CENTERED";
-    else if (s.attack === "rage") hint = "AVALANCHE!";
-    else if (s.attack === "stomp" || s.units.some(u => u.kind === "wave" && u.z > 0)) hint = "DODGE THE ICE!";
     else if (s.attack === "throw" || s.units.some(u => u.kind === "snowball" && u.z > 0)) hint = "SHOOT OR DODGE SNOWBALLS!";
     else hint = "LINE UP AND FIRE";
   } else if (next?.kind === "fork") hint = "< SCENIC    EXPERT 2X >";

@@ -3,7 +3,6 @@ import { SIGHT, YETI_Z, type Ski, type SkiUnit } from "./ski-route";
 export function radius(u: SkiUnit) {
   switch (u.kind) {
     case "wall":
-    case "wave":
       return 0.34;
     case "snowcat":
       return 0.21;

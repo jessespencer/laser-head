@@ -106,7 +106,7 @@ export function launch(s: Ski, kind: Missile, x: number, z: number, target = x) 
     age: 0,
     hit: 0,
     dir: target < x ? -1 : 1,
-    hp: kind === "wave" ? 9 : kind === "wall" ? 3 : 1,
+    hp: kind === "wall" ? 3 : 1,
   });
 }
 

@@ -21,8 +21,7 @@ export type SkiKind =
   | "goat"
   | "snowball"
   | "dynamite"
-  | "wall"
-  | "wave";
+  | "wall";
 export type SkiUnit = {
   kind: SkiKind;
   x: number;
@@ -34,7 +33,7 @@ export type SkiUnit = {
   origin: number;
   target?: number;
 };
-export type YetiAttack = "run" | "throw" | "stomp" | "rage" | "crash";
+export type YetiAttack = "run" | "throw" | "crash";
 export type Gate = {
   kind: "tree" | "mogul" | "ramp" | "fork" | "star" | "kicker";
   x: number;
