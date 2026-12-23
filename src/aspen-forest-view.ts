@@ -70,19 +70,26 @@ export function gondolas(c: Context, w: number, h: number, t: number) {
 export function creekWalls() {
   const c = layer(960, 320), rand = mulberry32(125);
   for (let x = 0; x < 960; x++) {
-    const y = round(118 + 56 * Math.sin(x * Math.PI / 160) + 14 * Math.sin(x / 14) + 3 * rand());
+    const angle = x * Math.PI / 480;
+    const y = round(121 + 46 * Math.sin(3 * angle) + 22 * Math.sin(angle)
+      + 11 * Math.sin(11 * angle) + 4 * Math.cos(37 * angle));
     rect(c, "#252d57", x, y, 1, 320 - y);
     if (!(x % 7)) spruce(c, x, y + 5, round(8 + rand() * 21));
-    for (let j = y; j < 290; j += 13) {
-      rect(c, "#3e4d78", x, j, 1, 6);
-      rect(c, "#8192bb", x, j, 1, round(rand() * 3));
+    // Broken stone shelves follow the strata rather than the full skyline.
+    for (let i = 0; i < 10; i++) {
+      const depth = y + i * 21 + 8 * Math.sin(i + angle * 7) - (y - 121) * i * 0.07;
+      if (depth < y || Math.sin(angle * 13 + i * 5) < -0.47) continue;
+      rect(c, "#36446c", x, depth, 1, 9);
+      rect(c, "#687ea5", x, depth, 1, round(rand() * 3));
     }
-    const d = Math.abs(x % 320 - 225);
-    if (d < 23) {
-      const top = 110 - d + rand() * 7;
-      rect(c, "#386298", x, top, 1, 200);
-      rect(c, "#5e9aca", x, top, 1, round((23 - d) * 9 + rand() * 40));
-      rect(c, ice, x, top, 1, round(rand() * 112));
+    const center = x < 320 ? 253 : x < 640 ? 529 : 890;
+    const width = x < 320 ? 18 : x < 640 ? 9 : 27;
+    const d = Math.abs(x - center);
+    if (d < width) {
+      const top = Math.max(y + 4, 107 + 27 * Math.sin(angle) - d) + rand() * 7;
+      rect(c, "#386298", x, top, 1, 320 - top);
+      rect(c, "#5e9aca", x, top, 1, round((width - d) * 7 + rand() * 40));
+      rect(c, ice, x, top, 1, round(rand() * 92));
       rect(c, "#d2eeff", x, top - 3, 1, round(rand() * 38));
     }
   }
@@ -111,7 +118,7 @@ export function creekGrove() {
     }
   }
   for (let x = 0; x < 960; x++) {
-    const y = round(296 + Math.sin(x * Math.PI / 80) * 9);
+    const y = round(296 + Math.sin(x * Math.PI / 160) * 9 + 4 * Math.sin(x * Math.PI / 48));
     rect(c, pine, x, y, 1, 320 - y);
     rect(c, ice, x, y, 1, 5);
   }
