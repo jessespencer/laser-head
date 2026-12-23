@@ -168,18 +168,21 @@ export const geode = {
   W: "#eeffff",
 };
 
+export const scoutColors = {
+  L: "#adff94", M: "#48de66", B: "#139069", Y: "#faff3b", W: "#ffffd6",
+};
+
+// The small, front-facing scouts riding the invaded ski and river equipment.
+export const scoutPilot = [
+  ".##.....", "#YY#....", ".##B####", "..#BLLLL", "..#LLMMM", ".#LMMYMM",
+  "#LM###MM", "#BM#WW##", ".#B##YY#", "..#BM###", "...#BMMM", "....#BBB", ".....###",
+].map(mirror);
+
 // The alternate frame is a wingbeat, a geode blink or a charge, never
 // a change to position, hitbox or attack timing.
 export function guardianSprite(kind: Guardian, active: boolean, damaged: boolean) {
   if (kind === "bomb") return pixelSprite(mine, { ...sandstone, W: active ? "#ff2635" : "#fff9ad" });
-  if (kind === "scout")
-    return pixelSprite(flyingSprite(kind, active), {
-      L: "#adff94",
-      M: "#48de66",
-      B: "#139069",
-      Y: "#faff3b",
-      W: "#ffffd6",
-    });
+  if (kind === "scout") return pixelSprite(flyingSprite(kind, active), scoutColors);
   if (kind === "drone")
     return pixelSprite(flyingSprite(kind, active), {
       ...geode,

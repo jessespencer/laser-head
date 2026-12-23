@@ -154,7 +154,7 @@ function moveUnit(r: River, u: Unit) {
     if (u.age === 1) u.target = r.x;
     if (u.age === 56) {
       const ammo =
-        u.kind === "bear" ? "fish" : u.kind === "ram" ? "rock" : u.kind === "beaver" ? "log" : "dynamite";
+        u.kind === "golem" ? "fish" : u.kind === "ram" ? "rock" : u.kind === "riftling" ? "log" : "dynamite";
       fireAt(r, ammo, u.x, u.z, u.target, 67);
     }
   } else if (u.kind === "kayak") {

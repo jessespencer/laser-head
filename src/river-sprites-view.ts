@@ -1,3 +1,4 @@
+import { geode, mirror, pixelSprite, sandstone, scoutColors, scoutPilot } from "./guardians-view";
 import { rect, type Context } from "./denver-sky-view";
 
 export const ink = "#101633",
@@ -14,10 +15,6 @@ const colors: Record<string, string> = {
   R: "#a42040",
   p: "#ff7394",
   P: "#ff4296",
-  b: "#673248",
-  a: "#ad5132",
-  t: "#dd7935",
-  s: "#ffb45a",
   c: "#ffe3a0",
   d: "#134759",
   v: "#077f84",
@@ -80,36 +77,62 @@ export const helmet = sprite([
   "#R#...........#R#",
   ".#.............#.",
 ]);
-export const captain = sprite([
-  "...........#########...........",
-  "......#####wwwwwwwww#####......",
-  "....##wwwwwwwiiiwwwwwwwww##....",
-  "...#wwwwwww#######wwwwwwwii#...",
-  "...#wwwwww##myyym##wwwwwiii#...",
-  "....#wwwwww#myyym#wwwwiiii#....",
-  ".....#iiiii##mym##iiiiiii#.....",
-  ".....#####################.....",
-  "..###.##myyyyyyyyyyyyym##.###..",
-  ".#ata#####################ata#.",
-  ".#tb#ttaaabbbbbbbbaaaattt#bt#.",
-  ".#aa#tttssssssssssssssstt#aa#.",
-  "..##tttaaaattttttttaaaattt##..",
-  "..#ttt####aattttttaa####ttt#..",
-  ".#attawwww##atttta##wwwwatta#.",
-  ".#attaww###w######w###wwatta#.",
-  ".#attaww###w#tttt#w###wwatta#.",
-  "#baattawwwwat####tawwwwattaaab#",
-  "#baattssss####mm####sssssttaab#",
-  "#baatsscccss######sscccssstaab#",
-  "#baatscc#cccs####sccc#ccsstaab#",
-  ".#baasccc#cccs##sccc#cccsaaab#.",
-  "..#baasscccccc##ccccccssaaab#..",
-  "...#bbaaasssss##sssssaaaabb#...",
-  "....##bbbbb#www#www#bbbbb##....",
-  "......##bbb#www#www#bbb##......",
-  "........###iii#iii###..........",
-  "...........#######.............",
-]);
+// The shards and molten eyes use the same palette as the Flatirons guardians.
+const invader = {
+  ...scoutColors, C: geode.C, T: geode.T,
+  A: geode.L, V: geode.M, D: geode.B, S: geode.S,
+  H: sandstone.L, F: sandstone.M, K: sandstone.B,
+  R: sandstone.R, O: sandstone.O, Y: sandstone.Y, P: colors.P,
+  i: colors.i, h: colors.h, m: colors.m,
+};
+function monster(rows: string[], palette = invader) {
+  const image = pixelSprite(rows, palette);
+  return (c: Context, x = 0, y = 0) =>
+    c.drawImage(image, x - Math.floor(image.width / 2), y - Math.floor(image.height / 2));
+}
+
+// Riftmaw's crown rises above the gunboat. The two lower arms curl over its rail.
+export const riftmaw = monster([
+  ".................#",
+  "................#W",
+  ".........#.....#WC",
+  ".........#W#...#WC",
+  ".........#WC#.#WCC",
+  "....#....#WCC##CCT",
+  "....#W#..#WCCT#CTT",
+  "....#WC##ACCTTAVVV",
+  ".....#CCAVVVVAAVVD",
+  ".....#TAVVDDVDDDDD",
+  "....#AAVDDSS######",
+  "...#AVVDS###RRROOO",
+  "...#VVD##ROYHWWYY#",
+  "..#AVD##ROYWWHYY##",
+  "..#VDC#ROYYWWYYY##",
+  "..#DDS#ROYYYYYYY##",
+  "..#SDS##ROYYYYYYY#",
+  "...#SDD##ROOYYYYYY",
+  ".##.#SDDD###ROOOOO",
+  "#AC##AVVDSSS######",
+  "#CV#AVVD##SDDDDDDD",
+  "#TDAVVD#..#S#WW###",
+  ".#VVDS#.##AV#W##PP",
+  "..###..#AVVD#S#PPP",
+  "......#AVVD#SD####",
+  ".....#AVVD#SDD#CVV",
+  "...##AVVD#SDV#.#CV",
+  "..#CCAVD#SDV#...#T",
+  "..#TAVD#.#TC#....#",
+  "...#SD#...##......",
+  "....##............",
+].map(mirror));
+
+export const riftling = monster([
+  ".........#..", "...#....#W#.", "...#W#..#WC#", "...#WC##WCC#", "....#CTACTTA",
+  "...#AAVVVVVD", "..#AVVDD####", "..#VD##ROYY#", ".#VD#ROYWWY#", ".#DS#ROYYYY#",
+  ".#SD##ROOOYY", "..#SDD######", ".#AVVDSDDDDD", "#AVV#DV#W##P", "#VV#AVD####P",
+  "#VD#VD#SDVVV", ".#CTD#.#CTD#", "..###...###.",
+].map(mirror));
+
 export const trout = sprite([
   "....................#######..............",
   "..................##lvvgvdd#.............",
@@ -134,69 +157,39 @@ export const trout = sprite([
   "...##wwwwwwwwwwwwwwwwwwwwiiii###..........",
   ".....########################.............",
 ]);
-export const fish = sprite([
-  ".....###.....",
-  "....#lgg##..#",
-  "..##ggdgg###g#",
-  ".#gw#ggggg#gv#",
-  "#ppppppppppvv#",
-  ".#wwwwwww##gv#",
-  "..###ii##..##",
-  ".....##......",
+export const fish = monster([
+  ".......#..#.....",
+  "......#C##T#...#",
+  "....##AVVDD#..#C",
+  "..##AVVDDDDD##CT",
+  ".#AV###DSSSSD#TT",
+  "#VD#WY#VPPPPPDD#",
+  "#SS###PPVVVD#CTT",
+  ".#W#W#CCTT##.#CT",
+  "..#######.....##",
 ]);
-export const bear = sprite([
-  ".###......###.",
-  "#asa######asa#",
-  "#battssssttab#",
-  ".#attatttata#.",
-  ".#atw#tt#wta#.",
-  ".#aass##ssaa#.",
-  ".#bas####sab#.",
-  "..#basccsab#..",
-  ".#taabbbbaat#.",
-  "#taaassssaaat#",
-  "#ab#bssssb#ba#",
-  ".###baaaab###.",
-  "...########...",
-]);
-export const ram = sprite([
-  ".####.....####.",
-  "#syys#####syys#",
-  "#y##y#ttt#y##y#",
-  "#y#sytaaatys#y#",
-  "#ys##w#t#w##sy#",
-  ".##.#ascca#.##.",
-  ".....#s##s#....",
-  "....#bassa#....",
-  "...#tbbbbbt#...",
-  "...#a#...#a#...",
-  "...###...###...",
-]);
-export const raider = sprite([
-  "...#######...",
-  "..#prrrrrR#..",
-  ".#rrrrrrrrR#.",
-  ".###########.",
-  ".#ksww#wwsk#.",
-  "..#t####Rt#..",
-  "...#sssss#...",
-  ".###r###r###.",
-  "#st#yy#yy#ts#",
-  ".##orr#rro##.",
-  "...#######...",
-]);
-export const turtle = sprite([
-  "....####....",
-  "...#lggg#...",
-  "...#r##r#...",
-  "##.##ww##.##",
-  "#g#ggllgg#g#",
-  ".#lgvggvgl#.",
-  ".#gvvggvvg#.",
-  ".#ggvggvgg#.",
-  "#g#ggvvgg#g#",
-  "##.######.##",
-]);
+
+// A crag golem hurls fish and a horned sandstone sentinel casts boulders.
+export const golem = monster([
+  "..#...#.", "..#W.#W#", ".#WC##WC", ".#CCT#CT", "..#TAAVV", ".#AVVDDD",
+  ".#VD####", "#VD#CWCC", "#DS##TCC", ".#AVD###", "#AV#SVDT", "#VD#DS#C",
+  "#SD#SVVD", ".##.#DD#", ".....##.",
+].map(mirror));
+export const ram = monster([
+  "...###...", "..#WHF##.", ".#HF#KFH#", "#HF#.#KF#", "#FK#.#HFH", ".#K##HF##",
+  "..##FK#RY", "....#K#OY", "...#FKK##", "..#HK#SFF", "..#K#.#KS", "...#...##",
+].map(mirror));
+export const raider = monster([
+  ...scoutPilot,
+  "...#SSRRSS#...",
+  "..#BM#OO#MB#..",
+  "...##SSSS##...",
+  ".....####.....",
+], { ...invader, ...scoutColors });
+export const turtle = monster([
+  "......##.", ".....#LM#", ".##.#B#YY", "#LC##BB##", "#MT#AVVVA", ".#BVD#CC#",
+  "..#D#CWWC", ".#BVD#CC#", "#MT#SVVVD", "#L#.#SSSS", ".#...####",
+].map(mirror));
 export const rock = sprite([
   "......######.....",
   "....##iiihhh#....",
@@ -209,21 +202,10 @@ export const rock = sprite([
   ".#mmmmmdddddddd#.",
   "..#############..",
 ]);
-export const cannon = sprite([
-  "...#######...",
-  "..#ihhhhhm#..",
-  ".#ihmmmmmhm#.",
-  "#ihm#####mhm#",
-  "#hm##RRR##mm#",
-  "#hm#RryrR#mm#",
-  "#hm##RRR##mm#",
-  "#mhm#####mmm#",
-  ".#mmmmmmmmm#.",
-  "..##ddddd##..",
-  "..#ihhhhhm#..",
-  "..#mmmmmmm#..",
-  "...#######...",
-]);
+export const cannon = monster([
+  "...####", "..#Wiii", ".#ihhhh", "#ihm###", "#hm#RRR", "#hm#ROY", "#hm#RRR",
+  "#mmh###", ".#mmmmm", "..#####", ".#AVD#C", ".#VDD#T", ".#SSSSS", "..#####",
+].map(mirror));
 export const nugget = sprite([
   "...###..",
   ".##cyy#.",

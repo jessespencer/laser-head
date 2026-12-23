@@ -1,11 +1,14 @@
+import { geode, mirror, scoutColors, scoutPilot } from "./guardians-view";
+
 // All enemies and projectiles use the same overhead sprite scale.
 // Ink is added around the silhouette after posing the individual parts.
 type Context = CanvasRenderingContext2D;
 const colors: Record<string, string> = {
+  ...scoutColors, "#": "#100921", V: geode.M, D: geode.B, S: geode.S, A: geode.L, C: geode.C,
   k: "#101633", d: "#28365d", b: "#4560a1", s: "#84b7e1", i: "#bbebff", w: "#fffefa",
   y: "#ffda4f", o: "#ff8723", a: "#b44425", r: "#ff314a", t: "#a31046",
   m: "#ff539d", p: "#8c35bc", v: "#552280", c: "#55fff0", u: "#1a9cb8",
-  l: "#ccff6f", g: "#72ce39", f: "#11856d", h: "#79423d", n: "#e5ac72",
+  l: "#ccff6f", g: "#72ce39", f: "#11856d", h: "#79423d",
 };
 
 function pose(c: Context, kind: string, step: number, charging: boolean) {
@@ -52,11 +55,7 @@ function pose(c: Context, kind: string, step: number, charging: boolean) {
         "rrtwwwrrrrrrwwwtrr", ".rtrowwwrrwwwortr.", "..ttrroowwoorrtt..", "...ktrrroorrtk....",
         "....ktttrrtttk....", "....kddddddddk....", ".....kkkkkkkk.....",
       ]);
-      part(-7 + bob * 2, 1 + bob, [
-        "....oyyyyo....", "..ooryyyyrro..", ".oyworyyrrrro.", ".oworryyrrrro.", "oorrrrrrrrrrrr",
-        "rrkkkkkkkkkkrr", "rkcwwccccccukt", "tkcwiucccuuukt", "tkuuuukuuuubkt", ".kkkkkkkkkkkk.",
-        "..tdwwwwwwdt..", "...kkddddkk...", ".....kkkk.....",
-      ]);
+      part(-8 + bob * 2, 1 + bob, scoutPilot);
       break;
     }
     case "turret": {
@@ -71,12 +70,12 @@ function pose(c: Context, kind: string, step: number, charging: boolean) {
         box(heat, x - 1, 14, 3, 4);
         box("d", x - 2, 20, 5, 3);
       }
-      part(-7, 8, [
-        "..ssssssssss..", ".siibbbbbbbbs.", "sbbdddddddddbb", "sbdkkkkkkkkkdb", "sbdkkkkkkkkkdb",
-        "sbdkkkkkkkkkdb", "bbddbbbbbbbbdb", ".bddddddddddb.", "..bbbbbbbbbb..", "...dddddddd...",
-      ]);
       box("b", -3, 4, 6, 9);
       box("s", -3, 4, 2, 9);
+      part(-8, 7, [
+        "..AAVVVV", ".AVVDDDD", "AVDkkkkk", "VDkkrooy", "DDkroyww", "SDkroyww",
+        "SDkkooyy", ".SDkkkkk", "..SVDDSD", "...SSSSS", "....cucu",
+      ].map(mirror));
       box("k", -5, 0, 10, 6);
       box(charging ? "o" : "b", -4, 1, 8, 4);
       box(charging ? "w" : "k", -3, 1, 6, 2);
@@ -110,10 +109,7 @@ function pose(c: Context, kind: string, step: number, charging: boolean) {
         ".ppmmmppmmmyypppmmmbbk", "dmmmpppmmmyyppvvpppkkk", "bbpp..ppmyyyyyvv......",
         "kkk...vpppppppv.......", ".......vvvvvvv........",
       ]);
-      part(-4 + bob, 2 + bob, [
-        "......yy....", ".....ywoo...", "....ppoo....", "..pmmmmppp..", ".pmmpppmppp.",
-        "vvyyooyyyoov", "vkkccwwcccck", "pkkucwccuukk", ".vvkkkkkkkk.", "..pvvvvvvv..",
-      ]);
+      part(-7 + bob, 1 + bob, scoutPilot);
       break;
     case "snowman":
       for (const side of [-1, 1]) {
@@ -125,30 +121,26 @@ function pose(c: Context, kind: string, step: number, charging: boolean) {
         "iwwwwwkkwwiiis", "iwwwwwkkwwiiss", "iiwwwwwwwiisss", ".iiiiikkiisss.", "..ssssiissss..",
       ]);
       part(-6, 1 + bob, [
-        "..ddbbdddd..", "..dbdddddk..", "..dbdddddk..", "..rrrrrrrt..", "dddddddddddk",
-        ".iwwwwwwwii.", "iwkkwwwwkkii", "iwrkkwwkkrii", "iwwwwooooyyy", ".iwwkaawwis.",
+        ".C........C.", ".iC..CC..Ci.", ".uiCCwiCCiu.", "..uiiiiiiu..", ".iwwwwwwwwi.",
+        "iwwkkkkkkwwi", "iwkkrooykkwi", "ikkoywwyokki", "iskkoyyokksi", ".iskkkkkksi.",
         "..ikwwwwki..", "...ikkkki...", ".rrrrrrrrrt.", "..ttttrrrtt.", "......rwwt..", "......rrrt..",
       ]);
       break;
     case "patrol":
-      part(-6, 1 + bob, [
-        "...rrrrrr...", ".rrrwwwwrrr.", "rrwrwwwwrwrr", "rwwwwwwwwwwr", "rkkkkkkkkkkt",
-        "tkcwwccucckt", ".kkccccuukk.", ".rdkkkkkkdr.", "rrrdrrrrdrrr",
-      ]);
+      // A drone's folded wings flank the sled's geode core.
       for (const side of [-1, 1]) {
-        box("r", 8 * side - 3, 9 + bob, 6, 5);
-        box("d", 9 * side - 3, 10, 6, 3);
-        box("k", 9 * side - 1, 15, 2, 7);
+        box("k", 9 * side - 1, 14, 2, 8);
         box("b", 10 * side - 4, 21, 8, 2);
         box("k", 10 * side - 4, 22, 8, 2);
-        box("s", 12 * side - 2, 20, 4, 1);
+        box("C", 12 * side - 2, 20, 4, 1);
       }
-      part(-9, 9, [
-        "...uuccccccccuu...", "..uuuuiiiccccuuu..", ".dddbbbbbbbbbbddd.", ".rrrrrrrwwrrrrrrr.",
-        "rryyyyrrwwrryyyyrr", "rwwwwrwwwwwwrwwwwr", "trryyrrrwwrrryyrrt", ".ttrrrrrwwrrrrrtt.",
-        "..dttttttttttttd..", "....kkbbbbbbkk....", ".....dddddddd.....", ".....kkkkkkkk.....",
-        ".....bbbbbbbb.....", ".....kkkkkkkk.....",
-      ]);
+      part(-14, 1 + bob, [
+        ".............w", "..iw........iC", "..iC...w...iCC", "...CC..iC.iCCu",
+        "....Cu.iCcCuAA", ".....uCuAVVVVD", "......AVVDSSSS", ".....AVDkkkkkk",
+        "..AAAVDkkCCwwC", ".AVVVDkkCwwwCC", "AVDSSDDkkkkkkk", "VDkCCSDDVVDDDD",
+        "DkuubkSSSDDDSS", "kuubk..kCwwwCC", "kubk...kuCCCCu", ".bk.....kbuubb",
+        "..k......kkkkk", "..........DDDD", "..........kCCu", "..........kkkk",
+      ].map(mirror));
       break;
     case "goblin":
       box("d", -1, 0, 2, 7);
@@ -178,12 +170,11 @@ function pose(c: Context, kind: string, step: number, charging: boolean) {
         box("k", side * 10 - 1, 2, 2, 7);
         box("y", side * 10 - 1, 2, 2, 2);
       }
-      box(step % 2 ? "r" : "y", -2, 0, 4, 3);
-      part(-9, 2, [
-        "..yyyyyyyyyyyyyy..", ".oooooooooooooooo.", ".okkkkkkkkkkkkkko.", ".okccwcckkcccccko.",
-        ".okcwccukkcccuuko.", ".okwccuukkccuuuko.", "yokuuuubkkuuuubkoy", "ooaaaaaaaaaaaaaaoo",
-        "ywwwwoookkooowwwwy", "oyyyyoddddddoyyyyo", ".aaaakkkkkkkkaaaa.",
-      ]);
+      part(-9, 0, [
+        "..C.....i", "..iC...iC", "..uiC.iCC", "..yooCuoo", ".yokkkkkk",
+        ".okkgglll", ".okgkkggg", ".ofgkwykk", "yoffgkkgg", "ooaaaffff",
+        "ywwwwoook", "oyyyyoddd", ".aaaakkkk",
+      ].map(mirror));
       box("a", -17, 14, 34, 7);
       box("o", -17, 14, 34, 5);
       for (let x = -16; x <= 12; x += 7) for (let y = 0; y < 5; y++) box("k", x + 4 - y, 14 + y, 3, 1);
@@ -200,12 +191,11 @@ function pose(c: Context, kind: string, step: number, charging: boolean) {
         }
       }
       part(-11, 1 + Math.abs(bob), [
-        "..nnnn..........nnnn..", ".nhhynn........nnyhhn.", ".nh..hyn......nyh..hn.", ".hn..hyn......nyh..nh.",
-        "..hh..hyn.ww.nyh..hh..", "......hiwwiwwiih......", "iiww.iwwwwwwwwiii.wwii", ".snnwwwwwwwwwwwwinnns.",
-        "..ssiwkkwwwwwwkkwiss..", "....iwrkkwwwwkkrwi....", "....swrrkiwwikrrws....", ".....iiwwinnniwii.....",
-        "....wiisshkkhssiiw....", "....wwiisnnnnsiiiw....", ".....wwisswwssiis.....", "......wiiswisiss......",
-        "........swwis.........", "..........is..........",
-      ]);
+        "..wCC......", ".wCuuCC....", ".Cu..iCu..i", ".ub..uCCu.i", "..b..buuAVC",
+        "......AVVVD", "iC...AVVDDS", ".uC.AVVDkkk", "..bVVDDkCCC", "....DDkCwwC",
+        "....SDkCCCC", ".....SDkkkk", "....wiisVVD", "....wwiiSSD", ".....wiisww",
+        "......wiisw", "........sww", "..........i",
+      ].map(mirror));
       break;
     case "snowball":
       part(-6, 0, [

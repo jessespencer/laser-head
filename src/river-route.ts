@@ -20,9 +20,9 @@ export type Kind =
   | "kayak"
   | "pirate"
   | "ski"
-  | "bear"
+  | "golem"
   | "ram"
-  | "beaver"
+  | "riftling"
   | "turtle"
   | "shot"
   | "dynamite"
@@ -67,7 +67,7 @@ export const scenery = new Set<Kind>([
   "barrel",
   "cooler",
 ]);
-export const bank = new Set<Kind>(["bear", "ram", "beaver"]);
+export const bank = new Set<Kind>(["golem", "ram", "riftling"]);
 export function unit(kind: Kind, x: number, z: number, vx = 0, speed = 0): Unit {
   const hp = kind === "pirate" ? 5 : kind === "log" || kind === "kayak" || kind === "ski" ? 3 : 1;
   return { kind, x, z, vx, speed, age: 0, hp, hit: 0, target: x, origin: x };
@@ -83,14 +83,14 @@ function course() {
   };
   line(95, 0, -0.5);
   add(172, "rock", 0.42);
-  add(240, "beaver", 1);
+  add(240, "riftling", 1);
   add(299, "fish", -0.56);
   line(345, -0.4, 0.55);
   add(376, "rock", -0.73);
   add(455, "kayak", 0.59);
   add(554, "wave", 0.2);
   add(590, "log", 0.2);
-  add(670, "bear", -1);
+  add(670, "golem", -1);
   add(738, "barrel", -0.34);
   add(790, "shadow");
   add(855, "falls");
@@ -105,7 +105,7 @@ function course() {
   add(1390, "whirlpool", -0.4);
   line(1420, 0.7, 0.15);
   add(1460, "ski", -0.86);
-  add(1540, "bear", 1);
+  add(1540, "golem", 1);
   add(1600, "shadow");
   add(1650, "kayak", -0.4);
   add(1700, "kayak", 0.38);
@@ -114,7 +114,7 @@ function course() {
   add(1850, "fish", -0.62);
   add(2100, "rock", -0.58);
   line(2070, 0.33, -0.1);
-  add(2200, "beaver", -1);
+  add(2200, "riftling", -1);
   add(2230, "pirate", 0.6);
   add(2310, "whirlpool", 0.15);
   add(2390, "ski", 0.85);
@@ -135,7 +135,7 @@ function course() {
   }
   add(3330, "cooler", 0);
   add(3420, "bridge");
-  add(3510, "bear", -1);
+  add(3510, "golem", -1);
   add(3540, "kayak", 0.65);
   add(3660, "whirlpool", -0.21);
   add(3730, "ski", -0.9);
