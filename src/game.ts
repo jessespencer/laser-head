@@ -1,4 +1,5 @@
-import { LAKE_REVEAL, SENTINEL_TICK } from "./aspen";
+import { SENTINEL_TICK } from "./aspen";
+import { LAKE_REVEAL } from "./aspen-waves";
 import { createSentinels } from "./sentinels";
 import { drawAspen } from "./aspen-scenery-view";
 import { drawAspenChapters } from "./aspen-chapters-view";
@@ -250,7 +251,7 @@ function jumpTo(key: string) {
     : key === "k" || key === "l" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
   if (aspen) {
-    sim.sectorFrame = [0, 1500, 3000, 4800, LAKE_REVEAL - 1, SENTINEL_TICK - 1,
+    sim.sectorFrame = [0, 1500, 3000, 4800, LAKE_REVEAL, SENTINEL_TICK - 1,
       SENTINEL_TICK, SENTINEL_TICK][Number(key) - 1];
     if (key === "7") {
       const twins = createSentinels();

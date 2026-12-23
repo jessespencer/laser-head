@@ -1,4 +1,4 @@
-import { LAKE_REVEAL, SENTINEL_TICK } from "./aspen";
+import { FINAL_WAVE, LAKE_REVEAL } from "./aspen-waves";
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
 import { reducedMotion } from "./flatirons-view";
 import type { Sim } from "./sim";
@@ -33,9 +33,9 @@ export function drawAspenChapters(c: CanvasRenderingContext2D, sim: Sim) {
     c.font = "15px Circuit, monospace";
     c.fillStyle = "#91f8ff";
     c.fillText("FLIGHT TO MAROON BELLS", mid, y + 25, W - 35);
-  } else if (t >= LAKE_REVEAL && t < SENTINEL_TICK) {
+  } else if (t >= LAKE_REVEAL && t < FINAL_WAVE) {
     const age = t - LAKE_REVEAL;
-    c.globalAlpha = Math.min(1, age / 35, (SENTINEL_TICK - t) / 50);
+    c.globalAlpha = Math.min(1, age / 35, (FINAL_WAVE - t) / 35);
     c.fillStyle = "#fff5e7";
     c.shadowColor = "#060822";
     c.shadowBlur = 6;
