@@ -54,8 +54,9 @@ export function skiHill() {
   return c.canvas;
 }
 
-export function gondolas(c: Context, w: number, h: number, t: number) {
-  const y = (x: number) => round(h * 0.68 - (x - w / 2) * 0.15);
+export function gondolas(c: Context, w: number, h: number, t: number, lift: number) {
+  const offset = (1 - lift) * (h * 0.32 + w * 0.075 + 6);
+  const y = (x: number) => round(h * 0.68 - (x - w / 2) * 0.15 + offset);
   for (let x = 0; x < w; x += 5) rect(c, fir, x, y(x), 5, 2);
   for (let x = -round(t * 0.91) % 164; x < w + 20; x += 164) {
     const top = y(x);

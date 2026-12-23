@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSim, stepSim, FINALE_TICKS } from "./sim.ts";
-import { SENTINEL_TICK } from "./aspen.ts";
+import { APPROACH_TICKS, LAKE_DEADLINE, SENTINEL_TICK } from "./aspen.ts";
 import { LAST_SPAWN } from "./aspen-waves.ts";
 import { getLasers, getUltraLasers, spawnLaser } from "./laser.ts";
 import { enemyShotCount, spawnEnemyShot } from "./enemy-shots.ts";
@@ -52,7 +52,7 @@ test("a bomb can trigger a crystal chain and cannot hit a twin twice", () => {
   assert.equal(red.hp, red.maxHp - 12);
 });
 
-test("the last hunter spawns before both Sentinels enter on the first clear tick", () => {
+test("clearing the final hunter starts a playable, enemy-free approach before the twins enter", () => {
   const s = flight();
   s.sectorFrame = LAST_SPAWN - 2;
   stepSim(s, input());
@@ -67,6 +67,15 @@ test("the last hunter spawns before both Sentinels enter on the first clear tick
   assert.ok(s.player.y < y && getLasers().length);
   assert.equal(s.state.lives, 8);
   assert.equal(enemyShotCount(), 0);
+  assert.equal(s.aspen.lakeAt, LAST_SPAWN + 1);
+  for (let i = 1; i < APPROACH_TICKS; i++) {
+    stepSim(s, input());
+    assert.equal(s.aspen.units.length, 0);
+    assert.equal(s.aspen.crystals.length, 0);
+    assert.equal(enemyShotCount(), 0);
+    assert.equal(s.aspen.twins, null);
+  }
+  stepSim(s, input());
   assert.equal(s.aspen.twins?.age, 1);
   for (let i = 0; i < 23; i++) stepSim(s, input());
   const red = s.aspen.twins!.bodies[0];
@@ -78,6 +87,22 @@ test("the last hunter spawns before both Sentinels enter on the first clear tick
   const frozen = structuredClone(s);
   stepSim(s, input(" "));
   assert.deepEqual(s, frozen);
+});
+
+test("a lingering hunter and its shots clear before the lake even at the deadline", () => {
+  const s = flight();
+  s.sectorFrame = LAST_SPAWN - 1;
+  stepSim(s, input());
+  assert.equal(s.aspen.units[0].kind, "hunter");
+  s.sectorFrame = LAKE_DEADLINE - 1;
+  spawnEnemyShot(s.player.x, s.player.y, 0, 0);
+  stepSim(s, input());
+  assert.equal(s.aspen.units.length, 0);
+  assert.equal(enemyShotCount(), 0);
+  assert.equal(s.aspen.twins, null);
+  for (let i = 0; i < APPROACH_TICKS; i++) stepSim(s, input());
+  assert.equal(s.sectorFrame, SENTINEL_TICK);
+  assert.equal(s.aspen.twins?.age, 1);
 });
 
 test("the last hit clears combat and holds the aurora for the entire finale", () => {
