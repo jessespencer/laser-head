@@ -1,4 +1,4 @@
-import { bound, EXPERT_BOOST, PURSUIT, SIGHT, TUCK, type Ski, type SkiKind, type SkiUnit } from "./ski-route";
+import { bound, EXPERT_BOOST, PURSUIT, SIGHT, TUCK, slopeAt, trailCenter, type Ski, type SkiKind, type SkiUnit } from "./ski-route";
 
 // Distance cues give braking and tucking the same course. Each fork has a
 // clear approach, followed by optional extra traffic on its shortcut.
@@ -16,7 +16,7 @@ const course: [at: number, ...pack: Entry[]][] = [
   [715, ["snowboarder", -0.76]],
   [810, ["turret", 0.8]],
   [925, ["goat", -1]],
-  [1080, ["snowboarder", 0.74]],
+  [1155, ["snowboarder", 0.74]],
   [1190, ["snowman", -0.62], ["patrol", 1, true]],
   // Blue cruiser. Overtakes come from the opposite side of the lift.
   [1350, ["goblin", 0.84], ["patrol", -1]],
@@ -35,7 +35,7 @@ const course: [at: number, ...pack: Entry[]][] = [
   [2700, ["snowcat", -0.66], ["patrol", 1]],
   [2820, ["snowman", 0.58]],
   [2920, ["goat", -1]],
-  [3030, ["goblin", 0.8]],
+  [3125, ["goblin", 0.8]],
   [3150, ["skier", -0.56]],
   [3250, ["goat", 1]],
   [3340, ["snowman", -0.63], ["goat", 1, true]],
@@ -80,9 +80,11 @@ function spawn(s: Ski) {
   for (const [kind, lane, expertOnly] of pack) {
     if (expertOnly && !s.hard) continue;
     // Pass on the open side if the pilot is already near the preferred edge.
-    const flank = Math.abs(s.x + lane) <= 0.92 ? lane : -lane;
-    const x = kind === "skier" ? s.x + flank : kind === "patrol" ? 1.26 * lane : lane;
-    s.units.push({ kind, x, z: entryZ[kind], age: 0, hp: armor[kind], hit: 0, dir: -Math.sign(x), origin: x });
+    const flank = Math.abs(s.x - trailCenter(s.distance, s.hard) + lane) <= 0.92 ? lane : -lane;
+    const z = entryZ[kind];
+    const origin = kind === "skier" ? s.x + flank : kind === "patrol" ? 1.26 * lane : lane;
+    const x = kind === "skier" ? origin : trailCenter(s.distance + z, s.hard) + origin;
+    s.units.push({ kind, x, z, age: 0, hp: armor[kind], hit: 0, dir: -Math.sign(origin), origin });
   }
 }
 
@@ -104,14 +106,14 @@ export function launch(s: Ski, kind: Missile, x: number, z: number, target = x) 
     age: 0,
     hit: 0,
     dir: target < x ? -1 : 1,
-    hp: kind === "wave" ? 9 : kind === "log" ? 4 : kind === "wall" ? 3 : 1,
+    hp: kind === "wave" ? 9 : kind === "wall" ? 3 : 1,
   });
 }
 
 // The boss paces the skier. Elsewhere the slope scrolls beneath the
 // missile, including the extra speed of the expert shortcut.
 function closingSpeed(s: Ski, kind: Missile, scroll: number) {
-  if (s.stage === 4) return kind === "log" ? 2.6 : 3.2;
+  if (s.stage === 4) return 3.2;
   if (kind === "dynamite") return scroll + 0.85;
   // Never step over the entire four-unit player collision window in a tick.
   return Math.min(4, scroll + (kind === "wall" ? 0.48 : kind === "bolt" ? 1.85 : 1.12));
@@ -132,8 +134,14 @@ function overtake(s: Ski, u: SkiUnit) {
     const dx = (u.target ?? u.origin) - u.origin;
     u.dir = Math.sign(dx) || u.dir;
     u.x = u.origin + dx * t * t * (3 - 2 * t);
-    if (u.age === 120) launch(s, "dynamite", u.x, u.z);
   }
+  // A rival can travel far enough downhill during a pass to round a bend.
+  const { inner, outer } = slopeAt(s.distance + u.z);
+  if (inner) {
+    const side = s.hard ? 1 : -1;
+    u.x = side * bound(side * u.x, inner + 0.13, outer - 0.13);
+  }
+  if (u.age === 120) launch(s, "dynamite", u.x, u.z);
 }
 
 function move(s: Ski, u: SkiUnit) {
@@ -153,7 +161,7 @@ function move(s: Ski, u: SkiUnit) {
       u.z -= scroll * 0.82;
       // Sweep across, hold the outside edge, then cut back through the center.
       const t = 1 - u.z / entryZ.snowboarder;
-      u.x = u.origin * Math.cos(t * Math.PI * 1.65);
+      u.x = trailCenter(s.distance + u.z, s.hard) + u.origin * Math.cos(t * Math.PI * 1.65);
       u.dir = -Math.sign(u.origin * Math.sin(t * Math.PI * 1.65)) || u.dir;
       break;
     }
@@ -164,7 +172,7 @@ function move(s: Ski, u: SkiUnit) {
     case "patrol":
       if (u.age <= 72) {
         u.z += 1.15;
-        u.x = u.origin * (1 - 0.48 * (u.age / 72) ** 2);
+        u.x = trailCenter(s.distance + u.z, s.hard) + u.origin * (1 - 0.48 * (u.age / 72) ** 2);
         if (u.age === 72) u.origin = s.x;
       } else {
         u.z -= scroll * 0.9;
@@ -173,7 +181,7 @@ function move(s: Ski, u: SkiUnit) {
       break;
     case "goblin":
       u.z -= scroll;
-      u.x = u.origin * Math.cos((entryZ.goblin - u.z) / 62);
+      u.x = trailCenter(s.distance + u.z, s.hard) + u.origin * Math.cos((entryZ.goblin - u.z) / 62);
       if ((z > 197 && u.z <= 197) || (z > 96 && u.z <= 96)) launch(s, "dynamite", u.x, u.z);
       break;
     case "snowcat":
@@ -183,7 +191,7 @@ function move(s: Ski, u: SkiUnit) {
     case "goat":
       u.z -= scroll + 0.26;
       // Charge out of the tree line, then commit to the crossing.
-      u.x = u.origin * bound((u.z - 31) / 95);
+      u.x = trailCenter(s.distance + u.z, s.hard) + u.origin * bound((u.z - 31) / 95);
       break;
     default: {
       const dz = closingSpeed(s, u.kind, scroll);

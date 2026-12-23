@@ -1,7 +1,7 @@
 import { CANVAS_H as H, CANVAS_W as W } from "./types";
 import { layer, rect, round, type Context } from "./denver-sky-view";
 import { mulberry32 } from "./rng";
-import { project, type Ski } from "./ski-route";
+import { project, slopeAt, type Ski } from "./ski-route";
 
 const ink = "#132044",
   white = "#f3fcff";
@@ -46,8 +46,7 @@ function pine(near: boolean) {
   return c.canvas;
 }
 
-// The snow and both banks wrap vertically. All the snow tufts, ski marks,
-// pines and buildings are painted once, never rebuilt as the player moves.
+// Snow and forest details repeat in world space, independent of camera position.
 const period = 1024;
 
 function chalet(c: Context, x: number, y: number) {
@@ -122,53 +121,18 @@ function snow(width: number, light: boolean) {
   return c.canvas;
 }
 
-function forest(c: Context, side: number, margin: number, pines: HTMLCanvasElement[], light: boolean) {
-  const rng = mulberry32(830 + side);
-  const lip = side < 0 ? margin : c.canvas.width - margin;
-  const bank = light ? "#d0e9ff" : "#b3d3f6";
-  const deep = light ? "#a1cafa" : "#86addf";
-  const lodge = side < 0 ? 260 : 760;
-  for (let y = 0; y < period; y += 3) {
-    const ripple = Math.sin((y * Math.PI) / 128) * 4 + Math.cos((y * Math.PI) / 32) * 2;
-    const edge = lip + side * round(ripple + rng() * 2);
-    rect(c, bank, edge - side * 5, y, side * (margin + 11), 3);
-    rect(c, deep, edge + side * 3, y, side * (margin + 9), 3);
-    rect(c, white, edge - side * 4, y, side * round(3 + rng() * 3), 3);
-  }
-  // Stagger rows by depth. Wrapping draw calls preserve overlapping skirts
-  // and shadows when a tree straddles the end of the strip.
-  c.imageSmoothingEnabled = false;
-  for (let i = 0; i < period / 16; i++) {
-    const y = i * 16 + round(rng() * 9);
-    for (let col = 0; col < margin / 21; col++) {
-      const offset = 11 + col * 21 + round(rng() * 14);
-      const x = lip + side * offset;
-      if (offset < 65 && y > lodge - 39 && y < lodge + 53) continue;
-      const r = round(10 + rng() * 10);
-      const low = col === 0 && rng() > 0.67;
-      const sprite = pines[col > 0 && rng() > 0.38 ? 0 : 1];
-      const h = round(r * 3.05);
-      for (const anchor of [y, y < 64 ? y + period : y - period]) {
-        if (anchor < -8 || anchor > period + 64) continue;
-        if (low) {
-          stone(c, x, anchor);
-        } else {
-          rect(c, "#5475a6", x - 4, anchor - 4, r + 11, 5);
-          rect(c, "#779ac4", x + 3, anchor + 1, r + 1, 2);
-          c.drawImage(sprite, x - r, anchor - h, r * 2, h);
-        }
-      }
-    }
-  }
-  chalet(c, lip + side * 28, lodge);
-}
-
-function build(width: number, margin: number, light: boolean) {
-  const c = layer(width, period);
-  c.drawImage(snow(width, light), 0, 0);
-  const pines = [pine(false), pine(true)];
-  for (const side of [-1, 1]) forest(c, side, margin, pines, light);
-  return { width, margin, light, tile: c.canvas };
+function build(width: number, light: boolean) {
+  const lodge = layer(64, 58);
+  chalet(lodge, 26, 53);
+  const rng = mulberry32(830);
+  const rows = Array.from({ length: period / 16 }, () =>
+    Array.from({ length: Math.ceil(width / 21) + 1 }, (_, i) => ({
+      offset: 13 + i * 21 + round(rng() * 12),
+      r: round(10 + rng() * 10),
+      near: rng() > 0.38,
+      rock: i === 0 && rng() > 0.67,
+    })));
+  return { width, light, tile: snow(width, light), near: pine(true), far: pine(false), lodge: lodge.canvas, rows };
 }
 
 let terrain: ReturnType<typeof build> | undefined;
@@ -177,26 +141,80 @@ export function drawSlope(c: Context, s: Ski) {
   const p = project(s, 0, 0);
   const step = project(s, 0, 1).y - p.y;
   const pixel = Math.max(1, W / 1100, Math.min(H / 330, W / 430));
-  const width = round(W / pixel);
-  const margin = round((W / 2 - p.half) / pixel);
+  const width = Math.ceil(W / pixel);
   const light = document.documentElement.dataset.theme === "light";
-  if (!terrain || width !== terrain.width || margin !== terrain.margin || light !== terrain.light) {
-    terrain = build(width, margin, light);
-  }
-  // Use the exact same world-to-screen mapping as obstacles and pickups.
+  if (!terrain || width !== terrain.width || light !== terrain.light) terrain = build(width, light);
+  const { rows, tile, lodge, near, far } = terrain;
   const origin = p.y - s.distance * step;
   const span = period * pixel;
   c.save();
   c.imageSmoothingEnabled = false;
   for (let y = mod(origin, span) - span; y < H; y += span) {
-    c.drawImage(terrain.tile, 0, round(y), W, round(y + span) - round(y));
+    for (let x = mod(p.x - W / 2, W) - W; x < W; x += W) {
+      c.drawImage(tile, round(x), round(y), W, round(y + span) - round(y));
+    }
   }
-  const color = flags[s.hard ? 2 : s.stage];
-  const spacing = Math.max(1, step * 52);
-  for (let y = mod(origin, spacing); y < H + pixel * 24; y += spacing) {
+
+  // Trace both banks and the island with the same limits used for steering.
+  // Draw in low-resolution terrain pixels to keep the stepped snow lip.
+  c.translate(round(p.x), round(origin));
+  c.scale(pixel, pixel);
+  const scale = p.half / pixel;
+  const left = -p.x / pixel, right = (W - p.x) / pixel;
+  const top = Math.floor(-origin / pixel), bottom = Math.ceil((H - origin) / pixel);
+  const edges = (y: number) => slopeAt(y * pixel / step);
+  const bank = light ? "#d0e9ff" : "#b3d3f6";
+  const deep = light ? "#a1cafa" : "#86addf";
+  for (let y = top; y <= bottom; y += 3) {
+    const { inner, outer } = edges(y);
+    const ripple = round(Math.sin(y * Math.PI / 128) * 4 + Math.cos(y * Math.PI / 32) * 2);
+    const edge = round(outer * scale) + ripple;
+    const gap = round(inner * scale);
     for (const side of [-1, 1]) {
+      const end = side < 0 ? left : right;
+      rect(c, bank, side * edge, y, end - side * edge, 3);
+      rect(c, deep, side * (edge + 6), y, end - side * (edge + 6), 3);
+      rect(c, white, side * edge, y, side * 3, 3);
+    }
+    if (gap) {
+      rect(c, white, -gap, y, gap * 2, 3);
+      if (gap > 3) rect(c, bank, 3 - gap, y, 2 * gap - 6, 3);
+      if (gap > 7) rect(c, deep, 7 - gap, y, 2 * gap - 14, 3);
+    }
+  }
+
+  // Plant whole sprites along each contour so the trees never shear on turns.
+  for (let y = Math.floor(top / 16) * 16; y < bottom + 64; y += 16) {
+    const { inner, outer } = edges(y);
+    for (const side of [-1, 1]) {
+      const row = mod(y / 16 + (side < 0 ? 0 : 31), rows.length);
+      for (const { offset, r, near: close, rock } of rows[row]) {
+        const x = side * round(outer * scale + offset);
+        if (side > 0 ? x > right + 24 : x < left - 24) break;
+        if (x < left - 24 || x > right + 24) continue;
+        if (offset < 65 && Math.abs(row - 16) <= 3) continue;
+        if (rock) stone(c, x, y);
+        else c.drawImage(close ? near : far, x - r, y - r * 3, r * 2, r * 3);
+      }
+      if (row === 16) c.drawImage(lodge, side * round(outer * scale + 32) - 26, y - 53);
+    }
+    const gap = round(inner * scale);
+    const row = rows[mod(y / 16, rows.length)];
+    for (let i = 0; i < row.length && i * 21 + 10 < gap * 2; i++) {
+      const { r, near: close } = row[i];
+      const x = i ? (i % 2 ? 1 : -1) * (row[i].offset - Math.floor(i / 2) * 21) : row[0].offset - 19;
+      if (Math.abs(x) + 8 > gap || x < left - 24 || x > right + 24) continue;
+      c.drawImage(close ? near : far, x - r, y - r * 3, r * 2, r * 3);
+    }
+  }
+  c.restore();
+
+  for (let at = Math.ceil(-origin / step / 52) * 52; at * step + origin < H + pixel * 24; at += 52) {
+    const { inner, outer } = slopeAt(at);
+    for (const side of [-1, 1]) {
+      const color = flags[inner ? (side < 0 ? 0 : 2) : s.stage];
       c.save();
-      c.translate(round(p.x + side * p.half), round(y));
+      c.translate(round(p.x + side * outer * p.half), round(at * step + origin));
       c.scale(-side * pixel, pixel);
       rect(c, "#7c9ccf", -4, 0, 9, 2);
       rect(c, ink, -1, -22, 2, 23);
@@ -207,5 +225,4 @@ export function drawSlope(c: Context, s: Ski) {
       c.restore();
     }
   }
-  c.restore();
 }

@@ -373,11 +373,11 @@ function pauseGame() {
       <p>Fire when Troutzilla surfaces. Break both cannons, the mill and the dam, then hit the engine.</p>
       <p class="keys">A/D steer · S paddle · W brake<br>Space fire · X water blast</p>
       <p class="touch">Drag to steer and fire. Drag down to paddle or up to brake. Tap Bomb for a water blast.</p>`
-    : sim.sector === 5 ? `<p>Follow the stars. Go right for expert shortcuts. Lean in the air to spin.</p>
+    : sim.sector === 5 ? `<p>Follow the stars. Ski left for Scenic jumps or right for Expert slalom and double points. Lean in the air to spin.</p>
       <p>Red skiers drop dynamite. Dodge the turret’s marked lane or shoot its orange bolt.</p>
       <p class="keys">A/D carve · S/↓ tuck · W/↑ brake<br>Space fire · X snowbomb</p>
       <p class="touch">Drag sideways to carve and fire. Drag down to tuck or up to brake. Tap Bomb to clear the trail.</p>
-      <p>Shoot downhill at the Yeti. Dodge logs and ice spikes, then take the center ramp and fire in midair.</p>`
+      <p>Shoot downhill at the Yeti. Shoot or dodge snowballs and avoid ice spikes, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${downhill ? "" : sim.sector === 4 && !sim.train.detached
       ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Bomb striped roadblocks or jump over them.</p>

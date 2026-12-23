@@ -6,7 +6,6 @@ export function radius(u: SkiUnit) {
     case "wave":
       return 0.34;
     case "snowcat":
-    case "log":
       return 0.21;
     case "bolt":
       return 0.07;

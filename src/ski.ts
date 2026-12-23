@@ -3,7 +3,7 @@ import { CANVAS_W as W, CANVAS_H as H, FIRE_RATE } from "./types";
 import { stepRaiders } from "./ski-raiders";
 import { stepPursuit } from "./ski-pursuit";
 import { bound, project, YETI_Z, type Ski, type SkiUnit } from "./ski-route";
-import { advanceJump, buildCourse, skiMotion, launch, chooseLine } from "./ski-course";
+import { advanceJump, buildCourse, skiMotion, launch } from "./ski-course";
 import { radius, collisions, snowbomb, volley } from "./ski-combat";
 import { playSound } from "./audio";
 import { spawnExplosion, spawnBombExplosion, spawnBlastRing, triggerShake } from "./effects";
@@ -32,8 +32,7 @@ function passGates(sim: Sim, a: Actions) {
     const collected = g.kind === "star" && Math.abs(s.x - g.x) <= g.width;
     if (!collected) s.passed.push(g);
     if (g.kind === "fork") {
-      chooseLine(s, g.at);
-      announce(s, s.hard ? "EXPERT SHORTCUT   2X" : "SCENIC ROUTE");
+      announce(s, s.x > 0 ? "EXPERT SHORTCUT   2X" : "SCENIC ROUTE");
       playSound("pickup");
       continue;
     }
