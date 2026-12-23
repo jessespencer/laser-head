@@ -1,6 +1,7 @@
+import { geode } from "./guardians-view";
 import { rect, glow, type Context } from "./denver-sky-view";
 import { BOSS_Z, parts, riverPoint, submerged, type River } from "./river-route";
-import { cannon, captain, trout, ink, red, white, gold, foam } from "./river-sprites-view";
+import { cannon, riftmaw, trout, ink, red, white, gold, foam } from "./river-sprites-view";
 import { reducedMotion } from "./flatirons-view";
 import { CANVAS_H as H } from "./types";
 
@@ -28,6 +29,21 @@ export function saw(c: Context, t: number) {
   rect(c, red, -2, -2, 4, 4);
   c.restore();
 }
+// Curl around the outside of the gun mounts, leaving the targets clear.
+function tentacle(c: Context, t: number) {
+  const curl = Math.round(2 * Math.sin(t / 13));
+  for (let i = 0; i < 20; i++) {
+    const x = 13 + i;
+    const y = Math.round(-10 - 6 * Math.sin(i * Math.PI / 13) + curl * i / 19);
+    const r = i < 8 ? 4 : i < 14 ? 3 : i < 18 ? 2 : 1;
+    rect(c, ink, x - 1, y - r - 1, 3, 2 * r + 3);
+    rect(c, geode.B, x - 1, y - r, 2, 2 * r + 1);
+    rect(c, geode.M, x - 1, y - r, 2, r);
+    rect(c, geode.L, x - 1, y - r, 2, 1);
+    if (i % 4 < 2) rect(c, geode.C, x - 1, y + r - 1, 1, 2);
+  }
+}
+
 function gunboat(c: Context, r: River, t: number) {
   const b = r.boss!;
   for (let i = 0; i < 5; i++) timber(c, -35 + i * 2, 2 + i * 5, 70 - i * 4);
@@ -45,6 +61,10 @@ function gunboat(c: Context, r: River, t: number) {
       const age = (t * 0.25 + j * 6) % 24;
       rect(c, "#f2e6d579", x - 2 + Math.sin(age / 4) * 2, -19 - age * 0.75, 4 + age * 0.2, 5);
     }
+    c.save();
+    c.scale(side, 1);
+    tentacle(c, t + side * 16);
+    c.restore();
     rect(c, ink, x - 6, 5, 12, 19);
     for (let j = 0; j < 4; j++) {
       const y = 5 + ((t / 4 + j * 4) % 16);
@@ -54,7 +74,7 @@ function gunboat(c: Context, r: River, t: number) {
     for (let j = 0; j < 8; j++)
       rect(c, j % 2 ? foam : white, x - 6 + ((j * 7) % 12), 24 + ((t / 3 + j * 3) % 9), 2, 2);
   }
-  captain(c, 0, -11 + Math.sin(t / 7));
+  riftmaw(c, 0, -13 + Math.sin(t / 7));
   timber(c, -26, 2, 52);
   for (const x of [-12, 8]) {
     rect(c, ink, x, 0, 6, 5);
@@ -91,12 +111,15 @@ export function bossView(c: Context, r: River) {
     const y = -Math.min(45, r.finish * 0.32);
     c.translate(24 + Math.sin(t / 25) * 11, y);
     c.scale(0.57, 0.57);
-    for (let i = -3; i <= 3; i++) {
-      rect(c, ink, i * 7 - 4, -41 + i * i, 9, 10);
-      rect(c, i % 2 ? "#ff4f96" : "#ffaed5", i * 7 - 3, -40 + i * i, 7, 8);
-    }
-    rect(c, ink, -1, -35, 3, 28);
-    captain(c);
+    // The defeated alien retreats in a scout saucer.
+    riftmaw(c);
+    rect(c, ink, -19, 10, 38, 9);
+    rect(c, ink, -24, 12, 48, 5);
+    rect(c, geode.M, -22, 13, 44, 3);
+    rect(c, geode.L, -17, 11, 34, 2);
+    for (let x = -16; x <= 16; x += 8) rect(c, geode.C, x - 2, 14, 4, 2);
+    rect(c, geode.T, -10, 19, 20, 2);
+    rect(c, geode.C, -6, 21, 12, 2);
     c.restore();
     return;
   }

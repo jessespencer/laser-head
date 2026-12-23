@@ -1,3 +1,4 @@
+import { geode } from "./guardians-view";
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
 import { type Sim } from "./sim";
 import { drawHUD } from "./hud";
@@ -6,7 +7,7 @@ import { drawBlastRings, drawParticles } from "./effects";
 import { rect, glow, type Context } from "./denver-sky-view";
 import { board } from "./ski-gates-view";
 import { reducedMotion } from "./flatirons-view";
-import { GORGE, DAM, health, lift, riverPoint, submerged, type Unit } from "./river-route";
+import { GORGE, DAM, bank, health, lift, riverPoint, submerged, type Unit } from "./river-route";
 import { hidden } from "./river";
 import { canyon, bridge } from "./river-canyon-view";
 import { bossView, timber, saw } from "./river-boss-view";
@@ -19,8 +20,8 @@ import {
   raft,
   helmet,
   fish,
-  captain,
-  bear,
+  riftling,
+  golem,
   ram,
   turtle,
   rock,
@@ -74,8 +75,7 @@ function actor(c: Context, u: Unit, t: number) {
     c.restore();
     return;
   }
-  const out = u.kind === "bear" || u.kind === "ram" || u.kind === "beaver";
-  if (out && u.age < 56) {
+  if (bank.has(u.kind) && u.age < 56) {
     c.save();
     c.scale(1 / size, 1 / size);
     c.strokeStyle = "#ffda61";
@@ -130,13 +130,13 @@ function actor(c: Context, u: Unit, t: number) {
       c.scale(1.6, 1.6);
       ram(c);
       break;
-    case "bear":
+    case "golem":
       c.scale(1.6, 1.6);
-      bear(c);
+      golem(c);
       if (u.age < 56) fish(c, 0, -10);
       break;
-    case "beaver":
-      captain(c);
+    case "riftling":
+      riftling(c);
       if (u.age < 56) timber(c, -15, 10, 30);
       break;
     case "shot":
@@ -163,9 +163,17 @@ function actor(c: Context, u: Unit, t: number) {
         if (Math.abs(i) < 11)
           rect(c, pirate ? "#47587a" : u.kind === "ski" ? "#c248f1" : red, 1 - dx, i, 2 * dx - 1, 1);
       }
-      rect(c, white, -3, -9, 7, 2);
-      if (pirate) raider(c, -6, 1);
-      raider(c, pirate ? 6 : 0, 0);
+      // Paired thrusters frame the pilot without covering the bow.
+      for (const side of [-1, 1]) {
+        const x = side * (w + 1);
+        rect(c, ink, x - 2, 1, 5, 10);
+        rect(c, geode.M, x - 1, 2, 3, 6);
+        rect(c, geode.L, x - 1, 2, 3, 2);
+        rect(c, geode.C, x - 1, 9, 3, 2);
+      }
+      rect(c, white, -2, -10, 5, 1);
+      if (pirate) raider(c, -7, 0);
+      raider(c, pirate ? 7 : 0, 0);
       for (let i = 0; i < 10; i++) rect(c, foam, Math.sin(i * 3.3) * 7, 12 + ((t / 3 + i * 7) % 12), 2, 4);
       break;
     }
@@ -291,7 +299,7 @@ function labels(c: Context, sim: Sim) {
     : b
       ? b.phase === "trout"
         ? "TROUTZILLA"
-        : "CAPT BUCKTOOTH"
+        : "RIFTMAW"
       : d < 850
         ? "THE PUT-IN"
         : d < 1960
@@ -318,7 +326,7 @@ function labels(c: Context, sim: Sim) {
     6,
   );
   if (r.finish) {
-    if (r.finish > 163) board(c, "BUCKTOOTH DOWN!", mid, H * 0.59, Math.min(28, W / 19), gold);
+    if (r.finish > 163) board(c, "RIFTMAW DOWN!", mid, H * 0.59, Math.min(28, W / 19), gold);
     return;
   }
   let hint = r.notice ? r.message : "";

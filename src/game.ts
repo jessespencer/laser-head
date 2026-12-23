@@ -372,11 +372,11 @@ function pauseGame() {
   const downhill = sim.sector === 5 || sim.sector === 7;
   openIntermission(`<h2>Paused</h2>
     ${sim.sector === 7 ? `<p>Ride waves over rocks. Follow the gold. Six nuggets restore a heart.</p>
-      <p>Fire when Troutzilla surfaces. Break both cannons, the mill and the dam, then hit the engine.</p>
+      <p>Fire when Troutzilla surfaces. Break Riftmaw’s cannons, the mill and the dam, then hit the engine.</p>
       <p class="keys">A/D steer · S paddle · W brake<br>Space fire · X water blast</p>
       <p class="touch">Drag to steer and fire. Drag down to paddle or up to brake. Tap Bomb for a water blast.</p>`
     : sim.sector === 5 ? `<p>Follow the stars. Ski left for Scenic jumps or right for Expert slalom and double points. Lean in the air to spin.</p>
-      <p>Red skiers drop dynamite. Dodge the turret’s marked lane or shoot its orange bolt.</p>
+      <p>Alien skiers in red drop dynamite. Dodge the turret’s marked lane or shoot its orange bolt.</p>
       <p class="keys">A/D carve · S/↓ tuck · W/↑ brake<br>Space fire · X snowbomb</p>
       <p class="touch">Drag sideways to carve and fire. Drag down to tuck or up to brake. Tap Bomb to clear the trail.</p>
       <p>Shoot downhill at the Yeti. Shoot or dodge snowballs, then take the center ramp and fire in midair.</p>`
@@ -407,7 +407,7 @@ function pauseGame() {
       <button data-jump="i">Black</button> <button data-jump="j">Park</button> <button data-jump="y">Yeti</button>
       <button data-jump="7">River</button> <button data-jump="8">Canyon</button>
       <button data-jump="9">Troutzilla</button> <button data-jump="h">Falls</button>
-      <button data-jump="o">Gorge</button> <button data-jump="q">Bucktooth</button>`);
+      <button data-jump="o">Gorge</button> <button data-jump="q">Riftmaw</button>`);
     for (const button of overlay.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
       button.onclick = () => {
         jumpTo(button.dataset.jump!);
@@ -497,7 +497,7 @@ async function endGame() {
   const { state, stageCleared, player } = sim;
   if (!stageCleared) playSound("defeat");
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
-  const title = stageCleared ? "Bucktooth down!" : collision ? "Collision!" : "Game over";
+  const title = stageCleared ? "Riftmaw down!" : collision ? "Collision!" : "Game over";
   const stats = sim.sector === 7
     ? `<p>${sim.river.gold} nuggets · ${sim.river.falls} waterfalls</p>`
     : sim.sector === 6
