@@ -396,7 +396,7 @@ function pauseGame() {
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
     if (sim.sector === 6) {
-      const stops = ["Aspen", "Ski hill", "Creek", "Last wave", "Bells", "Twins", "Core", "Aurora"];
+      const stops = ["Aspen", "Ski hill", "Creek", "Hunter", "Bells", "Twins", "Core", "Aurora"];
       overlay.insertAdjacentHTML("beforeend", "<p>Playtest · Jump to a checkpoint</p>" +
         stops.map((name, i) => `<button data-jump="${i + 1}">${i + 1} ${name}</button>`).join(" "));
     } else overlay.insertAdjacentHTML("beforeend", `<p>Playtest · Jump to a checkpoint</p>

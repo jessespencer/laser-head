@@ -155,6 +155,25 @@ function move(u: AspenUnit, player: Point) {
 
 export function stepAspenWaves(units: AspenUnit[], tick: number, player: Point) {
   spawn(units, tick);
+  moveUnits(units, player);
+}
+
+// One formation splits over the lake. Give every screen width the same
+// crossing time and leave a short gap after the last pair passes.
+const lakeCount = 6, stagger = 20, crossing = 160;
+export const LAKE_WAVE_TICKS = (lakeCount - 1) * stagger + crossing + 10;
+
+export function stepLakeWave(units: AspenUnit[], age: number, player: Point) {
+  const slot = age / stagger;
+  if (Number.isInteger(slot) && slot < lakeCount) {
+    const enemy = unit(slot === 2 || slot === 3 ? "drone" : "scout", 0.48);
+    enemy.flight = { pattern: "split", slot, count: lakeCount, speed: (W + 140) / crossing, age: 0, lane: enemy.lane };
+    units.push(enemy);
+  }
+  moveUnits(units, player);
+}
+
+function moveUnits(units: AspenUnit[], player: Point) {
   for (let i = units.length - 1; i >= 0; i--) {
     const u = units[i];
     rememberPosition(u);

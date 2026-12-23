@@ -4,7 +4,7 @@ import { snowfall } from "./denver-snow-view";
 import { reducedMotion } from "./flatirons-view";
 import { skiHill, creekGrove, creekWalls, gondolas } from "./aspen-forest-view";
 import { bells, aurora } from "./aspen-bells-view";
-import { APPROACH_TICKS } from "./aspen";
+import { APPROACH_TICKS, DESCENT_TICKS } from "./aspen";
 import { cableY } from "./aspen-waves";
 import { aspenTown } from "./aspen-town-view";
 
@@ -32,9 +32,9 @@ export function drawAspen(c: Context, tick: number, lakeAt: number, finale: numb
   const t = reducedMotion.matches ? 0 : tick;
   const town = ease((tick - 1300) / 350);
   const forest = ease((tick - 2740) / 475);
-  const approach = reducedMotion.matches ? Number(tick >= lakeAt)
-    : Math.max(0, Math.min(1, (tick - lakeAt) / APPROACH_TICKS));
-  const reveal = ease(approach * 1.45);
+  const lakeAge = tick - lakeAt;
+  const reveal = reducedMotion.matches ? Number(lakeAge >= 0) : ease(lakeAge / DESCENT_TICKS);
+  const approach = reducedMotion.matches ? reveal : ease(lakeAge / APPROACH_TICKS);
   g.imageSmoothingEnabled = false;
   g.drawImage(sky, 0, -round(h * 0.045 * reveal));
   if (finale > 0) {
@@ -43,7 +43,7 @@ export function drawAspen(c: Context, tick: number, lakeAt: number, finale: numb
     g.globalAlpha = 1;
   }
   if (reveal) {
-    // Clear the creek first, then keep panning until the twins enter.
+    // Finish descending right of center, then pan through the lake wave.
     const y = round((1 - reveal) * h * 0.8);
     g.drawImage(lake.peaks, -round(lake.pan * approach), y);
     g.drawImage(lake.hills, -round(lake.sweep * approach), y);

@@ -1,7 +1,7 @@
 import { playSound } from "./audio";
 import { type Sim, type SimInput, BLAST_TICKS, FINALE_TICKS } from "./sim";
 import { type Laser, CANVAS_W as W, CANVAS_H as H } from "./types";
-import { FINAL_WAVE, LAST_SPAWN, stepAspenWaves, breakAspenUnit, type AspenUnit } from "./aspen-waves";
+import { FINAL_WAVE, LAST_SPAWN, LAKE_WAVE_TICKS, stepAspenWaves, stepLakeWave, breakAspenUnit, type AspenUnit } from "./aspen-waves";
 import { createSentinels, hitSentinel, stepSentinels, type Sentinels, type Sentinel } from "./sentinels";
 import { advanceCrystals, ignite, seedCrystals, shedCrystal, CRYSTAL_HALF, type Crystal, type Shatter } from "./crystals";
 import { spawnBombExplosion, spawnExplosion, triggerShake } from "./effects";
@@ -13,7 +13,8 @@ import { shotHits } from "./motion";
 
 // Allow the last hunter to retreat, with a cutoff for very wide displays.
 export const LAKE_DEADLINE = LAST_SPAWN + 415;
-export const APPROACH_TICKS = 150;
+export const DESCENT_TICKS = 210;
+export const APPROACH_TICKS = DESCENT_TICKS + LAKE_WAVE_TICKS;
 export const SENTINEL_TICK = LAKE_DEADLINE + APPROACH_TICKS;
 type Point = { x: number; y: number };
 type Actions = {
@@ -157,14 +158,17 @@ export function stepAspen(sim: Sim, input: SimInput, activate: boolean, a: Actio
     if (tick % 360 === 30 && tick < FINAL_WAVE) seedCrystals(field.crystals, Math.floor(tick / 360));
     if (tick >= LAST_SPAWN && !field.units.length) field.lakeAt = tick;
   }
-  // Keep steering and any chain in progress live during the clear run to the lake.
-  if (tick === field.lakeAt) {
+  const lakeAge = tick - field.lakeAt;
+  if (lakeAge === 0) {
     field.units.length = 0;
     clearEnemyShots();
     clearPowerUp();
     sim.heart = null;
-  }
-  if (!field.twins && tick >= field.lakeAt + APPROACH_TICKS) {
+  } else if (lakeAge >= DESCENT_TICKS && lakeAge < APPROACH_TICKS) {
+    stepLakeWave(field.units, lakeAge - DESCENT_TICKS, player);
+  } else if (!field.twins && lakeAge >= APPROACH_TICKS) {
+    // A resize mid-flight can leave a straggler on a wider screen.
+    field.units.length = 0;
     field.twins = createSentinels();
     playSound("warning");
   }
