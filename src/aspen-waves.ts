@@ -41,10 +41,9 @@ function unit(kind: AspenUnit["kind"], lane: number): AspenUnit {
 // The cable cars give way to emplacements as the valley narrows.
 const obstacles = [
   "owl", "mine", "hunter", "owl", "gondola", "gondola", "hunter", "gondola",
-  "owl", "cannon", "mine", "cannon", "hunter", "owl", "hunter", "cannon", "hunter",
+  "owl", "cannon", "mine", "cannon", "hunter",
 ] as const;
 export const FINAL_WAVE = 60 + (obstacles.length - 1) * 360;
-export const LAKE_REVEAL = FINAL_WAVE - 120;
 const OBSTACLE_BEAT = 125;
 export const LAST_SPAWN = FINAL_WAVE + OBSTACLE_BEAT;
 const lanes = [0.37, 0.53, 0.44, 0.65, 0.51];
@@ -82,7 +81,8 @@ export function breakAspenUnit(u: AspenUnit) {
   if (u.kind === "mine") burst(u, 6, Math.PI / 6);
 }
 
-export const cableSlope = () => Math.min(0.14, H * 0.22 / W);
+// The lift spans the whole ski hill, including the empty stretch between cars.
+export const cableY = (x: number) => 77 + (H - 175) * 0.14 + (W - x) * Math.min(0.14, H * 0.22 / W);
 export const spread = [-0.27, 0, 0.27];
 const bearing = (u: Point, p: Point) => Math.atan2(p.y - u.y, p.x - u.x);
 function move(u: AspenUnit, player: Point) {
@@ -105,7 +105,7 @@ function move(u: AspenUnit, player: Point) {
     }
     case "gondola":
       u.x -= (W + 140) / 315;
-      u.y = 108 + (H - 175) * 0.14 + (W - u.x) * cableSlope();
+      u.y = cableY(u.x) + 31;
       if (age % 81 === 43) u.aim = Math.PI / 2 + 0.27;
       if (age % 81 === 66 && u.aim !== null) {
         shoot(u, u.aim, Math.max(4, Math.min(9, H / 110)));

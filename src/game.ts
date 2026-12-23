@@ -1,5 +1,5 @@
-import { SENTINEL_TICK } from "./aspen";
-import { LAKE_REVEAL } from "./aspen-waves";
+import { LAKE_DEADLINE, SENTINEL_TICK } from "./aspen";
+import { FINAL_WAVE } from "./aspen-waves";
 import { createSentinels } from "./sentinels";
 import { drawAspen } from "./aspen-scenery-view";
 import { drawAspenChapters } from "./aspen-chapters-view";
@@ -258,7 +258,7 @@ function jumpTo(key: string) {
     sim.sectorFrame = checkpoints[reach];
     sim.river = createRiver(sim.sectorFrame);
   } else if (aspen) {
-    sim.sectorFrame = [0, 1500, 3000, 4800, LAKE_REVEAL, SENTINEL_TICK - 1,
+    sim.sectorFrame = [0, 1300, 3000, FINAL_WAVE - 1, LAKE_DEADLINE - 1, SENTINEL_TICK - 1,
       SENTINEL_TICK, SENTINEL_TICK][Number(key) - 1];
     if (key === "7") {
       const twins = createSentinels();
@@ -394,7 +394,7 @@ function pauseGame() {
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
     if (sim.sector === 6) {
-      const stops = ["Aspen", "Ski hill", "Creek", "Bells", "Lake", "Twins", "Core", "Aurora"];
+      const stops = ["Aspen", "Ski hill", "Creek", "Last wave", "Bells", "Twins", "Core", "Aurora"];
       overlay.insertAdjacentHTML("beforeend", "<p>Playtest · Jump to a checkpoint</p>" +
         stops.map((name, i) => `<button data-jump="${i + 1}">${i + 1} ${name}</button>`).join(" "));
     } else overlay.insertAdjacentHTML("beforeend", `<p>Playtest · Jump to a checkpoint</p>
@@ -697,7 +697,7 @@ function renderGame() {
   const midnight = sector === 3 && !!boss && krampusPhase(boss) === 3;
   const finale = sector === 6 ? sim.aspen.finish / FINALE_TICKS
     : sector === 3 && boss?.dead ? boss.deathTicks / FINALE_TICKS : 0;
-  if (sector === 6) drawAspen(ctx, sectorFrame, finale);
+  if (sector === 6) drawAspen(ctx, sectorFrame, sim.aspen.lakeAt, finale);
   else if (sector === 3) {
     drawDenver(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight, finale);
     drawSnow(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight);

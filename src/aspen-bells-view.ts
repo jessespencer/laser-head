@@ -1,5 +1,4 @@
 import { rect, layer, round, type Context } from "./denver-sky-view";
-import { spruce } from "./aspen-forest-view";
 import { mulberry32 } from "./rng";
 
 // The view from the lake, laid out on a 600 × 180 grid. The broken towers
@@ -37,9 +36,9 @@ const sun = ["#352855", "#50325c", "#733e66", "#9a5273", "#c56a78", "#eb8b89", "
 const dusk = ["#171e47", "#222958", "#313567", "#424479", "#5b5790", "#8374a0", "#bb95b6"];
 const haze = ["#433667", "#53406e", "#68487c", "#805285", "#a16085", "#c97b95", "#ef9b9f"];
 
-function massif(c: Context, w: number, shore: number, scale: number) {
+function massif(c: Context, w: number, shore: number, scale: number, scaleX: number) {
   const rand = mulberry32(604);
-  const px = (x: number) => round(w / 2 + (x - 300) * scale);
+  const px = (x: number) => round(w / 2 + (x - 302.5) * scaleX);
   const py = (y: number) => shore + round((y - 180) * scale);
   // Tilt the thin rock layers down the long shaded faces. Give the
   // sunlit buttresses their own gentler pitch and occasional dark fissures.
@@ -48,7 +47,7 @@ function massif(c: Context, w: number, shore: number, scale: number) {
     const right = Math.min(w, px(ridge[ridge.length - 1][0]));
     let chip = 0;
     for (let col = left; col < right; col++) {
-      const x = (col - w / 2) / scale + 300;
+      const x = (col - w / 2) / scaleX + 302.5;
       chip = chip * 0.73 + rand() * 2.7 - 1.35;
       const top = height(ridge, x) + chip;
       const foot = 101 + 8 * Math.cos(x / 14) + 0.16 * (356 - x) + 3 * Math.cos(x / 4);
@@ -118,91 +117,106 @@ function massif(c: Context, w: number, shore: number, scale: number) {
   snow([[361, 94], [375, 100], [395, 98], [387, 104], [365, 104]]);
 }
 
-// Narrow evergreens mass together in the valley. Thin stands of gold
-// mark the opposite banks without competing with the brighter enemy fire.
-function valley(c: Context, w: number, shore: number, scale: number) {
+// The high walls of the U-shaped valley are closer than the red peaks.
+// Keep their opening centered even when the screen is tall and narrow.
+function valley(c: Context, w: number, shore: number, pad: number, top: number) {
   const rand = mulberry32(616);
-  const gold = ["#5f3c50", "#8d494a", "#c87041", "#f7b755"];
+  const gold = ["#633748", "#934843", "#ce733d", "#f8b552"];
   const slopes: Profile[] = [
-    [[0, 82], [65, 106], [142, 115], [189, 141], [255, 150], [342, 142], [413, 114], [496, 90], [551, 85], [600, 51]],
-    [[0, 101], [80, 133], [160, 146], [234, 159], [305, 153], [391, 150], [490, 124], [566, 87], [600, 71]],
-    [[0, 142], [100, 151], [187, 164], [274, 168], [411, 162], [490, 147], [560, 136], [600, 111]],
+    [[0, 19], [63, 47], [83, 49], [136, 77], [171, 99], [239, 128], [310, 139],
+      [382, 127], [454, 93], [495, 64], [522, 58], [600, 31]],
+    [[0, 58], [88, 90], [125, 109], [227, 144], [325, 155], [435, 130],
+      [488, 105], [530, 90], [600, 51]],
+    [[0, 94], [56, 111], [89, 132], [186, 155], [278, 170], [391, 163],
+      [470, 144], [517, 118], [548, 115], [600, 90]],
   ];
+  const scale = Math.min(1.25, shore / 245);
+  const rise = Math.min(shore, (shore - top) * 1.45);
+  function fir(x: number, y: number, h: number, base: string, lit: string) {
+    for (let j = 0; j < h; j++) {
+      const r = Math.floor(j * (rand() * 0.11 + 0.12));
+      rect(c, base, x - r, y - h + j, r * 2 + 1);
+      if (r && rand() > 0.38) rect(c, lit, x - r, y - h + j, r);
+    }
+  }
   for (let i = 0; i < slopes.length; i++) {
-    const base = ["#34305c","#18274d","#0b1833"][i];
+    const base = ["#34305c", "#18274d", "#0b1833"][i];
+    const lit = ["#59406b", "#37426b", "#1a3151"][i];
     let noise = 0;
-    for (let x = 0; x < w; x++) {
-      const u = x / w * 600;
+    for (let x = 0; x < c.canvas.width; x++) {
+      const u = (x - pad) / w * 600;
       noise = noise * 0.78 + rand() * 2 - 1;
-      const y = shore + round((height(slopes[i], u) - 180 + noise + 2 * Math.cos(u / 10)) * scale);
+      const ridge = height(slopes[i], Math.max(0, Math.min(600, u)));
+      const y = shore - round(rise * (1 - ridge / 180) + noise + 2 * Math.cos(u / 10));
       rect(c, base, x, y, 1, shore - y);
-      const grove = i === 2 && (u > 399 || u < 152) && Math.sin(u / 18) + Math.sin(u / 7) + noise > -1.3;
-      if (grove) {
-        rect(c, gold[0], x, y - 2, 1, 11);
-        for (let j = 0; j < 7; j++)
-          rect(c, gold[Math.floor(rand() * 2) + (j < 3 ? 2 : 0)], x, y + j - round(rand() * 7), 2, 2);
+      if (rand() < 0.6) fir(x, y + 2, round((3 + rand() * (5 + i * 3)) * scale), base, lit);
+      // Amber groves spill down the slopes between stands of dark firs.
+      const grove = Math.sin(u / 27 + i * 4) + 0.6 * Math.cos(u / 9) + noise * 0.3;
+      if (i && (u > 370 || u < 220) && grove > 0) {
+        const crown = y + round(4 + 3 * Math.sin(u / 5) - rand() * 7);
+        const depth = round((6 + grove * 13) * scale);
+        for (let j = 0; j < depth; j += 2) {
+          const tone = Math.floor(rand() * 2) + (j < depth * 0.35 ? 2 : j < depth * 0.7 ? 1 : 0);
+          rect(c, gold[tone], x, crown + j, 2, 2);
+        }
       }
-      if (rand() < (grove ? 0.83 : 0.42)) continue;
-      const h = round((4 + rand() * (9 + i * 4)) * scale);
-      const lit = ["#59406b","#37426b","#1a3151"][i];
-      for (let j = 0; j < h; j++) {
-        const r = Math.floor(j * (rand() * 0.09 + 0.12));
-        rect(c, base, x - r, y - h + j + 2, r * 2 + 1, 2);
-        if (r && rand() > 0.38) rect(c, lit, x - r, y - h + j + 2, r);
+      for (let j = y + 14; j < shore; j += 7) {
+        if (rand() < 0.36) fir(x, j, round(4 + rand() * (6 + i * 3)), base, lit);
       }
     }
   }
+  // Larger conifers on the two headlands give the lake a near edge.
+  for (let x = 0; x < c.canvas.width; x += 3) {
+    const edge = Math.min(1, Math.abs((x - pad) / w - 0.5) * 2);
+    const h = round(Math.pow(edge, 3) * (36 + rand() * 78) * scale);
+    if (h > 4) fir(x, shore, h, "#071227", "#142348");
+  }
 }
 
-export function bells(w: number, h: number) {
-  const c = layer(w, h), shore = round(h * 0.68);
+// Mirror each layer separately so the reflections follow the pan.
+function reflect(c: Context, shore: number, top: number) {
   const rand = mulberry32(917);
-  const scale = Math.min(w / 478, h / 369);
-  const top = shore - round(180 * scale);
-  const wash = c.createLinearGradient(0, top - 50, 0, top + 85 * scale);
-  wash.addColorStop(0, "#c13e7800");
-  wash.addColorStop(0.53, "#eb698475");
-  wash.addColorStop(1, "#ff9c8e");
-  c.fillStyle = wash;
-  c.fillRect(0, 0, w, shore);
-  for (let i = 0; i < 80; i++) {
-    const x = rand() * w, y = top - 17 + rand() * 87;
-    rect(c, "#ffd1b424", x, y, round(rand() * 48 + 8), 1);
-    rect(c, "#ff93a326", x - 8, y - 2, round(rand() * 73), 2);
-  }
-  massif(c, w, shore, scale);
-  valley(c, w, shore, scale);
-  rect(c, "#9388ab", 0, shore - 1, w, 1);
-
-  // Mirror individual rows with a slight horizontal displacement for ripples.
+  const { width: w, height: h } = c.canvas;
   const water = h - shore;
   const reflection = layer(w, shore);
   reflection.drawImage(c.canvas, 0, 0);
-  rect(c, "#202344", 0, shore, w, water);
   for (let j = 0; j < water; j++) {
     const y = shore - 1 - round(j / water * (shore - top + 15));
     const shift = round((rand() - 0.5) * (1 + 7 * j / water));
     c.drawImage(reflection.canvas, 0, y, w, 1, shift, shore + j, w, 1);
   }
+  c.globalCompositeOperation = "source-atop";
   rect(c, "#0819448a", 0, shore, w, water);
   for (let i = 0; i < w / 2; i++)
     rect(c, "#b5bcfc2e", rand() * w, shore + rand() * water, 1 + round(rand() * 12));
-  return c.canvas;
 }
 
-// A close shoreline masks the lower reflection until the last wave clears.
-export function shoreline() {
-  const c = layer(960, 124), rand = mulberry32(175);
-  for (let x = 0; x < 960; x++) {
-    const a = x * Math.PI / 480;
-    const y = round(99 + 12 * Math.cos(3 * a) + 6 * Math.sin(7 * a));
-    rect(c, "#101d40", x, y, 1, 124 - y);
-    rect(c, "#496195", x, y, 1, 2);
-    if (rand() < 0.19) spruce(c, x, y + 7, round(18 + rand() * (93 - y * 0.54)));
+export function bells(w: number, h: number) {
+  const shore = round(h * 0.81);
+  const pan = round(w * 0.19), sweep = round(w * 0.32);
+  const peaks = layer(w + 2 * pan, h), hills = layer(w + 2 * sweep, h);
+  const rand = mulberry32(917);
+  // Leave space for the boss bar. Keep both summits in the gap on phones.
+  const top = round(Math.max(h * 0.24, shore - w * 0.84));
+  const scale = (shore - top) / 180;
+  const wash = peaks.createLinearGradient(0, top - 50, 0, top + 85 * scale);
+  wash.addColorStop(0, "#c13e7800");
+  wash.addColorStop(0.53, "#eb698475");
+  wash.addColorStop(1, "#ff9c8e");
+  peaks.fillStyle = wash;
+  peaks.fillRect(0, 0, peaks.canvas.width, shore);
+  for (let i = 0; i < 80; i++) {
+    const x = rand() * peaks.canvas.width, y = top - 17 + rand() * 87;
+    rect(peaks, "#ffd1b424", x, y, round(rand() * 48 + 8), 1);
+    rect(peaks, "#ff93a326", x - 8, y - 2, round(rand() * 73), 2);
   }
-  c.globalCompositeOperation = "source-atop";
-  rect(c, "#07143286", 0, 0, 960, 124);
-  return c.canvas;
+  massif(peaks, peaks.canvas.width, shore, scale, Math.min(scale, w / 284));
+  valley(hills, w, shore, sweep, top);
+  rect(hills, "#9388ab", 0, shore - 1, hills.canvas.width);
+  rect(peaks, "#202344", 0, shore, peaks.canvas.width, h - shore);
+  reflect(peaks, shore, top);
+  reflect(hills, shore, top);
+  return { peaks: peaks.canvas, hills: hills.canvas, pan, sweep, shore };
 }
 
 export function aurora(c: Context, w: number, h: number, time: number) {

@@ -40,7 +40,7 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
         : sector === 1
           ? "FLATIRONS - WAVE " + String(sim.waveNumber || 1).padStart(2, "0")
           : sector === 2 ? "DOWNTOWN BOULDER" : sector === 3 ? "DENVER" : sector === 4 ? "SKI TRAIN"
-          : sector === 6 ? aspenLocation(sectorFrame) : sector === 7 ? "ARKANSAS RIVER" : "WINTER PARK",
+          : sector === 6 ? aspenLocation(sectorFrame, sim.aspen.lakeAt) : sector === 7 ? "ARKANSAS RIVER" : "WINTER PARK",
       mid,
       46,
       "#ccc1eb",

@@ -1,7 +1,7 @@
 import { playSound } from "./audio";
 import { type Sim, type SimInput, BLAST_TICKS, FINALE_TICKS } from "./sim";
 import { type Laser, CANVAS_W as W, CANVAS_H as H } from "./types";
-import { LAST_SPAWN, stepAspenWaves, breakAspenUnit, type AspenUnit } from "./aspen-waves";
+import { FINAL_WAVE, LAST_SPAWN, stepAspenWaves, breakAspenUnit, type AspenUnit } from "./aspen-waves";
 import { createSentinels, hitSentinel, stepSentinels, type Sentinels, type Sentinel } from "./sentinels";
 import { advanceCrystals, ignite, seedCrystals, shedCrystal, CRYSTAL_HALF, type Crystal, type Shatter } from "./crystals";
 import { spawnBombExplosion, spawnExplosion, triggerShake } from "./effects";
@@ -11,8 +11,10 @@ import { clearPowerUp, tryDropPowerUp } from "./powerup";
 import { updatePlayer } from "./player";
 import { shotHits } from "./motion";
 
-// The last hunter can retreat off screen. Bound the approach on very wide displays.
-export const SENTINEL_TICK = 106 * 60;
+// Allow the last hunter to retreat, with a cutoff for very wide displays.
+export const LAKE_DEADLINE = LAST_SPAWN + 415;
+export const APPROACH_TICKS = 150;
+export const SENTINEL_TICK = LAKE_DEADLINE + APPROACH_TICKS;
 type Point = { x: number; y: number };
 type Actions = {
   stepWeapons(sim: Sim, input: SimInput, firing: boolean, activate: boolean): void;
@@ -28,6 +30,7 @@ export function createAspen() {
     crystals: [] as Crystal[],
     bursts: [] as Shatter[],
     twins: null as Sentinels | null,
+    lakeAt: LAKE_DEADLINE,
     bestCascade: 0,
     shattered: 0,
     finish: 0,
@@ -148,18 +151,20 @@ export function stepAspen(sim: Sim, input: SimInput, activate: boolean, a: Actio
   if (field.finish) return finishAspen(sim);
   const firing = input.keys.has(" ") || !!input.target;
   updatePlayer(player, input.keys, firing, input.target);
-  if (!field.twins && tick < SENTINEL_TICK) {
+  if (tick < field.lakeAt) {
     stepAspenWaves(field.units, tick, player);
     // Lead each incoming formation with a cluster moving at half its speed.
-    if (tick % 360 === 30 && tick < 100 * 60) seedCrystals(field.crystals, Math.floor(tick / 360));
+    if (tick % 360 === 30 && tick < FINAL_WAVE) seedCrystals(field.crystals, Math.floor(tick / 360));
+    if (tick >= LAST_SPAWN && !field.units.length) field.lakeAt = tick;
   }
-  // Start the entrance as soon as the final formation is gone. Keep any
-  // crystals in play so a chain in progress can finish during the fly-in.
-  if (!field.twins && (tick >= SENTINEL_TICK || (tick >= LAST_SPAWN && !field.units.length))) {
+  // Keep steering and any chain in progress live during the clear run to the lake.
+  if (tick === field.lakeAt) {
     field.units.length = 0;
     clearEnemyShots();
     clearPowerUp();
     sim.heart = null;
+  }
+  if (!field.twins && tick >= field.lakeAt + APPROACH_TICKS) {
     field.twins = createSentinels();
     playSound("warning");
   }

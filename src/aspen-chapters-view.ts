@@ -1,14 +1,11 @@
-import { FINAL_WAVE, LAKE_REVEAL } from "./aspen-waves";
+import { APPROACH_TICKS } from "./aspen";
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
 import { reducedMotion } from "./flatirons-view";
 import type { Sim } from "./sim";
 
-const places = [
-  [0, "DOWNTOWN ASPEN"], [1500, "ASPEN MOUNTAIN"], [3000, "MAROON CREEK"], [4800, "MAROON BELLS"],
-] as const;
-
-export function aspenLocation(tick: number) {
-  return places[tick < 1500 ? 0 : tick < 3000 ? 1 : tick < 4800 ? 2 : 3][1];
+export function aspenLocation(tick: number, lakeAt: number) {
+  return tick < 1500 ? "DOWNTOWN ASPEN" : tick < 3000 ? "ASPEN MOUNTAIN"
+    : tick < lakeAt ? "MAROON CREEK" : "MAROON BELLS";
 }
 
 export function drawAspenChapters(c: CanvasRenderingContext2D, sim: Sim) {
@@ -33,9 +30,9 @@ export function drawAspenChapters(c: CanvasRenderingContext2D, sim: Sim) {
     c.font = "15px Circuit, monospace";
     c.fillStyle = "#91f8ff";
     c.fillText("FLIGHT TO MAROON BELLS", mid, y + 25, W - 35);
-  } else if (t >= LAKE_REVEAL && t < FINAL_WAVE) {
-    const age = t - LAKE_REVEAL;
-    c.globalAlpha = Math.min(1, age / 35, (FINAL_WAVE - t) / 35);
+  } else if (t >= field.lakeAt && t < field.lakeAt + APPROACH_TICKS) {
+    const age = t - field.lakeAt;
+    c.globalAlpha = Math.min(1, age / 35, (APPROACH_TICKS - age) / 35);
     c.fillStyle = "#fff5e7";
     c.shadowColor = "#060822";
     c.shadowBlur = 6;

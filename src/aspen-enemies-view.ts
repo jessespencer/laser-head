@@ -1,7 +1,7 @@
-import { CANVAS_H as H, CANVAS_W as W } from "./types";
+import { CANVAS_H as H } from "./types";
 import { renderX, renderY } from "./motion";
 import { reducedMotion } from "./flatirons-view";
-import { spread, cableSlope, type AspenUnit } from "./aspen-waves";
+import { spread, type AspenUnit } from "./aspen-waves";
 import { aspenSprite, aura } from "./aspen-sprites-view";
 
 type Context = CanvasRenderingContext2D;
@@ -54,15 +54,7 @@ export function drawAspenEnemies(c: Context, units: AspenUnit[], tick: number) {
     c.translate(x, y);
     c.imageSmoothingEnabled = false;
     c.fillStyle = ink;
-    if (u.kind === "gondola") {
-      const slope = cableSlope();
-      c.beginPath();
-      c.moveTo(-x, -31 + x * slope);
-      c.lineTo(W - x, -31 - (W - x) * slope);
-      c.strokeStyle = ink;
-      c.lineWidth = 4;
-      c.stroke();
-    } else if (u.kind === "cannon") {
+    if (u.kind === "cannon") {
       c.fillRect(-23, 12, 46, H - y);
       c.fillStyle = "#43528c";
       c.fillRect(-19, 14, 38, H - y);
