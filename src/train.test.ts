@@ -14,8 +14,8 @@ import { ENEMY_TYPES } from "./types.ts";
 import { enemyShotCount } from "./enemy-shots.ts";
 import { getLasers, getUltraLasers } from "./laser.ts";
 import { setCanvasSize } from "./types.ts";
-import { runScene } from "./stress.ts";
-import { ARRIVAL, CAR_BONUS, CHASE, DEPART, SLIDE, TUNNEL, detach, phantom, upperRail, track, scale } from "./train.ts";
+import { driveScene, runScene } from "./stress.ts";
+import { ARRIVAL, CAR_BONUS, CHASE, DEPART, SLIDE, TUNNEL, shortTunnels, detach, phantom, upperRail, track, scale } from "./train.ts";
 
 const input = (...keys: string[]): SimInput => ({ keys: new Set(keys), fireRequested: false });
 
@@ -153,18 +153,18 @@ test("a bomb clears timber before the locomotive reaches it", () => {
   assert.equal(s.state.kills, 1);
 });
 
-test("a single X lobs a bomb and blasts the roadblock at different speeds and sizes", () => {
+test("a single X lobs a bomb and blasts the frozen waterfall at different speeds and sizes", () => {
   for (const [w, h] of [[1280, 720], [520, 926], [1040, 480]]) {
     for (const key of ["arrowleft", "", "arrowright"]) {
       const s = ride(1360);
       setCanvasSize(w, h);
-      const wall = s.train.hazards.find(h => h.kind === "barricade")!;
+      const ice = s.train.hazards.find(h => h.kind === "waterfall")!;
       stepSim(s, { ...input(key), bombRequested: true });
       const y = s.bomb!.y;
       advance(s, 6, input(key));
       assert.ok(s.bomb!.y < y);
       advance(s, 68, input(key));
-      assert.ok(wall.broken && wall.cleared);
+      assert.ok(ice.broken && ice.cleared);
       assert.ok(s.bombCharge < BOMB_CAPACITY);
       assert.equal(s.state.kills, 1);
       assert.equal(s.state.lives, 8);
@@ -172,7 +172,7 @@ test("a single X lobs a bomb and blasts the roadblock at different speeds and si
   }
 });
 
-test("a roadblock can be jumped on an empty charge, but a whistle cannot clear it", () => {
+test("a frozen waterfall can be jumped on an empty charge, but a whistle cannot clear it", () => {
   for (const jump of [false, true]) {
     const s = ride(1442);
     s.bombCharge = 0;
@@ -186,7 +186,7 @@ test("a roadblock can be jumped on an empty charge, but a whistle cannot clear i
 test("dragging and holding the touch controls drive the train without firing", () => {
   const s = ride(DEPART);
   stepSim(s, input());
-  const control = { ...input(), target: { x: s.player.x + 150, y: s.player.y + 90 } };
+  const control = { ...input(), target: { x: 90, y: 40 } };
   advance(s, 30, control);
   assert.ok(s.train.duck);
   assert.ok(s.train.speed > 4);
@@ -196,16 +196,107 @@ test("dragging and holding the touch controls drive the train without firing", (
   assert.equal(getLasers().length, 0);
 });
 
-test("a whistle scares goats and a sustained blast clears bandits", () => {
-  for (const [at, held, steam] of [
-    [1220, false, 90],
-    [2310, true, 40],
-  ] as const) {
-    const s = ride(at - 85);
-    advance(s, 32, { ...input(), whistleHeld: held, whistleRequested: true });
-    assert.ok(s.train.hazards.find((h) => h.at === at)?.broken);
-    assert.equal(s.train.steam, steam);
-    assert.equal(s.state.kills, 1);
+test("both short tunnels keep the cab controls through the hills and hanging ice", () => {
+  for (const { entrance, exit } of shortTunnels) {
+    const s = ride(entrance - 1);
+    const t = s.train;
+    t.gear = 3;
+    t.speed = 140 / 15;
+    const drag = { x: 80, y: 0 };
+    const control = { ...input(), target: drag };
+    const ice = t.hazards.find(h => h.kind === "icicle" && h.at > entrance && h.at < exit);
+    for (let i = 0; i < 180 && t.route < exit; i++) {
+      drag.y = ice && Math.abs(t.route - ice.at) < 40 ? 45 : 0;
+      stepSim(s, control);
+      assert.equal(t.duck, drag.y > 0);
+      assert.equal(t.detached, false);
+    }
+    assert.ok(t.route >= exit);
+    assert.equal(s.state.lives, 8);
+    assert.equal(Math.round(t.speed * 15), 140);
+    assert.equal(control.target, drag);
+  }
+});
+
+test("coasting gains speed on descents and loses speed on climbs", () => {
+  const { entrance, exit } = shortTunnels[0];
+  const s = ride(entrance);
+  const t = s.train;
+  t.distance = t.route * 3;
+  const speeds = [];
+  for (let i = 0; i < 500 && t.route < exit; i++) {
+    stepSim(s, input());
+    speeds.push(t.speed);
+  }
+  assert.ok(Math.min(...speeds) < 3);
+  assert.ok(Math.max(...speeds) > 3);
+});
+
+test("a charged whistle fires the steam blast and temporarily unlocks full speed", () => {
+  const s = ride(DEPART);
+  const control = { ...input("d"), whistleHeld: true, whistleRequested: true };
+  advance(s, 31, control);
+  assert.equal(s.train.steam, 40);
+  assert.ok(s.train.shock);
+  advance(s, 55, control);
+  assert.equal(Math.round(s.train.speed * 15), 140);
+  assert.equal(s.train.overdrive, 1);
+  advance(s, 70, control);
+  assert.equal(s.train.surge, 0);
+});
+
+test("smashing timber, jumping the gap and ducking ice unlock overdrive", () => {
+  const s = ride(DEPART);
+  const t = s.train;
+  const throttle = input("d");
+  while (t.route < 620) stepSim(s, throttle);
+  assert.equal(t.gear, 1);
+  assert.equal(Math.round(t.speed * 15), 85);
+  assert.ok(t.hazards[0].broken);
+  while (t.route < 735) stepSim(s, throttle);
+  advance(s, 80, { ...input("d", "arrowup"), jumpRequested: true });
+  assert.equal(t.gear, 2);
+  assert.equal(Math.round(t.speed * 15), 100);
+  advance(s, 100, input("d", "s"));
+  assert.equal(t.gear, 3);
+  assert.equal(t.overdrive, 1);
+  assert.equal(Math.round(t.speed * 15), 140);
+  advance(s, 80, { ...input("d", " "), whistleRequested: true });
+  assert.equal(Math.round(t.speed * 15), 165);
+  assert.equal(s.state.lives, 8);
+});
+
+test("the final avalanche surge closes in at top speed and a clean leap saves every coach", () => {
+  const s = ride();
+  const controls = input();
+  const t = s.train;
+  let peak = 0;
+  for (let tick = 0; tick < 4000 && !t.detached; tick++) {
+    driveScene("sector4", s, controls, tick, false);
+    stepSim(s, controls);
+    if (t.wave === 3) peak = Math.max(peak, t.pressure);
+  }
+  assert.ok(peak > 0.8);
+  assert.ok(t.detached);
+  assert.ok(t.cars.every(car => car.hp === 3));
+  assert.equal(s.state.lives, 8);
+  assert.equal(t.speed, 3);
+  assert.equal(t.overdrive, 0);
+  assert.equal(t.surge, 0);
+});
+
+test("after missing the lift a whistle surge can save the rear car from the next wave", () => {
+  for (const recover of [false, true]) {
+    const s = ride(SLIDE);
+    const t = s.train;
+    t.gear = 3;
+    t.speed = 140 / 15;
+    const throttle = input("d");
+    while (t.route < 5380) stepSim(s, throttle);
+    assert.equal(t.gear, 1);
+    assert.equal(t.speed, 3);
+    advance(s, 145, { ...input("d"), whistleRequested: recover, whistleHeld: recover });
+    assert.equal(t.cars[2].hp, recover ? 3 : 0);
   }
 });
 
@@ -221,7 +312,7 @@ test("ducking clears icicles but does not clear a broken rail", () => {
   assert.equal(hop.state.lives, 8);
 });
 
-test("a falling rock hits at cruise and misses a braking or accelerating cab", () => {
+test("a rolling snowball hits at cruise and misses a braking or accelerating cab", () => {
   for (const key of ["", "a", "d"]) {
     const s = ride(1779);
     while (s.train.route < 1913) stepSim(s, input(key));

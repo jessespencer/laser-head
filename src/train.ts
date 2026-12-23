@@ -6,6 +6,12 @@ import { spawnExplosion, spawnBlastRing, spawnBombExplosion, triggerShake } from
 import { stepTunnel } from "./train-tunnel";
 import {
   DEPART,
+  downhill,
+  shortTunnels,
+  fullThrottle,
+  smashable,
+  smashSpeed,
+  duckUnder,
   SLIDE,
   TUNNEL,
   ARRIVAL,
@@ -29,17 +35,30 @@ function drive(t: Train, input: SimInput, sim: Sim, press: boolean) {
   const keys = input.keys,
     drag = input.target;
   const gas = drag
-    ? clamp((drag.x - W * t.cab) / 48, -1, 1)
+    ? clamp(drag.x / 48, -1, 1)
     : Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
-  t.speed = mix(t.speed, 3 + gas * 1.55 - (t.hook ? 1.1 : 0), t.ice ? 0.014 : 0.075);
+  // Gravity changes coasting speed, leaving full throttle and braking predictable.
+  const x = W * t.cab, ahead = 48 * scale(t);
+  const slope = (track(t, x + ahead) - track(t, x)) / ahead;
+  const coast = 3 + clamp(slope * 3, -0.65, 0.9) + 1.5 * clamp((t.route - downhill) / 240);
+  const top = fullThrottle[t.gear] / 15;
+  const target = t.surge && gas >= 0 ? (t.gear === 3 ? 165 : 140) / 15
+    : mix(coast, gas < 0 ? 1.45 : top, Math.abs(gas));
+  t.speed = mix(t.speed, target, t.ice ? 0.014 : t.surge ? 0.13 : 0.075);
+  // Ease the camera and exhaust back before the pilot takes off.
+  t.overdrive = clamp(t.overdrive + (t.speed > 7 && t.route < TUNNEL - 90 ? 1 : -1) / 28);
   if (t.ice) t.ice--;
-  if (t.hook) t.hook--;
+  if (t.surge) t.surge--;
   t.cab = mix(t.cab, 0.375 + gas * 0.06, 0.055);
+  const previous = t.route;
   t.route = Math.min(TUNNEL, t.route + t.speed / 3);
+  for (const { entrance } of shortTunnels) {
+    if (previous < entrance && t.route >= entrance) playSound("tunnel");
+  }
   t.duck =
     !t.jump &&
     !press &&
-    (keys.has("s") || keys.has("arrowdown") || (!!drag && drag.y > track(t, t.cab * W) - 64 * scale() + 24));
+    (keys.has("s") || keys.has("arrowdown") || (!!drag && drag.y > 24));
   if (press && !t.jump) {
     t.boost = t.steam >= 15;
     if (t.boost) t.steam -= 15;
@@ -47,10 +66,6 @@ function drive(t: Train, input: SimInput, sim: Sim, press: boolean) {
     t.jump = 1;
     t.vy = t.boost ? 6.8 : 5.4;
     playSound("launch");
-    if (t.hook) {
-      t.hook = 0;
-      notice(sim, "LINE SNAPPED", sim.player);
-    }
   }
   if (t.jump) {
     if (t.jump === 7 && t.boost && (keys.has("arrowup") || input.jumpHeld) && t.steam >= 15) {
@@ -78,7 +93,10 @@ function drive(t: Train, input: SimInput, sim: Sim, press: boolean) {
   if (t.charge && ++t.charge === 31 && t.steam >= 50) {
     t.steam -= 50;
     t.shock = 26;
-    spawnBlastRing(sim.player.x, sim.player.y, 435 * scale());
+    t.surge = 120;
+    if (t.slide) t.pressure = Math.max(0.16, t.pressure - 0.18);
+    playSound("boost", 3);
+    spawnBlastRing(sim.player.x, sim.player.y, 435 * scale(t));
     playSound("steam");
     triggerShake(5);
   }
@@ -112,7 +130,7 @@ function roll(t: Train) {
 
 function ride(sim: Sim) {
   const { train: t, player: p } = sim,
-    s = scale(),
+    s = scale(t),
     x = W * t.cab;
   const y = track(t, x) - (t.height + (t.duck ? 34 : 64)) * s;
   rememberPosition(p);
@@ -150,117 +168,117 @@ function hurt(sim: Sim, a: Actions, carHit = false, lost = false) {
   } else if (!sim.damageImmunity) a.damagePlayer(sim);
 }
 
-// Rail bombs follow a fixed arc and burst when they cross a barrier.
+// Rail bombs follow a fixed arc and burst when they cross a frozen waterfall.
 export function lobBomb(t: Train, bomb: Detonator, fuse: number) {
-  const s = scale();
+  const s = scale(t);
   bomb.y += (fuse / 2 + 2 - bomb.fuse) * 0.65 * s;
   const front = (bomb.x - t.cab * W) / s + 35;
-  if (t.hazards.some(h => h.kind === "barricade" && !h.cleared &&
+  if (t.hazards.some(h => h.kind === "waterfall" && !h.cleared &&
     railDistance(t, h) >= 0 && railDistance(t, h) <= front)) bomb.fuse = 1;
 }
 
+function cleanRun(sim: Sim) {
+  const t = sim.train;
+  t.steam = Math.min(100, t.steam + 12);
+  if (t.gear < 3) {
+    t.gear++;
+    playSound("boost", t.gear);
+    notice(sim, t.gear === 3 ? "OVERDRIVE!" : "BOOST +1", sim.player);
+  }
+  if (t.slide) t.pressure = Math.max(0.16, t.pressure - 0.085);
+}
+
 function obstacle(sim: Sim, h: Hazard, a: Actions) {
-  const t = sim.train,
-    d = railDistance(t, h),
-    k = h.kind,
-    width = gapWidth(k);
-  if (h.cleared || d > 390 || d < -110) return;
+  const t = sim.train, d = railDistance(t, h), k = h.kind, width = gapWidth(k);
+  if (h.cleared || d > 390 || d < -width / 2 - 110) return;
   if (!h.age) playSound("warning");
   h.age++;
-  const x = t.cab * W + d * scale(),
-    y = track(t, x) - 25 * scale();
+  const x = t.cab * W + d * scale(t), y = track(t, x) - 25 * scale(t);
   const bomb = sim.bomb;
-  const blast =
-    bomb && bomb.age > 0 && bomb.age <= 26 && Math.hypot(x - bomb.x, y - bomb.y) <= bomb.radius + 30;
-  const animal = k === "goat" || k === "boarder";
-  const canBlast = !width && k !== "crossing" && k !== "icicle" && k !== "ice";
-  const whistle = animal && t.whistle && d < 300;
-  if (canBlast && (blast || whistle || (t.shock && k !== "barricade"))) {
+  const blast = bomb && bomb.age > 0 && bomb.age <= 26 &&
+    Math.hypot(x - bomb.x, y - bomb.y) <= bomb.radius + 30;
+  const smash = smashable(k);
+  const blasted = smash && (blast || (t.shock && k !== "waterfall"));
+  // Let the nose of the locomotive make contact before the cab reaches debris.
+  const ram = smash && d <= 136 && t.height < 35 && t.speed >= smashSpeed(k);
+  if (blasted || ram) {
     h.cleared = h.broken = true;
-    if (k === "sled") t.hook = 0;
-    spawnExplosion(x, y, whistle ? "#97f5ff" : "#ffbc66");
-    if (k === "barricade") {
-      h.brokenAt = sim.sectorFrame;
-      spawnBombExplosion(x, y);
-      spawnBlastRing(x, y, 95 * scale());
-      notice(sim, "TRACK CLEAR!", { x, y });
-    }
-    if (whistle) notice(sim, "SPOOKED!", sim.player);
+    h.brokenAt = sim.sectorFrame;
+    spawnExplosion(x, y, k === "pine" ? "#ffb464" : "#91edff");
+    spawnBlastRing(x, y, 78 * scale(t));
+    triggerShake(4);
+    playSound(k === "waterfall" ? "blast" : "land");
     a.recordKill(sim, t.cars[0].hp ? 300 : 200, 1);
+    cleanRun(sim);
     return;
   }
-  if (k === "sled" && d < 196 && !t.jump && !t.hook && d > 174) t.hook = 155;
-  // A gap requires staying airborne across its width, not just at the lip.
+
+  let safe: boolean;
   if (width) {
-    if (d > width / 2 - 9) return;
-    if (d > -width / 2 + 9 && t.height > 0) return;
-    if (d > -width / 2 + 9) {
-      hurt(sim, a);
+    // Remain airborne across the whole gap, including the far lip.
+    if (d > width / 2 - 9 || (d > -width / 2 + 9 && t.height > 0)) return;
+    safe = d <= -width / 2 + 9;
+    if (!safe) {
       t.jump = 8;
       t.vy = 5;
       t.height = 8;
-    } else sim.state.score += 200;
-    h.cleared = true;
+    }
+  } else {
+    if (d > 0) return;
+    if (k === "ice") {
+      t.ice = 155;
+      h.cleared = true;
+      return;
+    }
+    if (k === "snowball") safe = h.age < 102 || h.age > 157;
+    else if (duckUnder(k)) safe = t.duck;
+    else safe = t.height > (k === "drift" ? 88 : 35);
+  }
+  h.cleared = true;
+  if (safe) {
+    sim.state.score += width ? 200 : 100;
+    cleanRun(sim);
     return;
   }
-  if (d > 0) return;
-  h.cleared = true;
-  let safe = false;
-  switch (k) {
-    case "ice":
-      t.ice = 225;
-      return;
-    case "crossing":
-    case "rock":
-      safe = h.age < 102 || h.age > 157;
-      break;
-    case "icicle":
-    case "eagle":
-      safe = t.duck;
-      break;
-    case "goat":
-    case "boarder":
-      safe = t.height > 70;
-      break;
-    case "drift":
-      safe = t.speed >= 3.8 || t.height > 88;
-      break;
-    case "sled":
-      safe = !t.hook;
-      break;
-    default:
-      safe = t.height > 35;
+  if (smash) {
+    h.brokenAt = sim.sectorFrame;
+    h.broken = true;
+    spawnBombExplosion(x, y);
+    playSound("blast");
   }
-  if (!safe) {
-    if (k === "bandit" || k === "barricade") {
-      h.brokenAt = sim.sectorFrame;
-      h.broken = true;
-      spawnBombExplosion(x, y);
-      playSound("blast");
-    }
-    hurt(sim, a, k === "boarder" || k === "bandit" || k === "sled");
-  } else {
-    sim.state.score += 100;
-    if (k === "drift") {
-      h.broken = true;
-      spawnExplosion(x, y, "#cdf5ff");
-    }
-  }
+  t.gear = Math.max(0, t.gear - 2);
+  t.surge = 0;
+  t.speed = Math.min(3, t.speed);
+  if (t.slide) t.pressure += 0.19;
+  hurt(sim, a, k === "cart");
 }
+
+const slides = [SLIDE, SLIDE + 680, SLIDE + 1810, TUNNEL - 420];
 
 function avalanche(sim: Sim, a: Actions) {
   const t = sim.train;
   if (!t.slide) {
     t.slide = true;
-    t.pressure = 0.35;
-    triggerShake(19);
+    t.pressure = 0.46;
+    triggerShake(16);
     playSound("eruption");
     spawnBombExplosion(0.78 * W, 0.36 * H);
   }
-  t.pressure = clamp(t.pressure + (3.75 - t.speed) / 500, 0.08, 1);
+  // Three secondary collapses. Each pushes the snow forward over a second,
+  // so a fast, clean line can open a lead again before the next wave.
+  if (t.route >= slides[t.wave + 1]) {
+    t.wave++;
+    triggerShake(9);
+    playSound("eruption");
+  }
+  const closing = (8.1 - t.speed) / 1450;
+  const surge = t.wave && t.route < slides[t.wave] + 210;
+  const swell = surge ? (t.wave === 3 ? 0.78 : 0.56) * (t.speed / 3) / 210 : 0;
+  t.pressure = clamp(t.pressure + closing + swell, 0.16, 1);
+  if (sim.sectorFrame % 38 === 0) playSound("rumble", t.pressure);
   if (t.pressure >= 1) {
     hurt(sim, a, true, true);
-    t.pressure = 0.23;
+    t.pressure = 0.25;
   }
 }
 
@@ -270,7 +288,7 @@ export function detach(sim: Sim, fromCab = false) {
   p.width = p.height = PLAYER_SIZE;
   if (fromCab) {
     t.takeoff = { x: p.x, y: p.y };
-    spawnBlastRing(p.x, p.y, 72 * scale());
+    spawnBlastRing(p.x, p.y, 72 * scale(t));
   } else {
     p.x = W * 0.23;
     p.y = H * 0.5;
@@ -298,7 +316,7 @@ export function stepTrain(sim: Sim, input: SimInput, launch: boolean, a: Actions
     ride(sim);
     if (t.finish <= 105 && t.finish % 15 === 0) {
       const b = phantom(t);
-      spawnBombExplosion(b.x + Math.sin(t.finish) * 91 * scale(), b.y + Math.cos(t.finish) * 45);
+      spawnBombExplosion(b.x + Math.sin(t.finish) * 91 * scale(t), b.y + Math.cos(t.finish) * 45);
       playSound("blast");
       triggerShake(14);
     }
@@ -324,7 +342,7 @@ export function stepTrain(sim: Sim, input: SimInput, launch: boolean, a: Actions
     if (t.route >= TUNNEL) {
       t.whistle = t.shock = t.charge = 0;
       t.duck = false;
-      t.height = t.jump = t.hook = 0;
+      t.height = t.jump = t.overdrive = t.surge = t.gear = 0;
       t.speed = 3;
       sim.bomb = null;
       // A held accelerator or jump at the tunnel mouth belongs to the
@@ -353,6 +371,7 @@ export function stepTrain(sim: Sim, input: SimInput, launch: boolean, a: Actions
       a.chargeBomb(sim, t.cars[2].hp ? 1 / 90 : 1 / 150);
       for (const h of t.hazards) obstacle(sim, h, a);
       if (t.route >= SLIDE) avalanche(sim, a);
+      else if (t.route > SLIDE - 330 && f % 45 === 0) playSound("rumble", 0.6);
     }
   }
   input.whistleRequested = false;

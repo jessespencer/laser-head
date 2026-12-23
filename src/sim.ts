@@ -113,6 +113,7 @@ export interface SimInput {
   whistleHeld?: boolean;
   jumpRequested?: boolean;
   whistleRequested?: boolean;
+  /** Canvas target, or drag displacement from touch-down while driving the train. */
   target?: { x: number; y: number };
 }
 
@@ -792,7 +793,7 @@ function stepBomb(sim: Sim, activate: boolean) {
       sim.bomb = {
         x: player.x + 24,
         y: player.y,
-        speed: (onRails ? 260 * trainScale() : CANVAS_W * 0.42) / FUSE_TICKS,
+        speed: (onRails ? 260 * trainScale(sim.train) : CANVAS_W * 0.42) / FUSE_TICKS,
         fuse: FUSE_TICKS,
         age: 0,
         radius: 0,

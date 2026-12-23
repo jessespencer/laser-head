@@ -8,10 +8,10 @@ import { drawBlastRings, drawParticles } from "./effects";
 import { drawDetonator, drawHealthDrop } from "./ordnance-view";
 import { rect, type Context } from "./denver-sky-view";
 import { snowfall } from "./denver-snow-view";
-import { landscapeView, boarding } from "./train-landscape-view";
+import { landscapeView, boarding, exitProgress, clipOpenTrack } from "./train-landscape-view";
 import { drawEngines } from "./locomotive-view";
 import { drawRaiders } from "./train-enemies-view";
-import { exposed, clamp, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, railDistance, type Train } from "./train";
+import { exposed, clamp, duckUnder, smashable, smashSpeed, downhill, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, railDistance, type Train } from "./train";
 import { reducedMotion } from "./flatirons-view";
 
 const cream = "#ffe5a1", aqua = "#91fbff", panel = "#070c28ed";
@@ -99,8 +99,9 @@ function instruments(c: Context, sim: Sim) {
       ? "ALL ABOARD"
       : f < CLIMB
         ? "FOOTHILLS"
-        : f < SLIDE
+        : f < downhill
           ? "THE CLIMB"
+          : f < SLIDE ? "DOWNHILL"
           : f < TUNNEL
             ? "AVALANCHE!"
             : f < CHASE
@@ -125,61 +126,52 @@ function instruments(c: Context, sim: Sim) {
     rect(c, t.steam < 30 ? "#ff845d" : aqua, 7, 88, t.steam * 0.86, 7);
     for (const n of [15, 30, 60]) rect(c, panel, 7 + n * 0.86, 88, 2, 7);
     rect(c, panel, W - 100, 65, 100, 37);
+    rect(c, panel, 0, 102, 100, 26);
+    label(c, t.surge ? "SURGE" : t.speed > 7 ? "OVERDRIVE" : "BOOST", 50, 114, 10, t.surge ? cream : aqua, 90);
+    if (t.surge) rect(c, cream, 7, 118, 86 * t.surge / 120, 5);
+    else for (let i = 0; i < 3; i++)
+      rect(c, i < t.gear ? aqua : "#485982", 7 + 30 * i, 118, 26, 5);
     label(c, Math.round(t.speed * 15) + " MPH", W - 50, 82, 12, cream, 94);
     for (const [i, car] of t.cars.entries()) {
       rect(c, "#394368", W - 92 + i * 30, 88, 24, 7);
       rect(c, car.flash ? "#ff845d" : "#71fbab", W - 92 + i * 30, 88, car.hp * 8, 7);
     }
-    const next = t.hazards.find((h) => !h.cleared && railDistance(t, h) >= 0 && railDistance(t, h) < 405);
-    if (f < 410) tip = touch ? "DRAG SIDEWAYS FOR SPEED" : "A / D   BRAKE / ACCELERATE";
+    const next = t.hazards.find(h => !h.cleared && railDistance(t, h) >= 0 &&
+      railDistance(t, h) < Math.max(330, t.speed * 65));
+    if (f < 410) tip = touch ? "DRAG RIGHT TO ACCELERATE" : "HOLD D TO ACCELERATE";
     if (next) {
-      switch (next.kind) {
-        case "barricade":
-          tip = sim.bomb ? "STAND CLEAR!" : bombReady(sim)
-            ? touch ? "TAP BOMB TO CLEAR THE TRACK" : "X   BOMB THE ROADBLOCK"
-            : touch ? "JUMP THE ROADBLOCK" : "UP   JUMP THE ROADBLOCK";
-          break;
-        case "icicle":
-        case "eagle":
-          tip = touch ? "DRAG DOWN TO DUCK" : "DOWN   DUCK";
-          break;
-        case "rock":
-        case "crossing":
-          tip = touch ? "BRAKE OR ACCELERATE" : "A OR D   CHANGE SPEED";
-          break;
-        case "drift":
-          tip = touch ? "DRAG RIGHT TO PLOW" : "D   PLOW THROUGH";
-          break;
-        case "leap":
-          tip = touch ? "FULL SPEED + HOLD JUMP" : "FULL SPEED + HOLD UP";
-          break;
-        case "goat":
-        case "boarder":
-          tip = touch ? "WHISTLE" : "SPACE   WHISTLE";
-          break;
-        case "ice":
-          tip = "ICE   SLOW BRAKING";
-          break;
-        case "sled":
-          tip = "JUMP TO BREAK THE HOOK";
-          break;
-        default:
-          tip = touch ? "TAP OR HOLD JUMP" : "UP   TAP OR HOLD TO JUMP";
+      const k = next.kind;
+      if (duckUnder(k)) tip = touch ? "DRAG DOWN TO DUCK" : "DOWN   DUCK";
+      else if (k === "snowball") tip = touch ? "BRAKE OR ACCELERATE" : "A OR D   CHANGE SPEED";
+      else if (k === "ice") tip = "ICE   SLOW BRAKING";
+      else if (smashable(k)) {
+        if (k === "waterfall" && t.speed < smashSpeed(k))
+          tip = bombReady(sim) ? (touch ? "BOMB THE ICE" : "X   BOMB THE ICE") : "JUMP THE ICE";
+        else tip = touch ? "DRAG RIGHT TO SMASH" : "HOLD D TO SMASH";
+      } else {
+        const leap = k === "leap";
+        const ready = railDistance(t, next) < t.speed * (leap ? 41 : 35);
+        tip = t.jump ? "" : !ready ? (leap ? "CANYON AHEAD" : "GAP AHEAD")
+          : leap ? (touch ? "HOLD JUMP!" : "HOLD UP!")
+          : touch ? "JUMP!" : "UP   JUMP!";
       }
     }
     if (f >= SLIDE) {
       rect(c, panel, mid - width / 2, 93, width, 11);
       rect(c, "#ff6d4f", mid - width / 2 + 4, 94, (width - 8) * t.pressure, 6);
-      if (!tip) tip = touch ? "DRAG RIGHT TO ESCAPE" : "HOLD D TO OUTRUN THE SNOW";
-    } else if (!tip && f > 1030 && f < 1220)
-      tip = touch ? "HOLD WHISTLE FOR A BLAST" : "HOLD SPACE   STEAM BLAST";
+      if (!next && !t.surge && f < TUNNEL - 160) tip = t.steam >= 60 && (t.gear < 3 || t.pressure > 0.55)
+        ? (touch ? "HOLD WHISTLE TO BOOST" : "HOLD SPACE TO BOOST")
+        : (touch ? "DRAG RIGHT TO ESCAPE" : "HOLD D TO OUTRUN THE SNOW");
+    } else if (!next && f > 550 && f < 1200) tip = "3 CLEAN CLEARS FOR OVERDRIVE";
+    else if (!next && f >= 1500 && f < HILLS)
+      tip = touch ? "HOLD WHISTLE TO BOOST" : "HOLD SPACE TO BOOST";
   } else if (f < TUNNEL + 260) tip = touch ? "DRAG TO FLY AND FIRE" : "ARROWS   FLY     SPACE   FIRE";
   else if (t.phase === 1) tip = "SHOOT BOTH WHEELS";
   else if (t.phase === 2)
     tip = t.targets.some((u) => u.kind === "furnace" && exposed(t, u)) ? "FURNACE OPEN!" : "DODGE THE CLAWS";
   else if (t.phase === 3) tip = "DESTROY THE CORE!";
   if (tip) {
-    const y = touch ? 132 : H - 24;
+    const y = touch ? (f < TUNNEL ? 150 : 132) : H - 24;
     const span = Math.min(W - 18, tip.length * 12 + 28);
     rect(c, panel, mid - span / 2, y - 18, span, 25);
     label(c, tip, mid, y, 12, cream, span - 14);
@@ -208,8 +200,12 @@ export function drawTrain(c: Context, sim: Sim) {
   drawParticles(c);
   drawBlastRings(c);
   if (t.burst && !reducedMotion.matches) powderBurst(c, t.burst);
-  if (t.route < TUNNEL || t.finish > 148) {
+  if (t.route < TUNNEL || exitProgress(t)) {
     c.save();
+    if (t.finish) {
+      const x = W * (1 - exitProgress(t));
+      c.beginPath(); c.rect(x, 0, W - x, H); c.clip();
+    } else clipOpenTrack(c, t);
     c.globalAlpha *= clamp(t.distance / 780);
     snowfall(c, (t.stationTick || KRAMPUS_TICK) + f, W, H, t.route >= SLIDE && !t.finish, 1);
     c.restore();

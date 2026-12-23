@@ -1,43 +1,14 @@
 import { rect, glow, type Context } from "./denver-sky-view";
-import { scale, track, railDistance, gapWidth, TUNNEL, SLIDE, type Hazard, type Train } from "./train";
+import { scale, track, railDistance, gapWidth, TUNNEL, smashable, duckUnder, smashSpeed, type Hazard, type Train } from "./train";
 import { drawRaider } from "./train-sprites-view";
 import { spriteFor } from "./enemies-view";
 import { reducedMotion } from "./flatirons-view";
 import { venting } from "./train-tunnel";
 import { disc } from "./locomotive-view";
 import { renderX, renderY } from "./motion";
-import { CANVAS_W as W, CANVAS_H as H } from "./types";
+import { CANVAS_W as W } from "./types";
 
 const ink = "#0b1026", red = "#ff344e", gold = "#ffbe4d", snow = "#e5fcff", blue = "#609ac6";
-const palette: Record<string, string> = {
-  k: ink, w: snow, r: red, g: gold, s: "#8597ae", d: "#384060", b: "#91503e", c: "#67f6ff", o: "#f27b32",
-};
-const sprites = {
-  goat: [
-    "  ggg     ggg  ", " gg  g   g  gg ", " g   g   g   g ", "  g  g   g  g  ",
-    " wwggwwwwwggww ", "  sswwwwwwwss  ", "   wkkwwwkkw   ", "   wrrwwwrrw   ",
-    "   wwwssswww   ", "    sskkkss    ", "   wwwwswwww   ", "   swwwwwwws   ",
-    "    kw w wk    ", "    k  w  k    ",
-  ],
-  rock: [
-    "    ssssss    ", "  ssssssssdd  ", " sswwssssssdd ", " ssddssssddsd ",
-    " sskkksskkkdd ", " ddgooggoogdd ", "  dddsssssdd  ", "sssdkkkkkkdsss",
-    "sdsdwwwwwwdsds", "ddssssddssssdd", "dd  ddddd  ddd", "    dd  dd    ",
-  ],
-  sled: [
-    "     rrroo     ", "    rrrrrrr    ", "    kccccck    ", "    kkkkkkk    ",
-    "  o  ddrrdd    ", "  rrskdrrdd    ", "  rrrrdddkd oo ", " oggrrrrrrrrrr ",
-    " ooorrrrrrdddd ", "  k  kkkkkkkk  ", "cckcccdddddddc ", "     kkkkkkkk  ",
-  ],
-};
-function sprite(c: Context, rows: string[]) {
-  for (let y = 0; y < rows.length; y++) {
-    const line = rows[y];
-    for (let i = 0; i < line.length; i++) {
-      if (line[i] !== " ") rect(c, palette[line[i]], 2 * i - line.length, 2 * y - rows.length, 2, 2);
-    }
-  }
-}
 function dynamite(c: Context, y: number) {
   rect(c, ink, -10, y - 7, 20, 14);
   for (let j = -8; j <= 5; j += 6) {
@@ -49,27 +20,14 @@ function dynamite(c: Context, y: number) {
   glow(c, "#ffb533dd", 2, y - 12, 11);
   rect(c, gold, 0, y - 13, 4, 3);
 }
-// Each trackside board marks a takeoff point at cruising speed.
-function signal(c: Context, h: Hazard, armed: boolean) {
+function signal(c: Context, h: Hazard, armed: boolean, speed: number) {
   const k = h.kind;
-  const duck = k === "icicle" || k === "eagle",
-    sound = k === "boarder" || k === "goat";
-  const speed = k === "drift" || k === "leap";
-  const color = duck ? red : sound ? "#67f6ff" : speed ? "#71ffc0" : gold;
-  const bomb = k === "barricade" && armed;
-  const word = bomb ? "BOMB" : duck
-    ? "DUCK"
-    : sound
-      ? "TOOT"
-      : k === "rock" || k === "crossing"
-        ? "BRAKE"
-        : k === "ice"
-          ? "ICE"
-          : k === "drift"
-            ? "FAST"
-            : k === "leap"
-              ? "HOLD"
-              : "JUMP";
+  const duck = duckUnder(k);
+  const fast = smashable(k) || k === "snowball";
+  const color = duck ? red : fast ? "#71ffc0" : gold;
+  const bomb = k === "waterfall" && speed < smashSpeed(k) && armed;
+  const word = bomb ? "BOMB" : duck ? "DUCK" : k === "ice" ? "ICE"
+    : k === "leap" ? "HOLD" : fast ? "FAST" : "JUMP";
   rect(c, ink, -4, -133, 8, 132);
   rect(c, "#95624b", -2, -130, 4, 128);
   for (let i = 0; i < 4; i++) rect(c, color, -4, -12 - i * 16, 8, 6);
@@ -84,17 +42,10 @@ function signal(c: Context, h: Hazard, armed: boolean) {
   c.translate(0, -129);
   if (bomb) {
     dynamite(c, 2);
-  } else if (sound) {
-    if (k === "boarder") drawRaider(c, k, 0, false, 0.45);
-    else sprite(c, sprites.goat);
-  } else if (k === "rock") {
-    sprite(c, sprites.rock);
-  } else if (k === "crossing" || k === "ice") {
-    for (const dir of [-1, 1]) {
-      c.save();
-      c.rotate(dir * 0.78);
-      rect(c, color, -3, -15, 6, 30);
-      c.restore();
+  } else if (k === "ice") {
+    for (const a of [0, 1, 2]) {
+      c.rotate(a ? Math.PI / 3 : 0);
+      rect(c, snow, -2, -13, 4, 26);
     }
   } else if (k === "leap") {
     disc(c, snow, 0, -3, 11);
@@ -103,30 +54,57 @@ function signal(c: Context, h: Hazard, armed: boolean) {
     for (const x of [-4, 2]) rect(c, ink, x, 6, 2, 4);
   } else {
     if (duck) c.rotate(Math.PI);
-    if (speed) c.rotate(Math.PI / 2);
-    for (const x of speed ? [-8, 4] : [0]) {
+    if (fast) c.rotate(Math.PI / 2);
+    for (const x of fast ? [-8, 4] : [0]) {
       for (let i = 0; i < 6; i++) for (const a of [-1, 1]) rect(c, color, a * i * 2 - 2, x + i * 2 - 9, 5, 6);
-      if (!speed) rect(c, color, -3, -4, 6, 17);
+      if (!fast) rect(c, color, -3, -4, 6, 17);
     }
   }
   c.restore();
 }
+function mineCart(c: Context) {
+  for (const x of [-21, 21]) {
+    disc(c, ink, x, -8, 9);
+    disc(c, blue, x, -8, 6);
+    disc(c, ink, x, -8, 2);
+  }
+  for (let i = 0; i < 8; i++) {
+    const y = -47 - (i * 11 % 13);
+    disc(c, ink, -26 + i * 7, y, 9);
+    disc(c, "#526380", -26 + i * 7, y - 3, 5);
+  }
+  for (let i = 0; i < 9; i++) {
+    rect(c, ink, -39 + i, -48 + i * 4, 78 - 2 * i, 5);
+    rect(c, i < 6 ? "#db6a31" : "#863845", -35 + i, -46 + i * 4, 70 - 2 * i, 3);
+  }
+  rect(c, gold, -40, -49, 80, 5);
+  for (const x of [-25, 20]) rect(c, ink, x, -44, 5, 29);
+  for (let i = 0; i < 4; i++) rect(c, gold, -8 + i * 3, -38 + i * 4, 16 - i * 4, 4);
+}
+
 function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
   const k = h.kind,
     d = railDistance(t, h),
-    s = scale(),
+    s = scale(t),
     x = W * t.cab + d * s;
-  if (k === "barricade" && h.broken && !reducedMotion.matches) {
+  if (h.broken && !reducedMotion.matches) {
     const age = f - h.brokenAt;
     if (age < 39) {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 18; i++) {
         c.save();
-        c.translate(x + (i - 4.5) * (6 + age * 1.2) * s,
+        c.translate(x + ((i - 8.5) * (5 + age * 0.65) + age * 4) * s,
           track(t, x) - (28 + age * (4 + (i * 5) % 7) - age * age * 0.27) * s);
         c.rotate(age * (i % 2 ? 0.21 : -0.28));
         c.scale(s, s);
-        rect(c, ink, -10, -4, 20, 8);
-        rect(c, i % 3 ? gold : red, -9, -3, 12, 6);
+        if (k === "cart" && i === 8) {
+          mineCart(c);
+        } else if (k === "pine") {
+          rect(c, i % 3 ? "#e09b54" : "#188581", -12, -2, 24, 5);
+          rect(c, i % 3 ? "#ffda88" : snow, -10, -3, 14, 2);
+        } else {
+          disc(c, i % 3 ? snow : "#79deff", 0, 0, 2 + i % 7);
+          if (k === "waterfall") rect(c, snow, -2, -11, 4, 21);
+        }
         c.restore();
       }
     }
@@ -134,12 +112,12 @@ function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
   if (h.broken || x < (k === "ice" ? -405 : -200) * s || x > W + 230 * s) return;
   const span = gapWidth(k),
     at = track(t, x);
-  const sign = x - (k === "leap" ? 142 : span ? 88 : 68) * s;
+  const sign = x - (span ? Math.max(span / 2 + 50, t.speed * (k === "leap" ? 29 : 23)) : 118) * s;
   if (d > 10 && !h.cleared) {
     c.save();
     c.translate(sign, track(t, sign));
     c.scale(s, s);
-    signal(c, h, armed);
+    signal(c, h, armed, t.speed);
     c.restore();
   }
   c.save();
@@ -148,40 +126,35 @@ function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
   if (span) {
     for (const dir of [-1, 1]) {
       const lip = (dir * span) / 2;
+      c.save();
+      c.translate(0, (track(t, x + lip * s) - at) / s);
       rect(c, ink, lip - 4, -8, 8, 42);
       rect(c, gold, lip - 3, -8, 6, 16);
       glow(c, "#ffa72baa", lip, -6, 17);
       for (let i = 0; i < 4; i++) rect(c, red, lip - 4, i * 7, 8, 3);
+      c.restore();
     }
     if (k === "bridge") {
       for (let j = 0; j < 8; j++) {
         const drop = Math.max(0, 132 - d - j * 9);
-        rect(c, "#79536a", -46 + j * 12, drop * drop * 0.012, 11, 14);
-        rect(c, snow, -46 + j * 12, drop * drop * 0.012, 11, 3);
+        const y = (track(t, x + (-46 + j * 12) * s) - at) / s + drop * drop * 0.012;
+        rect(c, "#79536a", -46 + j * 12, y, 11, 14);
+        rect(c, snow, -46 + j * 12, y, 11, 3);
       }
     }
-  } else if (k === "barricade") {
-    for (const side of [-1, 1]) {
-      const post = side * 26;
-      rect(c, ink, post - 6, -55, 12, 55);
-      rect(c, blue, post - 3, -50, 5, 48);
-      rect(c, ink, post - 12, -7, 24, 7);
-      const lit = reducedMotion.matches || (f % 32 < 16) === (side === 1);
-      disc(c, ink, post, -56, 8);
-      disc(c, lit ? red : "#922447", post, -56, 6);
-      if (lit) {
-        glow(c, "#ff432bb0", post, -56, 18);
-        rect(c, snow, post - 3, -59, 4, 4);
-      }
+  } else if (k === "waterfall") {
+    for (let i = 0; i < 13; i++) {
+      const x = i * 7 - 44, height = 42 + Math.round(24 * Math.sin(i / 4)) + i * 7 % 12;
+      rect(c, ink, x - 2, -height - 3, 12, height + 4);
+      rect(c, "#2c83cd", x, -height, 8, height);
+      rect(c, "#61e9ff", x, -height, 5, height * 0.86);
+      rect(c, snow, x, -height, 7, 6);
+      rect(c, snow, x + 1, -height, 2, 9 + i * 13 % 36);
+      disc(c, i % 2 ? blue : snow, x, -5, 7);
     }
-    for (const y of [-47, -25]) {
-      rect(c, ink, -39, y, 78, 19);
-      rect(c, gold, -36, y + 3, 72, 13);
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++)
-        rect(c, ink, i * 18 - 26 - j * 2, y + 3 + j * 2, 8, 3);
-      rect(c, snow, -36, y + 1, 72, 3);
-    }
-    dynamite(c, -26);
+    for (let j = 0; j < 6; j++) rect(c, snow, -32 + j * 6, -26 - j * 4, 7, 3);
+  } else if (k === "cart") {
+    mineCart(c);
   } else if (k === "pine") {
     c.rotate(-0.18);
     rect(c, ink, -42, -26, 91, 26);
@@ -205,55 +178,39 @@ function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
       for (let j = 0; j < 6; j++) {
         rect(c, i % 2 ? snow : "#85e7ff", -34 + i * 12 + j, -151 + j * (i % 2 ? 12 : 15), 12 - 2 * j, 15);
       }
-  } else if (k === "crossing") {
-    rect(c, ink, -7, -118, 14, 115);
-    for (const i of [-1, 1]) disc(c, f % 32 < 16 === (i === 1) ? red : gold, i * 11, -108, 9);
-    const y = (h.age - 102) * 4;
-    if (h.age >= 65 && h.age < 186)
-      for (let j = 0; j < 3; j++) {
-        rect(c, ink, -48, y - 65 - j * 71, 96, 67);
-        rect(c, "#af3145", -44, y - 60 - j * 71, 88, 58);
-        for (let i = 0; i < 3; i++) rect(c, gold, -37 + i * 28, y - 46 - j * 71, 18, 17);
+  } else if (k === "lift") {
+    rect(c, ink, -112, -192, 224, 5);
+    rect(c, blue, -4, -190, 8, 52);
+    rect(c, ink, -40, -145, 80, 54);
+    rect(c, "#d6304c", -37, -142, 74, 47);
+    rect(c, snow, -40, -147, 80, 6);
+    for (const side of [-1, 1]) {
+      rect(c, ink, side * 17 - 15, -137, 30, 26);
+      rect(c, "#69cfee", side * 17 - 12, -135, 24, 20);
+      for (const dx of [-5, 5]) {
+        const x = side * 17 + dx;
+        rect(c, ink, x - 3, -98, 7, 26);
+        rect(c, gold, x - 7, -75 + dx / 2, 22, 3);
+        rect(c, gold, x + 13, -78 + dx / 2, 5, 5);
       }
-  } else if (k === "rock") {
+    }
+  } else if (k === "snowball") {
     rect(c, "#ff4d5888", -47, -6, 94, 9);
-    c.translate(0, -34 - Math.max(0, 102 - h.age) ** 2 * 0.08 - Math.max(0, h.age - 157) * 6);
-    c.scale(2.6, 2.6);
-    sprite(c, sprites.rock);
-  } else {
-    if (k === "sled" && t.hook) {
-      c.beginPath();
-      c.moveTo(0, -19);
-      c.lineTo(-d, -53 - t.height);
-      c.strokeStyle = gold;
-      c.lineWidth = 3;
-      c.stroke();
-    }
-    if (k === "eagle" || k === "bandit" || k === "boarder") {
-      const lift = k === "eagle" ? 84 + Math.min(110, Math.abs(d) * 0.36)
-        : k === "boarder" ? 25 + 52 * Math.abs(Math.sin(f * 0.07)) : 24;
-      c.translate(0, -lift);
-      drawRaider(c, k, f);
-    } else if (k === "sled" || k === "goat") {
-      c.translate(0, -29);
-      c.scale(2, 2);
-      sprite(c, sprites[k]);
-    }
+    c.translate(0, -49 + (h.age - 129) * 2);
+    c.rotate(reducedMotion.matches ? 0 : h.age * 0.09);
+    disc(c, ink, 0, 0, 49);
+    disc(c, blue, 0, 0, 46);
+    disc(c, "#a4eaff", -3, -4, 42);
+    disc(c, snow, -6, -9, 36);
+    for (let i = 0; i < 9; i++) disc(c, blue, 29 * Math.cos(i * 3), 24 * Math.sin(i * 2), 3 + i % 3);
   }
   c.restore();
 }
 
 export function drawRaiders(c: Context, t: Train, f: number, armed = false) {
-  const s = scale();
+  const s = scale(t);
   if (t.route < TUNNEL) {
     for (const h of t.hazards) railArt(c, t, h, f, armed);
-    if (t.route > SLIDE - 120 && t.route < SLIDE) {
-      c.save();
-      c.translate(0.78 * W, 0.36 * H);
-      c.scale(s * 2, s * 2);
-      dynamite(c, 0);
-      c.restore();
-    }
   }
   for (const u of t.targets) {
     if (u.kind === "wheel" || u.kind === "core" || u.kind === "furnace") continue;
@@ -287,7 +244,7 @@ export function drawRaiders(c: Context, t: Train, f: number, armed = false) {
           disc(c, "#c4edffad", dx, -i * 11, 13 + i % 8);
         }
       } else if (u.age < 85) {
-        for (let i = 0; i < 10; i++) rect(c, red, -3, -i * 21 - 28, 6, 11);
+        for (let i = 0; i < 18; i++) rect(c, red, -3, -i * 21 - 28, 6, 11);
       }
       rect(c, ink, -23, 10, 46, 12);
     }

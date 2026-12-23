@@ -141,7 +141,9 @@ function bindControls() {
     unlockAudio();
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
-    const origin = sim.sector === 7 ? riverPoint(sim.river.x, 0)
+    // On rails, steer by drag distance so a hill can't duck the pilot.
+    const origin = sim.sector === 4 && !sim.train.detached ? { x: 0, y: 0 }
+      : sim.sector === 7 ? riverPoint(sim.river.x, 0)
       : sim.sector === 5 ? project(sim.ski, sim.ski.x, 0) : sim.player;
     originX = origin.x - (e.clientX * CANVAS_W) / innerWidth;
     originY = origin.y - (e.clientY * CANVAS_H) / innerHeight;
@@ -380,9 +382,9 @@ function pauseGame() {
       <p>Shoot downhill at the Yeti. Shoot or dodge snowballs and avoid ice spikes, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${downhill ? "" : sim.sector === 4 && !sim.train.detached
-      ? `<p>Hold Jump for a longer leap. Whistle to scare goats and boarders. Hold for a steam blast. Bomb striped roadblocks or jump over them.</p>
-        <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Space to whistle</p>
-        <p class="touch">Drag sideways to change speed or down to duck.</p>
+      ? `<p>Hold accelerate and clear three obstacles for 140 mph overdrive. Smash through debris, duck low lifts and hold Jump across gaps. Bomb frozen waterfalls below 90 mph.</p>
+        <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Hold Space to boost up to 165 mph (60 steam)</p>
+        <p class="touch">Drag right to accelerate or down to duck. Hold Whistle to boost (60 steam).</p>
         <p>You launch automatically in Moffat Tunnel. Hold Space to fire.</p>`
       : sim.sector === 6
       ? "<p>Shatter linked crystals to clear shots and destroy nearby enemies. The surviving Sentinel inherits its twin’s weapon.</p>"
@@ -616,7 +618,7 @@ function loop(now: number) {
     if (!sim.stageCleared || restored)
       scoreMusic(sim.sector === 6 ? 1 : sim.sector,
         !!sim.boss || !!sim.train.phase || sim.ski.stage === 4 || sim.aspen.twins?.phase === 3 || !!sim.river.boss,
-        state.multiplier, restored);
+        state.multiplier, restored, train && !sim.train.detached ? sim.train.speed : 0);
     const disabled = !bombReady(sim);
     const label = sim.bomb?.fuse ? "Burst" : "Bomb";
     if (bomb.textContent !== label) bomb.textContent = label;

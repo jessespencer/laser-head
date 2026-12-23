@@ -4,6 +4,9 @@ type Sound =
   | "whistle"
   | "steam"
   | "rail"
+  | "boost"
+  | "rumble"
+  | "tunnel"
   | "start"
   | "laser"
   | "overdrive"
@@ -175,6 +178,22 @@ export function playSound(sound: Sound, combo = 1) {
         tone("sine", f * 2, f * 1.95, 0.6, 0.13, 0.09);
       }
       tone("noise", 1300, 2900, 0.88, 0.35);
+      break;
+    case "boost":
+      tone("triangle", 80, 330 * combo, 0.58, 0.54);
+      tone("noise", 360, 3800, 0.65, 0.45);
+      if (combo === 3) tone("sawtooth", 110, 880, 0.7, 0.095, 0.1);
+      break;
+    case "tunnel":
+      tone("noise", 1300, 130, 0.85, 0.7);
+      for (let i = 0; i < 3; i++) {
+        tone("triangle", 196, 184, 0.62, 0.32 / (i + 1), i * 0.19);
+        tone("sine", 294, 276, 0.55, 0.24 / (i + 1), i * 0.19);
+      }
+      break;
+    case "rumble":
+      tone("noise", 430, 90, 0.98, 0.34 + combo * 0.75);
+      tone("sine", 82, 44, 0.87, combo * 0.44);
       break;
     case "rail":
       for (const delay of [0, 0.095]) {
@@ -370,7 +389,7 @@ export function titleMusic(active: boolean) {
 
 // Schedule sixteenths against the audio clock, never against display FPS.
 // Skip missed beats after suspending the tab instead of playing a backlog.
-export function scoreMusic(sector: number, boss: boolean, combo: number, finale = false) {
+export function scoreMusic(sector: number, boss: boolean, combo: number, finale = false, trainSpeed = 0) {
   if (!context || silent || paused || context.state !== "running") return;
   const now = context.currentTime;
   nextBeat = Math.max(now, nextBeat);
@@ -389,7 +408,8 @@ export function scoreMusic(sector: number, boss: boolean, combo: number, finale 
       if (step % 4 === 2) voice(music, "noise", 3000, 620, 0.09, 0.15, delay);
       const note = root * 4 * 2 ** ([0, 7, 12, 15, 10, 7, 5, 3][step >> 1] / 12);
       if ([0, 3, 6, 9, 10, 14].includes(step)) voice(music, "square", note, note, 0.17, 0.1, delay);
-      nextBeat += 15 / 136;
+      if (trainSpeed > 7 && step % 2) voice(music, "noise", 7200, 3600, 0.07, 0.19, delay);
+      nextBeat += 15 / (136 + Math.max(0, trainSpeed - 4) * 8);
       beat++;
       continue;
     }

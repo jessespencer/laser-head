@@ -6,7 +6,7 @@ export const DEPART = 240,
   HILLS = 1800,
   CLIMB = 3300,
   SLIDE = 4800,
-  TUNNEL = 6500;
+  TUNNEL = 8200;
 export const CHASE = TUNNEL + 1800,
   ARRIVAL = 510,
   CAR_BONUS = 2500;
@@ -24,55 +24,48 @@ export type Enemy =
   "scout" | "drone" | "vent" | "turret" | "cart" | "coal" | "claw" | "wheel" | "furnace" | "core";
 export type Target = Point & { kind: Enemy; flight?: Flight; age: number; hp: number; max: number; hit: number; lane: number };
 export type Obstacle =
-  | "pine"
-  | "barricade"
-  | "gap"
-  | "bridge"
-  | "goat"
-  | "eagle"
-  | "icicle"
-  | "boarder"
-  | "drift"
-  | "sled"
-  | "bandit"
-  | "rock"
-  | "crossing"
-  | "ice"
-  | "leap";
-// Route coordinates are ticks at cruising speed. A faster train reaches the same
-// rail sooner, while falling rocks and cross traffic run on real time.
+  | "pine" | "cart" | "drift" | "waterfall" | "snowball"
+  | "gap" | "bridge" | "leap" | "icicle" | "lift" | "ice";
+
+export const fullThrottle = [70, 85, 100, 140] as const;
+export const smashable = (k: Obstacle) =>
+  k === "pine" || k === "cart" || k === "waterfall" || k === "drift";
+export const duckUnder = (k: Obstacle) => k === "icicle" || k === "lift";
+export const smashSpeed = (k: Obstacle) => k === "waterfall" ? 6 : 4;
+export const downhill = SLIDE - 350;
+// These are stretches of the regular track. Only Moffat starts a flight.
+export const shortTunnels = [
+  { entrance: 1510, exit: 1860 },
+  { entrance: 3500, exit: 3890 },
+];
+// Route coordinates are ticks at cruising speed. Leave room to read the
+// next signal and finish a held jump even at 140 mph.
 const stops: [number, Obstacle][] = [
   [550, "pine"],
   [780, "gap"],
   [995, "icicle"],
-  [1220, "goat"],
-  [1460, "barricade"],
-  [1680, "crossing"],
-  [1910, "rock"],
-  [2110, "eagle"],
-  [2310, "bandit"],
-  [2510, "boarder"],
-  [2710, "drift"],
-  [2910, "gap"],
-  [3110, "sled"],
-  [3340, "bridge"],
-  [3520, "ice"],
-  [3690, "crossing"],
-  [3880, "icicle"],
-  [4060, "rock"],
-  [4230, "goat"],
-  [4400, "bridge"],
-  [4620, "bandit"],
-  [4980, "drift"],
-  [5150, "barricade"],
-  [5300, "eagle"],
-  [5450, "boarder"],
-  [5600, "gap"],
-  [5750, "sled"],
-  [5900, "icicle"],
-  [6050, "drift"],
-  [6210, "bridge"],
-  [6410, "leap"],
+  [1220, "cart"],
+  [1460, "waterfall"],
+  [1910, "snowball"],
+  [2220, "lift"],
+  [2510, "drift"],
+  [2810, "bridge"],
+  [3110, "pine"],
+  [3400, "ice"],
+  [3700, "icicle"],
+  [4000, "bridge"],
+  [4280, "cart"],
+  [4660, "drift"],
+  [5040, "pine"],
+  [5380, "lift"],
+  [5700, "drift"],
+  [6030, "bridge"],
+  [6380, "waterfall"],
+  [6740, "icicle"],
+  [7100, "cart"],
+  [7420, "gap"],
+  [7720, "drift"],
+  [TUNNEL - 160, "leap"],
 ];
 export function createTrain() {
   return {
@@ -94,10 +87,13 @@ export function createTrain() {
     whistle: 0,
     charge: 0,
     shock: 0,
-    hook: 0,
+    gear: 0,
+    overdrive: 0,
+    surge: 0,
     ice: 0,
     pressure: 0,
     slide: false,
+    wave: 0,
     takeoff: null as Point | null,
     detached: false,
     targets: [] as Target[],
@@ -113,23 +109,32 @@ export function createTrain() {
 export type Train = ReturnType<typeof createTrain>;
 export type Hazard = Train["hazards"][number];
 export const gapWidth = (kind: Obstacle) =>
-  kind === "leap" ? 166 : kind === "bridge" ? 92 : kind === "gap" ? 60 : 0;
+  kind === "leap" ? 280 : kind === "bridge" ? 92 : kind === "gap" ? 60 : 0;
 export const railDistance = (t: Train, h: Hazard) => (h.at - t.route) * 3;
 export const clamp = (n: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * clamp(t);
-export const scale = () => Math.min(W / 830, H / 505, 2.2);
+export const scale = (t?: Train) => Math.min(W / 830, H / 505, 2.2) * (1 - (t?.overdrive ?? 0) * 0.14);
 export const platformY = () => H * (W < H ? 0.74 : 0.805) - scale() * 36;
 export function track(t: Train, x: number) {
-  const z = t.distance + x / scale();
-  return (
-    H * (W < H ? 0.74 : 0.805) +
-    scale() * clamp(t.distance / 700) * (Math.sin(z / 225) * 15 + Math.sin(z / 480) * 17)
-  );
+  const s = scale(t);
+  const z = t.distance + x / s;
+  const base = H * (W < H ? 0.74 : 0.805);
+  const wobble = clamp(t.distance / 700) * (Math.sin(z / 225) * 15 + Math.sin(z / 480) * 17);
+  if (t.route >= TUNNEL) return base + s * wobble;
+
+  // Keep the long grades anchored to the same rail as the obstacles. Leave
+  // headroom below the dips, easing back to the old profile at Moffat.
+  const offset = (x - W * t.cab) / s;
+  const along = t.route * 3 + offset;
+  const hills = clamp((t.route - DEPART) / 370) * clamp((TUNNEL - t.route) / 300);
+  const roll = 32 * Math.sin(along / 305) + 15 * Math.sin(along / 157) - 21;
+  const descent = clamp((t.route - downhill) / 130) * clamp((SLIDE + 340 - t.route) / 180);
+  return base + s * (wobble + hills * roll + descent * clamp(offset * 0.13, -55, 38));
 }
 export function carriage(t: Train, i: number) {
   const car = t.cars[i],
-    x = t.cab * W - car.offset * scale();
-  return { x, y: track(t, x) - (40 + car.height) * scale() };
+    x = t.cab * W - car.offset * scale(t);
+  return { x, y: track(t, x) - (40 + car.height) * scale(t) };
 }
 // The upper track rises and falls independently. Both the bridge and
 // the Phantom's wheel rims use this height throughout the encounter.

@@ -9,76 +9,6 @@ const palette = {
   V: "#9928b1", G: "#78fc77",
 };
 
-// Mirror individual feathers around the white hood and hooked beak.
-const eagle = [
-  "..............", "..............", "..............", "..............",
-  "...........###", "..........#WWW", ".........#WWWW", ".........#LWWW",
-  ".........##LLW", ".........#O##L", ".........##Y#Y", "........#LW#YO",
-  "........#WWL#O", ".......#LLWWL#", ".......#H#LL#L", "........#H#LM#",
-  "........#FH#MH", ".........#HHHH", ".........#O###", "........#YO#..",
-  "........#O#O#.", ".........#.#..",
-];
-const feathers = [
-  "#", "#Y##", "#OOF###", ".#YOFFH##", ".#OOOFFHH#",
-  "..#OOFFHF#", ".#OFFHFHH#", "..##FHFHH#", "...#HFHHH#",
-  "....##HHD#", "......###",
-];
-function wings(raised: boolean) {
-  return eagle.map((row, y) => {
-    const wing = feathers[raised ? y : 20 - y];
-    return mirror(wing ? wing + row.slice(wing.length) : row);
-  });
-}
-
-const bandit = [
-  "........#######.........",
-  ".......#FOOFFFH#........",
-  ".......#OFHHHHH#........",
-  "......#RRYOYRRRA#.......",
-  "...###HHHHHHHHHHH###....",
-  "...#FOOOFFFFFFHHHHH#....",
-  "....###############.....",
-  "......#DD#####DD#.......",
-  "......##YY###YY##...#...",
-  "......#S##SSS##S#..#Y#..",
-  ".....##RRRRORRRA#.#OR#..",
-  "....#HH#ARRRRRA#H##WW#..",
-  "...#FOHH#AARRA#HF#RRRA#.",
-  "...#FFHHH#AA#HHHF#RYRA#.",
-  "...#DMM#HH##HH#MM#RRRA#.",
-  "....###SS#YO#SS###S##...",
-  "..####################..",
-  ".#WYYYYYYYYYYYYYYYYYYO#.",
-  ".#FOOOO#DDDDD#OOOOOFFH#.",
-  "..####################..",
-  "...#MMD#........#MMD#...",
-  "...#DWS#........#DWS#...",
-  "....###..........###....",
-];
-const boarder = [
-  "..........#####.........",
-  ".........#WPPPP##.......",
-  "........#WPPPPPVV#......",
-  ".......#PPPVVVVVVV#.....",
-  ".......##########V#.....",
-  "......#WWCCCTTTS###.....",
-  "......#WCCCTTTBB##......",
-  ".......########SS#...##.",
-  "........#SSDDSSS##..#P#.",
-  ".......##PPPPPPPP###PV#.",
-  "....###CC#VVV###VVVV##..",
-  "..##WCCTTT#V#CTT####....",
-  ".#SS#TTB#TT#TT##SS#.....",
-  "..#######TTTBB####......",
-  "......##SSBSSS#.........",
-  ".....#VDDS#VVVD#........",
-  ".....#SSS#.#VVD#....###.",
-  "....#WWM#..#SSS#...#CG#.",
-  ".##.#####..#WLM####CG#..",
-  "#WG#########CCCGGGGG#...",
-  ".#CCCCGGGGGG########....",
-  "..##########............",
-];
 const chassis = [
   "######################",
   "#WLLLLLLLLLLLLLLLLLLM#",
@@ -179,9 +109,6 @@ const raiders = {
   vent: { frames: [grate], color: "#ff8224" },
   turret: { frames: [gun], color: "#ff3943" },
   claw: { frames: [pincers(false), pincers(true)], color: "#399eff" },
-  eagle: { frames: [wings(true), wings(false)], color: "#ff9933" },
-  bandit: { frames: [bandit], color: "#ff5031" },
-  boarder: { frames: [boarder], color: "#26dfff" },
 };
 
 const cache = new Map<string, HTMLCanvasElement>();
