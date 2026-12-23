@@ -12,6 +12,10 @@ import {
   stepRefinery,
   hitFacility,
   collectRefineryPickup,
+  activeTurret,
+  dropSupply,
+  facilityPoints,
+  FINAL_BANK_TICK,
   REFINERY_BOSS_TICK,
   type Refinery,
 } from "./refinery";
@@ -24,6 +28,7 @@ import {
   stepRefineryBoss,
   damageBossPart,
   BOSS_ARRIVAL_TICK,
+  REFINERY_ENTRY_TICKS,
   type Boss,
 } from "./boss";
 import { resolveBlast } from "./blast";
@@ -342,16 +347,18 @@ export function stepSim(sim: Sim, input: SimInput) {
   if (sim.waveBanner > 0) sim.waveBanner--;
   sim.chainNotices = sim.chainNotices.filter((n) => --n.life > 0);
   const arrival = sim.sector === 1 ? BOSS_ARRIVAL_TICK : sim.sector === 2 ? REFINERY_BOSS_TICK : KRAMPUS_TICK;
-  if (!sim.boss && sim.sectorFrame >= arrival) {
+  const defensesDown = sim.sector === 2 && sim.sectorFrame > FINAL_BANK_TICK &&
+    !getEnemies().length && !sim.refinery.units.some(activeTurret);
+  if (!sim.boss && (sim.sectorFrame >= arrival || defensesDown)) {
     const spawn = sim.sector === 1 ? createBoss : sim.sector === 2 ? createRefineryBoss : createKrampus;
     sim.boss = spawn(CANVAS_W, CANVAS_H);
-    sim.refinery.units = [];
     // The boss arrives on a timer, so there are usually enemies still alive.
     // Its arrival shockwave detonates them rather than deleting them silently,
     // and the player keeps the points they were already owed.
     const caught = getEnemies();
     const units = sim.denver.units;
-    const kills = caught.length + units.length;
+    const facilities = sim.refinery.units;
+    const kills = caught.length + units.length + facilities.length;
     if (kills || sim.ornaments.length) {
       let points = 0;
       for (const e of caught) {
@@ -362,6 +369,12 @@ export function stepSim(sim: Sim, input: SimInput) {
         spawnExplosion(u.x, u.y, "#ffcc71");
         points += u.maxHp * 50;
       }
+      for (const u of facilities) {
+        spawnExplosion(u.x, u.y, "#ffca79");
+        points += facilityPoints[u.kind];
+        // Laser kills are normally processed by stepRefinery on the next tick.
+        if (u.kind === "carrier" && u.dead) dropSupply(sim.refinery, u);
+      }
       for (const b of sim.ornaments) spawnExplosion(b.x, b.y, "#ffcc71");
       if (kills) recordKill(sim, points, kills);
       spawnBlastRing(sim.boss.x, sim.boss.y, CANVAS_W * 1.2);
@@ -369,6 +382,7 @@ export function stepSim(sim: Sim, input: SimInput) {
       playSound("blast");
     }
     units.length = 0;
+    facilities.length = 0;
     sim.ornaments.length = 0;
     clearEnemies();
     clearEnemyShots();
@@ -461,7 +475,7 @@ export function stepSim(sim: Sim, input: SimInput) {
       }
     }
     for (const u of result.destroyed) {
-      recordKill(sim, u.kind === "fuel" ? 200 : u.kind === "carrier" ? 700 : 500, 1);
+      recordKill(sim, facilityPoints[u.kind], 1);
       // Fuel already has its damaging blast above. Turrets throw molten
       // fragments, while carriers split around the collectible at the center.
       if (u.kind === "fuel") {
@@ -479,7 +493,7 @@ export function stepSim(sim: Sim, input: SimInput) {
       }
       playSound("blast");
     }
-    if (sim.sectorFrame < 65 * 60 && sim.sectorFrame % 480 === 180) {
+    if (sim.sectorFrame < FINAL_BANK_TICK && sim.sectorFrame % 480 === 180) {
       spawnWave(1 + Math.floor(sim.sectorFrame / 480), 1.1);
     }
     if (sim.sectorFrame === 35 * 60 || sim.sectorFrame === 55 * 60) spawnAttackTank(1.1);
@@ -945,7 +959,9 @@ function hitFacilityShot(sim: Sim, shot: { x: number; y: number }) {
 }
 
 function bossVulnerable(boss: Boss) {
-  return !boss.dead && boss.tick >= (boss.variant === "krampus" ? KRAMPUS_ENTRY_TICKS : 120);
+  const entry = boss.variant === "krampus" ? KRAMPUS_ENTRY_TICKS
+    : boss.variant === "refinery" ? REFINERY_ENTRY_TICKS : 120;
+  return !boss.dead && boss.tick >= entry;
 }
 
 function hitBoss(sim: Sim, shot: { x: number; y: number }) {

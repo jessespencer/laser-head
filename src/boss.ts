@@ -37,8 +37,10 @@ export function stepBoss(b:Boss,player:{x:number;y:number},width:number,height:n
   });return shots;
 }
 
+export const REFINERY_ENTRY_TICKS = 60;
 export function createRefineryBoss(width:number,height:number):Boss {
   const b=createBoss(width,height);b.variant='refinery';
+  b.x=width+64*b.scale;
   b.parts[0].hp=b.parts[0].maxHp=120;
   b.parts=b.parts.slice(0,1).concat(Array.from({length:4},()=>({kind:'gun' as const,x:b.x,y:b.y,hp:24,maxHp:24,half:24*b.scale,aimX:-1,aimY:0,charging:false})));
   return b;
@@ -55,8 +57,8 @@ export function stepRefineryBoss(b:Boss,player:{x:number;y:number},width:number,
     p.x=b.x+(i?Math.cos((i-1)*Math.PI/2+b.tick*0.003)*115*b.scale:0);
     p.y=b.y+(i?Math.sin((i-1)*Math.PI/2+b.tick*0.003)*180*b.scale:0);
     p.charging=false;
-    if(p.hp<=0||b.tick<150||(active>0&&i===0))return;
-    const elapsed=i?b.tick-150-i*32:b.tick-(b.coreStart??150);
+    if(p.hp<=0||b.tick<REFINERY_ENTRY_TICKS||(active>0&&i===0))return;
+    const elapsed=i?b.tick-REFINERY_ENTRY_TICKS-(i-1)*32:b.tick-(b.coreStart??REFINERY_ENTRY_TICKS);
     if(elapsed<0)return;
     const t=elapsed%(active?160:110);
     if(t===0){const dx=player.x-p.x,dy=player.y-p.y,len=Math.hypot(dx,dy)||1;p.aimX=dx/len;p.aimY=dy/len;}

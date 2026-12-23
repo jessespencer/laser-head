@@ -61,7 +61,10 @@ function steer(r: River, input: SimInput) {
 function advance(r: River) {
   const end = r.distance < TROUT ? TROUT : DAM;
   r.distance += r.speed;
-  if (r.distance >= end) {
+  // Wait for the last fish and the rescue cooler to pass, then skip only
+  // empty water. The river keeps scrolling through the surfacing animation.
+  const clearToTrout = end === TROUT && route[r.next]?.at >= TROUT && !r.units.some(u => u.z > 0);
+  if (r.distance >= end || clearToTrout) {
     r.distance = end;
     r.boss = encounter(end === TROUT ? "trout" : "guns");
     r.units = [];

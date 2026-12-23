@@ -703,7 +703,7 @@ function renderGame() {
   else if (sector === 3) {
     drawDenver(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight, finale);
     drawSnow(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight);
-  } else if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H);
+  } else if (sector === 2) drawRefineryBackground(ctx, sectorFrame, CANVAS_W, CANVAS_H, boss?.tick ?? 0);
   else drawFlatirons(ctx, CANVAS_W, CANVAS_H, sectorFrame, defeat, blast);
   if (transition > 0 || sim.waitingForNextLevel) {
     ctx.restore();

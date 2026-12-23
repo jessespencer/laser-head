@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createRefinery,addFacility,hitFacility,stepRefinery,collectRefineryPickup,REFINERY_BOSS_TICK} from './refinery.ts';
+import {createRefinery,addFacility,hitFacility,stepRefinery,collectRefineryPickup,FINAL_BANK_TICK,REFINERY_BOSS_TICK} from './refinery.ts';
 import {createRefineryBoss,stepRefineryBoss,damageBossPart,bossPhase} from './boss.ts';
 const player={x:100,y:300};
 test('fuel detonates once, chains on a later tick, and destroys nearby defenses',()=>{
@@ -37,12 +37,15 @@ test('turrets lock aim during a visible charge and cannot fire once destroyed',(
   assert.equal(stepRefinery(r,player,1000,600).shots.length,0);
 });
 test('the authored stage stops new facilities before the boss and bounds live objects',()=>{
-  const r=createRefinery();let peak=0,carriers=0;
+  const r=createRefinery();let peak=0,carriers=0,lastSpawn=0;
   for(let i=0;i<REFINERY_BOSS_TICK;i++) {
     stepRefinery(r,player,1280,720);peak=Math.max(peak,r.units.length);
     carriers+=r.units.filter(u=>u.kind==='carrier'&&u.tick===1).length;
+    if(r.units.some(u=>u.tick===1))lastSpawn=r.tick;
   }
-  assert.equal(carriers,3);assert.ok(peak<=12);assert.ok(r.units.every(u=>u.tick>10*60));
+  assert.equal(carriers,3);assert.ok(peak<=12);
+  assert.equal(lastSpawn,FINAL_BANK_TICK);
+  assert.equal(REFINERY_BOSS_TICK-lastSpawn,4*60);
 });
 test('four cooling nodes protect the reactor and death stops all attacks',()=>{
   const b=createRefineryBoss(1280,720);
@@ -61,7 +64,7 @@ test('reactor shots have a full warning and parts remain in the viewport at smal
       const shots=stepRefineryBoss(b,player,w,h);
       for(const p of b.parts) {
         if(p.charging)warns.set(p,(warns.get(p)||0)+1);
-        if(t>149){assert.ok(p.y-p.half>=0&&p.y+p.half<=h);assert.ok(p.x+p.half<w);}
+        if(b.tick>=60){assert.ok(p.y-p.half>=0&&p.y+p.half<=h);assert.ok(p.x+p.half<w);}
       }
       for(const shot of shots){const p=b.parts.find(p=>p.x===shot.x&&p.y===shot.y)!;assert.ok(warns.get(p)>=36);fired++;}
     }

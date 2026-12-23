@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSim, startNextLevel, stepSim, BOMB_CAPACITY } from "./sim.ts";
-import { CRUISE, PURSUIT, forks, project } from "./ski-route.ts";
+import { BRAKE, CRUISE, PURSUIT, forks, project } from "./ski-route.ts";
 import { launch } from "./ski-raiders.ts";
 
 const start = () => createSim({} as HTMLImageElement, 5);
@@ -57,6 +57,37 @@ test("a ramp leaves time to clear a rolling obstacle and lands with a single imp
   assert.equal(s.landing, 14);
   for (let i = 0; i < 14; i++) stepSim(sim, input());
   assert.equal(s.landing, 0);
+});
+
+test("a snowbomb clearing the last pack brings in the Yeti even at full brake", () => {
+  const sim = start(), s = sim.ski;
+  s.distance = 5129;
+  s.speed = BRAKE;
+  stepSim(sim, input("w"));
+  assert.equal(s.stage, 3);
+  stepSim(sim, input("w"));
+  assert.ok(s.units.some(u => u.kind === "snowman"));
+  stepSim(sim, { ...input("w"), bombRequested: true });
+  assert.equal(s.units.length, 0);
+  stepSim(sim, input("w"));
+  assert.equal(s.bossFrame, 1);
+  for (let i = 0; i < 75; i++) stepSim(sim, input("w"));
+  assert.ok(s.distance < PURSUIT);
+  assert.equal(s.stage, 4);
+  assert.ok(s.units.some(u => u.kind === "snowball"));
+});
+
+test("the Yeti waits for the last terrain park landing after an early clear", () => {
+  const sim = start(), s = sim.ski;
+  s.distance = 5130;
+  s.air = s.airTime = 8;
+  stepSim(sim, { ...input(), bombRequested: true });
+  while (s.air) {
+    assert.equal(s.stage, 3);
+    stepSim(sim, input());
+  }
+  stepSim(sim, input());
+  assert.equal(s.bossFrame, 1);
 });
 
 test("the final jump repeats until the skier fires through the center lane", () => {
