@@ -91,7 +91,7 @@ export function stepSentinels(b: Sentinels, player: Point) {
 }
 
 export function hitSentinel(b: Sentinels, body: Sentinel, damage: number) {
-  if (b.dead || !body.hp || damage <= 0 || b.age < (b.phase === 1 ? 90 : 42)) return false;
+  if (b.dead || !body.hp || damage <= 0 || b.age < (b.phase === 1 ? 24 : 42)) return false;
   body.flash = 4;
   body.hp = Math.max(0, body.hp - damage);
   if (body.hp > 0) {

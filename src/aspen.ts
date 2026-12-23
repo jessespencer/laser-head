@@ -1,7 +1,7 @@
 import { playSound } from "./audio";
 import { type Sim, type SimInput, BLAST_TICKS, FINALE_TICKS } from "./sim";
 import { type Laser, CANVAS_W as W, CANVAS_H as H } from "./types";
-import { stepAspenWaves, breakAspenUnit, type AspenUnit } from "./aspen-waves";
+import { LAST_SPAWN, stepAspenWaves, breakAspenUnit, type AspenUnit } from "./aspen-waves";
 import { createSentinels, hitSentinel, stepSentinels, type Sentinels, type Sentinel } from "./sentinels";
 import { advanceCrystals, ignite, seedCrystals, shedCrystal, CRYSTAL_HALF, type Crystal, type Shatter } from "./crystals";
 import { spawnBombExplosion, spawnExplosion, triggerShake } from "./effects";
@@ -11,8 +11,8 @@ import { clearPowerUp, tryDropPowerUp } from "./powerup";
 import { updatePlayer } from "./player";
 import { shotHits } from "./motion";
 
-export const LAKE_REVEAL = 106 * 60;
-export const SENTINEL_TICK = 110 * 60;
+// The last hunter can retreat off screen. Bound the approach on very wide displays.
+export const SENTINEL_TICK = 106 * 60;
 type Point = { x: number; y: number };
 type Actions = {
   stepWeapons(sim: Sim, input: SimInput, firing: boolean, activate: boolean): void;
@@ -148,20 +148,22 @@ export function stepAspen(sim: Sim, input: SimInput, activate: boolean, a: Actio
   if (field.finish) return finishAspen(sim);
   const firing = input.keys.has(" ") || !!input.target;
   updatePlayer(player, input.keys, firing, input.target);
-  if (tick < LAKE_REVEAL) {
+  if (!field.twins && tick < SENTINEL_TICK) {
     stepAspenWaves(field.units, tick, player);
     // Lead each incoming formation with a cluster moving at half its speed.
     if (tick % 360 === 30 && tick < 100 * 60) seedCrystals(field.crystals, Math.floor(tick / 360));
-  } else if (tick === LAKE_REVEAL) {
-    field.units.length = field.crystals.length = field.bursts.length = 0;
+  }
+  // Start the entrance as soon as the final formation is gone. Keep any
+  // crystals in play so a chain in progress can finish during the fly-in.
+  if (!field.twins && (tick >= SENTINEL_TICK || (tick >= LAST_SPAWN && !field.units.length))) {
+    field.units.length = 0;
     clearEnemyShots();
     clearPowerUp();
     sim.heart = null;
-  } else if (tick >= SENTINEL_TICK) {
-    if (!field.twins) {
-      field.twins = createSentinels();
-      playSound("warning");
-    }
+    field.twins = createSentinels();
+    playSound("warning");
+  }
+  if (field.twins) {
     const b = field.twins;
     stepSentinels(b, player);
     if (b.phase === 3 && b.age % 100 === 48)

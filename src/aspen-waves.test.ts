@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { breakAspenUnit, stepAspenWaves, type AspenUnit } from "./aspen-waves.ts";
+import { breakAspenUnit, LAST_SPAWN, stepAspenWaves, type AspenUnit } from "./aspen-waves.ts";
 import { clearEnemyShots, enemyShotCount } from "./enemy-shots.ts";
 import { setCanvasSize } from "./types.ts";
 
 const player = { x: 160, y: 315 };
 
-test("Aspen mixes seven enemies with Flatirons formations and leaves the lake reveal clear", () => {
+test("Aspen mixes seven enemies with Flatirons formations and stops spawning after the final hunter", () => {
   for (const [w, h] of [[1280, 720], [520, 926], [1040, 480]]) {
     setCanvasSize(w, h);
     const units: AspenUnit[] = [];
@@ -18,7 +18,7 @@ test("Aspen mixes seven enemies with Flatirons formations and leaves the lake re
       for (const u of units) {
         assert.ok(u.y > 60 && u.y < h);
         if (u.age !== 1) continue;
-        assert.ok(tick <= 101 * 60);
+        assert.ok(tick <= LAST_SPAWN);
         total++;
         if (u.kind === "scout" || u.kind === "drone") classic++;
         if (u.flight) paths.add(u.flight.pattern);

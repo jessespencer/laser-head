@@ -103,7 +103,7 @@ run replays exactly.
   simulation tick, peak entity counts, and a digest of the run. A change that
   is meant to be behaviour-neutral should leave the digests unchanged.
 - On the dev server, `?playtest` preselects Denver and skips score submission. Use **1–6** for landmarks, **K** for Krampus, **L** for the fireworks and train departure, **0** for the campaign or **P** for the pause menu. Each jump resets the run.
-- `?playtest=aspen` preselects Aspen and skips score submission on the dev server. Press **1–4** for the four landscapes, **5** for the quiet lake, **6** for the twins, **7** for the core or **8** for the finale. The same checkpoints are available from Pause.
+- `?playtest=aspen` preselects Aspen and skips score submission on the dev server. Press **1–4** for the four landscapes, **5** for the lake approach and final wave, **6** for the twins, **7** for the core or **8** for the finale. The same checkpoints are available from Pause.
 - `?playtest=ski` preselects Winter Park. Use **G** for green, **R** for blue, **I** for black, **J** for the terrain park and **Y** for the Yeti on the dev server. You can also jump to each run from the pause menu.
 - `?playtest=train` preselects the train. Use **T** for Union Station, **F** for the foothills, **C** for the climb, **V** for the avalanche, **U** for Moffat Tunnel or **B** for the Phantom Express. These shortcuts only run on the dev server.
 - `?bench=swarm`, `?bench=sector1`, `?bench=sector2`, `?bench=sector3`, `?bench=sector4`, `?bench=sector5` or `?bench=sector6` (optionally `&seed=3`) on the dev server

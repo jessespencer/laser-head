@@ -43,10 +43,14 @@ const obstacles = [
   "owl", "mine", "hunter", "owl", "gondola", "gondola", "hunter", "gondola",
   "owl", "cannon", "mine", "cannon", "hunter", "owl", "hunter", "cannon", "hunter",
 ] as const;
+export const FINAL_WAVE = 60 + (obstacles.length - 1) * 360;
+export const LAKE_REVEAL = FINAL_WAVE - 120;
+const OBSTACLE_BEAT = 125;
+export const LAST_SPAWN = FINAL_WAVE + OBSTACLE_BEAT;
 const lanes = [0.37, 0.53, 0.44, 0.65, 0.51];
 
 function spawn(units: AspenUnit[], tick: number) {
-  if (tick < 60 || tick > 101 * 60) return;
+  if (tick < 60 || tick > LAST_SPAWN) return;
   const wave = Math.floor((tick - 60) / 360), beat = (tick - 60) % 360;
   const pattern = (["swoop", "split", "dive"] as const)[wave % 3];
   const count = 5 + Math.floor(wave / 7);
@@ -59,7 +63,7 @@ function spawn(units: AspenUnit[], tick: number) {
     units.push(enemy);
   }
   const kind = obstacles[wave];
-  if (beat === 125) {
+  if (beat === OBSTACLE_BEAT) {
     units.push(unit(kind, lane < 0.5 ? 0.68 : 0.34));
   }
   if (beat === 194 && (kind === "owl" || kind === "mine")) units.push(unit(kind, lane));

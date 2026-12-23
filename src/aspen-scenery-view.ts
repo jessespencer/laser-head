@@ -4,6 +4,7 @@ import { snowfall } from "./denver-snow-view";
 import { reducedMotion } from "./flatirons-view";
 import { skiHill, creekGrove, creekWalls, gondolas } from "./aspen-forest-view";
 import { bells, aurora, shoreline } from "./aspen-bells-view";
+import { LAKE_REVEAL } from "./aspen-waves";
 import { aspenTown } from "./aspen-town-view";
 
 function sheets(w: number, h: number, day: boolean) {
@@ -31,7 +32,7 @@ export function drawAspen(c: Context, tick: number, finale: number) {
   const town = ease((tick - 1300) / 350);
   const forest = ease((tick - 2740) / 475);
   const reveal = ease((tick - 4500) / 520);
-  const emergence = ease((tick - 5880) / 460);
+  const emergence = 1 - ease((LAKE_REVEAL - tick) / 460);
   g.imageSmoothingEnabled = false;
   g.drawImage(sky, 0, 0);
   if (finale > 0) {

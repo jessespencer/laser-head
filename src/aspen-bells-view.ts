@@ -2,59 +2,191 @@ import { rect, layer, round, type Context } from "./denver-sky-view";
 import { spruce } from "./aspen-forest-view";
 import { mulberry32 } from "./rng";
 
-// Broken shelves of red shale. Each facet has its own pitch and snow load.
-// Light comes from the left, grazing the ledges and leaving indigo gullies.
-function summit(c: Context, x: number, top: number, base: number, width: number, seed: number) {
-  const rand = mulberry32(seed);
-  const light = ["#523555", "#79425e", "#ad606e", "#dfa0a4", "#f8d2c7"];
-  const shade = ["#232146", "#37305d", "#564576", "#706695", "#9196c0"];
-  let edge = 0, seam = 0;
-  for (let y = top; y <= base; y++) {
-    const t = (y - top) / (base - top);
-    const r = width * (0.03 + 0.96 * t ** 1.26 + 0.02 * Math.sin(t * 31));
-    edge = edge * 0.83 + rand() * 2 - 1;
-    seam = seam * 0.74 + rand() * 2 - 1;
-    const west = -round(r * 1.26 + edge), east = round(r - edge);
-    const spine = r * (-0.21 + 0.21 * Math.cos(t * 7)) + edge;
-    for (let i = west; i <= east; i++) {
-      const u = (i - spine) / r;
-      const fold = Math.sin(u * 12 + seam * 0.14 + t * 6) + 0.48 * Math.sin(u * 36 + edge * 0.3);
-      const ledge = (y + 5 * fold * t + Math.abs(i - spine) * 0.28 + rand()) % 8;
-      const lit = (u < 0 ? 0.6 : -0.77) + fold * 0.82 > 0;
-      const tone = fold > 0.4 ? 2 : fold < -0.6 ? 0 : 1;
-      const snow = Math.max(0, 5 - 7 * t + fold * 2);
-      const color = ledge < snow || t < 0.04 ? (lit ? "#ffe5da" : "#acb4d8")
-        : (lit ? light : shade)[tone + (ledge < snow + 1 ? 2 : 0)];
-      rect(c, color, x + i, y);
+// The view from the lake, laid out on a 600 × 180 grid. The broken towers
+// to the left sit behind the lower summit. The nearer ridge cuts across it.
+type Profile = [number, number][];
+const towers: Profile = [
+  [-200, 85], [20, 96], [80, 70], [91, 66], [102, 54], [112, 55], [131, 37],
+  [141, 35], [149, 41], [159, 37], [169, 38], [189, 54], [236, 90],
+  [420, 76], [449, 53], [467, 34], [477, 39], [483, 33], [495, 36],
+  [508, 26], [530, 24], [536, 30], [541, 23], [552, 28], [568, 19], [800, 61],
+];
+const far: Profile = [
+  [50, 139], [125, 100], [173, 63], [185, 38], [194, 29], [215, 26],
+  [221, 21], [236, 17], [249, 13], [270, 26], [296, 46], [357, 107], [428, 150],
+];
+const near: Profile = [
+  [131, 167], [206, 122], [237, 95], [251, 88], [273, 57], [291, 40],
+  [297, 29], [311, 23], [319, 14], [326, 16], [335, 10], [344, 11],
+  [356, 0], [369, 6], [404, 19], [414, 26], [420, 27], [451, 51],
+  [467, 57], [482, 83], [512, 95], [565, 147],
+];
+
+function height(points: Profile, x: number) {
+  for (let i = 1; i < points.length; i++) {
+    const [end, y] = points[i];
+    if (x <= end) {
+      const [start, previous] = points[i - 1];
+      return previous + (y - previous) * (x - start) / (end - start);
+    }
+  }
+  return points[points.length - 1][1];
+}
+
+const sun = ["#352855", "#50325c", "#733e66", "#9a5273", "#c56a78", "#eb8b89", "#ffb69f"];
+const dusk = ["#171e47", "#222958", "#313567", "#424479", "#5b5790", "#8374a0", "#bb95b6"];
+const haze = ["#433667", "#53406e", "#68487c", "#805285", "#a16085", "#c97b95", "#ef9b9f"];
+
+function massif(c: Context, w: number, shore: number, scale: number) {
+  const rand = mulberry32(604);
+  const px = (x: number) => round(w / 2 + (x - 300) * scale);
+  const py = (y: number) => shore + round((y - 180) * scale);
+  // Tilt the thin rock layers down the long shaded faces. Give the
+  // sunlit buttresses their own gentler pitch and occasional dark fissures.
+  function rock(ridge: Profile, summit: number, lean: number) {
+    const left = Math.max(0, px(ridge[0][0]));
+    const right = Math.min(w, px(ridge[ridge.length - 1][0]));
+    let chip = 0;
+    for (let col = left; col < right; col++) {
+      const x = (col - w / 2) / scale + 300;
+      chip = chip * 0.73 + rand() * 2.7 - 1.35;
+      const top = height(ridge, x) + chip;
+      const foot = 101 + 8 * Math.cos(x / 14) + 0.16 * (356 - x) + 3 * Math.cos(x / 4);
+      for (let row = py(top); row < shore; row++) {
+        const y = 180 + (row - shore) / scale;
+        const d = x - summit;
+        const rib = d + y * lean + 2 * Math.sin(y / 6) + chip;
+        const east = rib > 0 || (rib > -13 && rib < -8 && y > 83 + chip);
+        const strata = y - d * (east ? 0.41 : -0.1) + 0.9 * Math.sin(rib / 7) + chip * 0.45;
+        const ledge = (strata + 500 + Math.sin(strata / 2.5) * 0.75) % 5;
+        const fold = Math.sin(rib / 6) + Math.sin(rib / 2.8) * 0.55 + Math.cos(rib / 16);
+        const shelf = ledge < 1.2 ? 1.7 : ledge > 4 ? -0.85 : 0;
+        const depth = Math.min(1, Math.max(0, (y - 47) / 82));
+        const light = 2.9 + fold * 0.76 + shelf + rand() * 1.5 - 2.5 * depth;
+        const palette = ridge === towers ? haze : east ? dusk : sun;
+        let ink = palette[Math.max(0, Math.min(6, Math.floor(light)))];
+        if (ridge !== towers && ((y < top + 1.2 && y < 50) || (ledge < 1 && y < 44 + fold * 9 && rand() > 0.2)))
+          ink = east ? "#bfc9f4" : "#ffe2ce";
+        if (y > foot + chip) {
+          // Loose rock breaks the bedding at the foot of the cliff.
+          const talus = Math.floor(2 + fold * 0.54 + rand() * 1.5 - depth);
+          ink = (east || y > foot + 16 + fold * 5 ? dusk : haze)[Math.max(0, talus)];
+        }
+        rect(c, ink, col, row);
+      }
+    }
+  }
+  rock(towers, 146, 0.21);
+  rock(far, 249, 0.27);
+  rock(near, 356, 0.05);
+
+  // Snow collects in the deep clefts and spreads into fans below the cliffs.
+  function snow(points: Profile) {
+    c.beginPath();
+    let [x, y] = points[points.length - 1];
+    for (const [end, bottom] of points) {
+      const length = Math.ceil(Math.hypot(end - x, bottom - y));
+      for (let i = 0; i < length; i += 2) {
+        c.lineTo(px(x + (end - x) * i / length + rand() * 3), py(y + (bottom - y) * i / length + rand() * 3));
+      }
+      [x, y] = [end, bottom];
+    }
+    c.closePath();
+    c.fillStyle = "#bbc9f2";
+    c.fill();
+    c.save();
+    c.clip();
+    const left = Math.min(...points.map(([u]) => u)), right = Math.max(...points.map(([u]) => u));
+    const top = Math.min(...points.map(([, v]) => v)), base = Math.max(...points.map(([, v]) => v));
+    for (let i = 0; i < (right - left) * (base - top) / 6; i++) {
+      const r = rand();
+      const ink = r < 0.55 ? "#8799cc" : "#efedff";
+      rect(c, ink, px(left + rand() * (right - left)), py(top + r * (base - top)), 1 + round(4 * rand()), 1);
+    }
+    c.restore();
+  }
+  snow([
+    [132, 52], [144, 71], [151, 70], [173, 48], [160, 77], [156, 79], [157, 87], [149, 95],
+    [130, 98], [118, 91], [138, 90], [141, 83], [148, 76],
+  ]);
+  snow([[184, 79], [195, 88], [210, 72], [201, 86], [197, 94], [176, 97], [187, 94]]);
+  snow([[255, 78], [242, 100], [229, 109], [217, 117], [221, 109], [235, 102]]);
+  snow([
+    [392, 77], [409, 85], [430, 86], [419, 75], [443, 80], [450, 77], [437, 64], [458, 76],
+    [463, 68], [478, 83], [493, 87], [453, 86], [434, 93], [401, 94],
+  ]);
+  snow([[361, 94], [375, 100], [395, 98], [387, 104], [365, 104]]);
+}
+
+// Narrow evergreens mass together in the valley. Thin stands of gold
+// mark the opposite banks without competing with the brighter enemy fire.
+function valley(c: Context, w: number, shore: number, scale: number) {
+  const rand = mulberry32(616);
+  const gold = ["#5f3c50", "#8d494a", "#c87041", "#f7b755"];
+  const slopes: Profile[] = [
+    [[0, 82], [65, 106], [142, 115], [189, 141], [255, 150], [342, 142], [413, 114], [496, 90], [551, 85], [600, 51]],
+    [[0, 101], [80, 133], [160, 146], [234, 159], [305, 153], [391, 150], [490, 124], [566, 87], [600, 71]],
+    [[0, 142], [100, 151], [187, 164], [274, 168], [411, 162], [490, 147], [560, 136], [600, 111]],
+  ];
+  for (let i = 0; i < slopes.length; i++) {
+    const base = ["#34305c","#18274d","#0b1833"][i];
+    let noise = 0;
+    for (let x = 0; x < w; x++) {
+      const u = x / w * 600;
+      noise = noise * 0.78 + rand() * 2 - 1;
+      const y = shore + round((height(slopes[i], u) - 180 + noise + 2 * Math.cos(u / 10)) * scale);
+      rect(c, base, x, y, 1, shore - y);
+      const grove = i === 2 && (u > 399 || u < 152) && Math.sin(u / 18) + Math.sin(u / 7) + noise > -1.3;
+      if (grove) {
+        rect(c, gold[0], x, y - 2, 1, 11);
+        for (let j = 0; j < 7; j++)
+          rect(c, gold[Math.floor(rand() * 2) + (j < 3 ? 2 : 0)], x, y + j - round(rand() * 7), 2, 2);
+      }
+      if (rand() < (grove ? 0.83 : 0.42)) continue;
+      const h = round((4 + rand() * (9 + i * 4)) * scale);
+      const lit = ["#59406b","#37426b","#1a3151"][i];
+      for (let j = 0; j < h; j++) {
+        const r = Math.floor(j * (rand() * 0.09 + 0.12));
+        rect(c, base, x - r, y - h + j + 2, r * 2 + 1, 2);
+        if (r && rand() > 0.38) rect(c, lit, x - r, y - h + j + 2, r);
+      }
     }
   }
 }
 
 export function bells(w: number, h: number) {
-  const c = layer(w, h), y = round(h * 0.68);
-  const rand = mulberry32(616);
-  const size = Math.min(w * 0.62, h * 0.47);
-  const center = w * 0.53;
-  summit(c, center - size * 0.48, round(y - size * 0.87), y, size * 0.96, 124);
-  summit(c, center + size * 0.24, round(y - size), y, size * 1.02, 345);
-  for (let z = 0; z < 3; z++) {
-    for (let x = 0; x < w; x++) {
-      const rise = Math.abs(x / w - 0.5) * 2;
-      const top = round(y - size * (0.7 - z * 0.19) * rise ** 1.8 - (3 - z) * 7 - 4 * Math.sin(x / 17 + z));
-      rect(c, ["#494a78", "#253663", "#0b183b"][z], x, top, 1, y - top);
-      if (x % 3 === 0) spruce(c, x, top + 3, round(4 + (5 + rise * 15) * rand()));
-    }
+  const c = layer(w, h), shore = round(h * 0.68);
+  const rand = mulberry32(917);
+  const scale = Math.min(w / 478, h / 369);
+  const top = shore - round(180 * scale);
+  const wash = c.createLinearGradient(0, top - 50, 0, top + 85 * scale);
+  wash.addColorStop(0, "#c13e7800");
+  wash.addColorStop(0.53, "#eb698475");
+  wash.addColorStop(1, "#ff9c8e");
+  c.fillStyle = wash;
+  c.fillRect(0, 0, w, shore);
+  for (let i = 0; i < 80; i++) {
+    const x = rand() * w, y = top - 17 + rand() * 87;
+    rect(c, "#ffd1b424", x, y, round(rand() * 48 + 8), 1);
+    rect(c, "#ff93a326", x - 8, y - 2, round(rand() * 73), 2);
   }
-  rect(c, "#a5d3f0", 0, y - 1, w, 2);
-  // Fit the reflection into the shallower expanse of visible water.
-  c.save();
-  c.translate(0, h);
-  c.scale(1, -1);
-  c.drawImage(c.canvas, 0, 0, w, y, 0, 0, w, h - y);
-  c.restore();
-  rect(c, "#071e49aa", 0, y, w, h - y);
+  massif(c, w, shore, scale);
+  valley(c, w, shore, scale);
+  rect(c, "#9388ab", 0, shore - 1, w, 1);
+
+  // Mirror individual rows with a slight horizontal displacement for ripples.
+  const water = h - shore;
+  const reflection = layer(w, shore);
+  reflection.drawImage(c.canvas, 0, 0);
+  rect(c, "#202344", 0, shore, w, water);
+  for (let j = 0; j < water; j++) {
+    const y = shore - 1 - round(j / water * (shore - top + 15));
+    const shift = round((rand() - 0.5) * (1 + 7 * j / water));
+    c.drawImage(reflection.canvas, 0, y, w, 1, shift, shore + j, w, 1);
+  }
+  rect(c, "#0819448a", 0, shore, w, water);
   for (let i = 0; i < w / 2; i++)
-    rect(c, "#abd8ff30", rand() * w, y + rand() * (h - y), 1 + round(rand() * 14));
+    rect(c, "#b5bcfc2e", rand() * w, shore + rand() * water, 1 + round(rand() * 12));
   return c.canvas;
 }
 

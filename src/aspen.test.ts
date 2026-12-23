@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSim, stepSim, FINALE_TICKS } from "./sim.ts";
-import { LAKE_REVEAL, SENTINEL_TICK } from "./aspen.ts";
+import { SENTINEL_TICK } from "./aspen.ts";
+import { LAST_SPAWN } from "./aspen-waves.ts";
 import { getLasers, getUltraLasers, spawnLaser } from "./laser.ts";
 import { enemyShotCount, spawnEnemyShot } from "./enemy-shots.ts";
 import { setCanvasSize } from "./types.ts";
@@ -51,16 +52,28 @@ test("a bomb can trigger a crystal chain and cannot hit a twin twice", () => {
   assert.equal(red.hp, red.maxHp - 12);
 });
 
-test("the four-second lake reveal clears stray shots and pauses before the Sentinels", () => {
+test("the last hunter spawns before both Sentinels enter on the first clear tick", () => {
   const s = flight();
-  s.sectorFrame = LAKE_REVEAL - 1;
-  spawnEnemyShot(s.player.x, s.player.y, 0, 0);
-  for (let i = 0; i < 240; i++) stepSim(s, input());
-  assert.equal(s.state.lives, 8);
-  assert.equal(s.aspen.twins, null);
-  assert.equal(enemyShotCount(), 0);
+  s.sectorFrame = LAST_SPAWN - 2;
   stepSim(s, input());
-  assert.equal(s.aspen.twins?.phase, 1);
+  assert.equal(s.aspen.twins, null);
+  stepSim(s, input());
+  assert.equal(s.aspen.units[0].kind, "hunter");
+  assert.equal(s.aspen.twins, null);
+  s.aspen.units.length = 0;
+  spawnEnemyShot(s.player.x, s.player.y, 0, 0);
+  const y = s.player.y;
+  stepSim(s, input("arrowup", " "));
+  assert.ok(s.player.y < y && getLasers().length);
+  assert.equal(s.state.lives, 8);
+  assert.equal(enemyShotCount(), 0);
+  assert.equal(s.aspen.twins?.age, 1);
+  for (let i = 0; i < 23; i++) stepSim(s, input());
+  const red = s.aspen.twins!.bodies[0];
+  spawnLaser(red.x - 25, red.y);
+  stepSim(s, input());
+  assert.ok(red.hp < red.maxHp);
+  assert.equal(enemyShotCount(), 0);
   s.state.paused = true;
   const frozen = structuredClone(s);
   stepSim(s, input(" "));
