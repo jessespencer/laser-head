@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_NAME, LEADERBOARD_SIZE, MAX_NAME_LEN, fetchTop, getPersonalBest, getPlayerName,
+  DEFAULT_NAME, LEADERBOARD_SIZE, MAX_NAME_LEN, clearScorePortraits, hasScorePortraits, fetchTop, getPersonalBest, getPlayerName,
   getPlayerToken, qualifies, sanitizeName, setPlayerName, submitRun, type RunSummary,
 } from './leaderboard.ts';
 
@@ -101,4 +101,25 @@ test('with storage unavailable the game still runs; it just forgets', async () =
   const board = await submitRun(run(123));
   assert.deepEqual(board.map(r => r.score), [123], 'the run is still ranked for this screen');
   assert.deepEqual(await fetchTop(), []);
+});
+
+test('clearing portraits removes hidden thumbnails and preserves every score, rank and name', async () => {
+  for (let i = 0; i < 13; i++) {
+    await submitRun(run(100 + i, { avatarThumb: i < 3 ? 'photo' : '', name: 'P' + i }));
+  }
+  const all = await fetchTop(50);
+  assert.equal(hasScorePortraits(), true);
+  assert.equal(clearScorePortraits(), true);
+  assert.equal(hasScorePortraits(), false);
+  assert.deepEqual(await fetchTop(50), all.map(entry => ({ ...entry, avatarThumb: '' })));
+});
+
+test('clearing portraits reports a failed write instead of claiming success', async () => {
+  await submitRun(run(50, { avatarThumb: 'photo' }));
+  installStorage({
+    getItem: key => stored.get(key) ?? null,
+    setItem: () => { throw new Error('storage unavailable'); },
+  });
+  assert.equal(clearScorePortraits(), false);
+  assert.equal(hasScorePortraits(), true);
 });

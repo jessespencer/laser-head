@@ -91,6 +91,25 @@ export async function fetchTop(limit = LEADERBOARD_SIZE): Promise<LeaderboardEnt
   return rank(readBoard()).slice(0, limit);
 }
 
+export function hasScorePortraits(): boolean {
+  return readBoard().some((run) => run.avatarThumb);
+}
+
+// Include runs outside the visible top ten. Report storage failures so the
+// player never gets a false confirmation that the photos have been removed.
+export function clearScorePortraits(): boolean {
+  try {
+    const raw = localStorage.getItem(BOARD_KEY);
+    if (!raw) return true;
+    const runs: RunSummary[] = JSON.parse(raw);
+    for (const run of runs) run.avatarThumb = "";
+    localStorage.setItem(BOARD_KEY, JSON.stringify(runs));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Would this score earn a spot on the visible board? True if the board isn't
 // full yet, or the score beats the current lowest shown entry. Zero never
 // places. This is the "enter your initials" gate.

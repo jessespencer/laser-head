@@ -434,6 +434,7 @@ function onVisibilityChange() {
 function cleanup() {
   release();
   overlay.close();
+  overlay.replaceChildren();
   controls.hidden = true;
   overlay.classList.remove("boarding");
   canvas.onpointerdown = canvas.onpointermove = canvas.onlostpointercapture = null;

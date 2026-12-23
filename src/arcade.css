@@ -25,6 +25,9 @@
   --hover: #353565;
   --shadow: #070623;
   --beam: #fff8c8;
+  --danger: #ba163a;
+  --danger-hover: #931332;
+  --danger-text: #fffaff;
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -288,7 +291,8 @@ dialog :focus-visible,
   width: min(100%, 360px);
   font-size: clamp(17px, 5.4vw, 22px);
 }
-.actions > button {
+.actions > button,
+.face-actions button {
   --highlight: var(--beam);
   --bevel: var(--gold-edge);
   --relief: inset 0 5px var(--highlight), inset 0 -8px var(--bevel);
@@ -316,27 +320,44 @@ dialog :focus-visible,
   --bevel: var(--aqua-edge);
   --fill: var(--aqua);
 }
-.actions #swap {
+.face-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: clamp(6px, 1vw, 12px);
+  justify-content: center;
+}
+.face-actions button {
   --highlight: var(--hover);
   --fill: var(--surface);
   --bevel: var(--edge);
-  grid-column: 1 / -1;
-  justify-self: center;
   min-height: 48px;
-  padding-inline: 20px;
+  padding: 8px clamp(12px, 2vw, 24px) 12px;
   font-size: 14px;
   color: var(--text);
 }
-.actions > button:is(:hover, .drag) {
+.face-actions #edit-eyes {
+  color: var(--accent);
+}
+@media (max-width: 740px) {
+  .face-actions button span {
+    display: none;
+  }
+  .face-actions button {
+    flex: 1;
+    padding-inline: 3px;
+    font-size: clamp(10px, 2.85vw, 12px);
+  }
+}
+.actions button:is(:hover, .drag) {
   background: var(--highlight);
   transform: translateY(-2px);
 }
-.actions > button:focus-visible {
+.actions button:focus-visible {
   outline: 3px solid var(--beam);
   outline-offset: 4px;
   box-shadow: var(--relief), 0 0 0 8px var(--shadow);
 }
-.actions > button:active {
+.actions button:active {
   transform: translateY(4px);
   box-shadow: inset 0 -4px var(--bevel), 0 2px var(--shadow);
 }
