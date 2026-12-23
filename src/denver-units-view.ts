@@ -29,7 +29,7 @@ function frostBat(high: boolean) {
 }
 const bats = [frostBat(true), frostBat(false)];
 
-// A snow-covered aid station with a white first-aid sign.
+// A snow-covered supply depot with a ribboned parcel on the sign.
 const depot = sprite([
   "...........W",
   "..........WW",
@@ -39,14 +39,14 @@ const depot = sprite([
   "......WWITTP",
   ".....WWITTPP",
   "....WWITT###",
-  "...WWITT#RRR",
-  "..WWITT#RRRW",
-  ".WWITTT#RRRW",
-  "WWITTTT#WWWW",
-  "IITTTTT#WWWW",
-  ".T######RRRW",
-  "..TYYYI#RRRW",
-  "..TYGGS#RRRR",
+  "...WWITT#GYG",
+  "..WWITT#SSGY",
+  ".WWITTT#PPPY",
+  "WWITTTT#TTTY",
+  "IITTTTT#TPTY",
+  ".T######TPTY",
+  "..TYYYI#TPTY",
+  "..TYGGS#TTTG",
   "..TSSSSS####",
   "..TYGGSW#LLM",
   "..TYYYSW#LLM",
@@ -354,15 +354,7 @@ export function drawDenverUnits(c: CanvasRenderingContext2D, d: Denver) {
       c.fillStyle = u.reward ? paint.C : paint.O;
       for (const dx of [-14, 10]) c.fillRect(x + dx, y + 20, 6, 8 + frame * 6);
       c.drawImage(u.reward ? reindeer : escort, x - 36, y - 30, 75, 54);
-      if (u.reward) {
-        c.drawImage(present, x + 2, y - 32, 27, 27);
-        c.fillStyle = "#100921";
-        c.fillRect(x - 30, y - 52, 60, 16);
-        c.font = "10px Circuit, monospace";
-        c.textAlign = "center";
-        c.fillStyle = paint.P;
-        c.fillText(u.reward.toUpperCase(), x, y - 40);
-      }
+      if (u.reward) c.drawImage(present, x + 2, y - 32, 27, 27);
     }
     if (u.kind === "sleigh") {
       c.fillStyle = paint.B;

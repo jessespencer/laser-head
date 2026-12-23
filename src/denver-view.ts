@@ -1,3 +1,4 @@
+import { UNION_STATION_TICK } from "./denver";
 import { fireworks } from "./denver-fireworks-view";
 import { traffic } from "./denver-traffic-view";
 import { snowfall } from "./denver-snow-view";
@@ -32,7 +33,8 @@ export function drawDenver(
   c.drawImage(sky.sheet, 0, 0, w, h);
   snowfall(c, tick, w, h, midnight, 0);
   const time = reducedMotion.matches ? 0 : tick;
-  const pan = reducedMotion.matches ? Math.min(5, Math.floor(tick / 900)) * 900 + 450 : Math.min(4950, tick);
+  const pan = tick >= UNION_STATION_TICK ? UNION_STATION_TICK
+    : reducedMotion.matches ? Math.min(4, Math.floor(tick / 900)) * 900 + 450 : tick;
   c.globalAlpha = 1 - Math.min(1, progress * 1.45);
   const span = round(towers.width * scale);
   for (let x = -round((pan * 0.14 * scale + travel * 0.26) % span); x < w; x += span) {

@@ -4,9 +4,9 @@ import { createAspen, stepAspen } from "./aspen";
 import { createSki, type Ski } from "./ski-route";
 import { stepSki } from "./ski";
 import { createTrain, stepTrain, scale as trainScale, lobBomb, DEPART, TUNNEL, type Train } from "./train";
-import { createKrampus, stepKrampus } from "./krampus";
+import { createKrampus, stepKrampus, KRAMPUS_ENTRY_TICKS } from "./krampus";
 import { advanceOrnaments, intercept, launchOrnament, type Ornament } from "./barrage";
-import { createDenver, spawnReindeer, hitDenverUnit, stepDenver, type Denver, type DenverUnit } from "./denver";
+import { createDenver, spawnReindeer, hitDenverUnit, stepDenver, UNION_STATION_TICK, type Denver, type DenverUnit } from "./denver";
 import {
   createRefinery,
   stepRefinery,
@@ -123,7 +123,7 @@ export interface Notice {
   text: string;
 }
 
-export const KRAMPUS_TICK = 90 * 60;
+export const KRAMPUS_TICK = UNION_STATION_TICK;
 export const FINALE_TICKS = 7 * 60;
 export const BOSS_DEATH_TICKS = 120;
 export const TRANSITION_TICKS = 210;
@@ -344,24 +344,31 @@ export function stepSim(sim: Sim, input: SimInput) {
   if (!sim.boss && sim.sectorFrame >= arrival) {
     const spawn = sim.sector === 1 ? createBoss : sim.sector === 2 ? createRefineryBoss : createKrampus;
     sim.boss = spawn(CANVAS_W, CANVAS_H);
-    sim.denver.units.length = 0;
-    sim.ornaments.length = 0;
     sim.refinery.units = [];
     // The boss arrives on a timer, so there are usually enemies still alive.
     // Its arrival shockwave detonates them rather than deleting them silently,
     // and the player keeps the points they were already owed.
     const caught = getEnemies();
-    if (caught.length > 0) {
-      for (const e of caught) spawnExplosion(e.x, e.y, ENEMY_TYPES[e.type].color);
-      recordKill(
-        sim,
-        caught.reduce((sum, e) => sum + ENEMY_TYPES[e.type].points, 0),
-        caught.length,
-      );
+    const units = sim.denver.units;
+    const kills = caught.length + units.length;
+    if (kills || sim.ornaments.length) {
+      let points = 0;
+      for (const e of caught) {
+        spawnExplosion(e.x, e.y, ENEMY_TYPES[e.type].color);
+        points += ENEMY_TYPES[e.type].points;
+      }
+      for (const u of units) {
+        spawnExplosion(u.x, u.y, "#ffcc71");
+        points += u.maxHp * 50;
+      }
+      for (const b of sim.ornaments) spawnExplosion(b.x, b.y, "#ffcc71");
+      if (kills) recordKill(sim, points, kills);
       spawnBlastRing(sim.boss.x, sim.boss.y, CANVAS_W * 1.2);
       triggerShake(30);
       playSound("blast");
     }
+    units.length = 0;
+    sim.ornaments.length = 0;
     clearEnemies();
     clearEnemyShots();
     sim.randomRemaining = 0;
@@ -628,7 +635,7 @@ function winterBlast(sim: Sim, x: number, y: number, radius: number) {
   playSound("blast");
   clearShotsInRadius(x, y, radius);
   const boss = sim.boss;
-  if (boss && !boss.dead && boss.tick >= 120) {
+  if (boss && bossVulnerable(boss)) {
     for (const part of boss.parts) {
       if (part.hp > 0 && Math.hypot(part.x - x, part.y - y) <= radius + part.half)
         strikeBoss(sim, boss, part, part, 7);
@@ -759,8 +766,12 @@ function updateGifts(sim: Sim) {
         text = "SPREAD 10S";
         break;
       case "heart":
-        text = state.lives < MAX_HEARTS ? "+1 HEART" : "FULL HEALTH";
+        text = state.lives < MAX_HEARTS ? "+1 HEART" : "ALREADY FULL";
         state.lives = Math.min(MAX_HEARTS, state.lives + 1);
+        break;
+      case "points":
+        state.score += 500;
+        text = "+500";
         break;
     }
     playSound(kind === "heart" ? "heart" : "pickup");
@@ -844,7 +855,7 @@ function stepBomb(sim: Sim, activate: boolean) {
   if (bomb.age === BLAST_TICKS && bomb.points > 0) {
     sim.chainNotices.push({ x: bomb.x, y: bomb.y, life: 55, text: "+" + bomb.points });
   }
-  if (boss && boss.tick >= 120 && !boss.dead) {
+  if (boss && bossVulnerable(boss)) {
     for (const part of boss.parts) {
       if (part.hp > 0 && reaches(part, part.half)) strikeBoss(sim, boss, part, part, 12);
     }
@@ -932,9 +943,13 @@ function hitFacilityShot(sim: Sim, shot: { x: number; y: number }) {
   return false;
 }
 
+function bossVulnerable(boss: Boss) {
+  return !boss.dead && boss.tick >= (boss.variant === "krampus" ? KRAMPUS_ENTRY_TICKS : 120);
+}
+
 function hitBoss(sim: Sim, shot: { x: number; y: number }) {
   const boss = sim.boss;
-  if (!boss || boss.dead || boss.tick < 120) return false;
+  if (!boss || !bossVulnerable(boss)) return false;
   for (const part of boss.parts) {
     if (part.hp <= 0 || !shotHits(shot, part, part.half, part.half)) continue;
     strikeBoss(sim, boss, part, shot);

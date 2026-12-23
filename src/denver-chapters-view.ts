@@ -1,9 +1,12 @@
+import { UNION_STATION_TICK } from "./denver";
+
+const tipTicks = 215;
 const chapters = [
   [0, "FIRST SNOW", "SHOOT THE BOMBS TO START A CHAIN"],
   [900, "CIVIC CENTER", "SHOOT SUPPLY REINDEER FOR GIFTS"],
   [1800, "MIRACLE ON 16TH", "BLAST THE LOW GENERATOR TO CUT POWER"],
   [3600, "MIDNIGHT APPROACHES", "INTERCEPT BOMBS CLOSE TO KRAMPUS"],
-  [4500, "UNION STATION", "DEFEND THE PLATFORM"],
+  [UNION_STATION_TICK - tipTicks, "UNION STATION", "DEFEND THE PLATFORM"],
 ] as const;
 
 export function drawDenverChapter(
@@ -33,8 +36,8 @@ export function drawDenverChapter(
     ctx.fillStyle = "#c6ffef";
     ctx.fillText(name, w / 2, 85, width - 12);
     const age = tick - (start || 120);
-    if (age < 215) {
-      ctx.globalAlpha = Math.min(1, (215 - age) / 25);
+    if (age < tipTicks) {
+      ctx.globalAlpha = Math.min(1, (tipTicks - age) / 25);
       const y = h - (matchMedia("(pointer:coarse)").matches ? 114 : 25);
       const span = Math.min(w - 34, ctx.measureText(tip).width);
       ctx.fillStyle = "#090822ed";

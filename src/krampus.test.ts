@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { damageBossPart } from "./boss.ts";
-import { chainSwing, createKrampus, krampusPhase, stepKrampus, MIDNIGHT_HP } from "./krampus.ts";
+import { chainSwing, createKrampus, krampusPhase, stepKrampus, KRAMPUS_ENTRY_TICKS, MIDNIGHT_HP } from "./krampus.ts";
 
 const player = { x: 200, y: 270 };
 const create = () => createKrampus(1280, 720);
@@ -11,7 +11,7 @@ test("Krampus's engines have distinct firing windows and stop firing when broken
   const b = create();
   const [core, top, bottom] = b.parts;
   assert.equal(krampusPhase(b), 1);
-  b.tick = 119;
+  b.tick = KRAMPUS_ENTRY_TICKS - 1;
   step(b);
   assert.equal(top.charging, true);
   assert.equal(bottom.charging, false);
@@ -32,7 +32,7 @@ test("engine hitboxes stay in the corridor at the smallest landscape and portrai
     const b = createKrampus(w, h);
     for (let i = 0; i < 750; i++) {
       const attacks = stepKrampus(b, player, w, h);
-      if (b.tick < 120) {
+      if (b.tick < KRAMPUS_ENTRY_TICKS) {
         assert.equal(attacks.shots.length + attacks.bombs.length, 0);
         continue;
       }

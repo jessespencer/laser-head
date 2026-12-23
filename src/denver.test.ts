@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createDenver, spawnReindeer, hitDenverUnit, stepDenver } from "./denver.ts";
+import { createDenver, spawnReindeer, hitDenverUnit, stepDenver, UNION_STATION_TICK } from "./denver.ts";
 
 const pilot = { x: 75, y: 240 };
 test("a frost bat wedge enters in three lanes and each bat scores only one kill", () => {
@@ -39,7 +39,7 @@ test("the first bomber drops three visible bombs even in the narrow flight corri
 });
 
 test("supply reindeer carry bomb and spread supplies while Krampus guards carry no gifts", () => {
-  const rewards = [4, 12, 22, 34, 46, 56, 64, 73, 82].map((second) => {
+  const rewards = [4, 12, 22, 34, 46, 56, 64, 73, 78].map((second) => {
     const d = createDenver();
     stepDenver(d, pilot, 520, 480, second * 60);
     return d.units.find((u) => u.kind === "reindeer")?.reward;
@@ -136,12 +136,30 @@ test("destroying a generator drops both shields and cancels attacks already char
   assert.equal(hitDenverUnit(d, gun, 8), true);
 });
 
-test("armored depots provide late repairs before the final boss", () => {
+test("only two of the four armored depots offer repairs", () => {
   const d = createDenver();
-  stepDenver(d, pilot, 520, 480, 85 * 60);
-  assert.equal(d.units[0].kind, "depot");
-  assert.equal(d.units[0].reward, "heart");
-  assert(d.units[0].hp > 1);
+  const rewards = [];
+  for (let tick = 1; tick < UNION_STATION_TICK; tick++) {
+    stepDenver(d, pilot, 520, 480, tick);
+    for (const u of d.units) {
+      if (u.kind !== "depot" || u.age !== 1) continue;
+      assert(u.hp > 1);
+      rewards.push(u.reward);
+    }
+  }
+  assert.deepEqual(rewards, ["points", "heart", "points", "heart"]);
+});
+
+test("street waves stop at Union Station while Krampus's escorts keep moving", () => {
+  const d = createDenver();
+  spawnReindeer(d, 520, 480);
+  const guards = [...d.units];
+  for (let tick = UNION_STATION_TICK; tick <= 90 * 60; tick++) {
+    const volley = stepDenver(d, pilot, 520, 480, tick);
+    assert.equal(volley.bombs.length, 0);
+    assert(d.units.every(u => guards.includes(u)));
+  }
+  assert.equal(d.units.length, 0);
 });
 
 test("rooftop batteries stay separated even if the pilot leaves every building standing", () => {

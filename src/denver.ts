@@ -1,6 +1,9 @@
 import type { GiftKind } from "./gifts";
 import { rememberPosition } from "./motion";
 
+// The sixth block is centered halfway through its 15-second chapter.
+export const UNION_STATION_TICK = 5.5 * 15 * 60;
+
 type Point = { x: number; y: number };
 type Shot = Point & { dx: number; dy: number };
 type Bomb = Shot & { kind: "red" | "split" | "homing" | "ice" | "mortar" | "present" };
@@ -80,12 +83,16 @@ const ornaments = new Map<number, Bomb["kind"]>([
   [2, "red"], [5, "red"], [10, "red"], [11, "red"], [16, "red"],
   [19, "split"], [26, "red"], [30, "split"], [39, "red"], [40, "red"],
   [47, "split"], [52, "ice"], [57, "ice"], [63, "homing"], [68, "red"],
-  [69, "split"], [74, "homing"], [77, "ice"], [81, "split"], [84, "red"],
+  [69, "split"], [74, "homing"], [77, "ice"], [81, "split"],
 ]);
 
-const cargo = new Map<number, DenverUnit["reward"]>([
+const cargo = new Map<number, GiftKind>([
   [4, "gold"], [12, "spread"], [22, "gold"], [34, "spread"], [46, "gold"],
-  [56, "spread"], [64, "gold"], [73, "spread"], [82, "gold"],
+  [56, "spread"], [64, "gold"], [73, "spread"], [78, "gold"],
+]);
+
+const depots = new Map<number, GiftKind>([
+  [7, "points"], [29, "heart"], [40, "points"], [62, "heart"],
 ]);
 
 // Krampus's escort dives in from both sides of the sleigh. It carries
@@ -96,9 +103,8 @@ export function spawnReindeer(d: Denver, w: number, h: number) {
 }
 
 function spawnWave(d: Denver, w: number, h: number, tick: number) {
-  if ([7, 29, 40, 62, 85].includes(tick / 60)) {
-    add(d, "depot", w + 38, 0.76, h).reward = "heart";
-  }
+  const supply = depots.get(tick / 60);
+  if (supply) add(d, "depot", w + 38, 0.76, h).reward = supply;
   if ([25, 41, 58.5, 74.5].includes(tick / 60)) {
     // The low, exposed generator enters first. Both shielded guns sit
     // above it so a horizontal shot can always reach the power source.
@@ -118,7 +124,7 @@ function spawnWave(d: Denver, w: number, h: number, tick: number) {
   const reward = cargo.get(tick / 60);
   if (reward) add(d, "reindeer", w + 46, tick % 180 ? 0.48 : 0.54, h).reward = reward;
   if ([15, 28, 49, 65, 78].includes(tick / 60)) add(d, "sleigh", w + 60, 0.26, h);
-  if ([1, 8, 14, 24, 35, 48, 60, 71, 79, 83].includes(tick / 60)) {
+  if ([1, 8, 14, 24, 35, 48, 60, 71, 79].includes(tick / 60)) {
     const lane = tick % 120 === 0 ? 0.58 : 0.4;
     add(d, "bat", w + 32, lane, h);
     add(d, "bat", w + 106, lane - 0.12, h);
@@ -166,12 +172,14 @@ function battery(u: DenverUnit, player: Point, last: Point, w: number, h: number
 
 export function stepDenver(d: Denver, player: Point, w: number, h: number, tick: number): Volley {
   const volley: Volley = { shots: [], bombs: [] };
-  spawnWave(d, w, h, tick);
-  const kind = ornaments.get(tick / 60);
-  if (kind) {
-    const start = { x: w + 18, y: h * (Math.floor(tick / 120) % 2 ? 0.4 : 0.61) };
-    const { dx, dy } = direction(start, player);
-    volley.bombs.push({ ...start, dx: dx * 3, dy: dy * 3, kind });
+  if (tick < UNION_STATION_TICK) {
+    spawnWave(d, w, h, tick);
+    const kind = ornaments.get(tick / 60);
+    if (kind) {
+      const start = { x: w + 18, y: h * (Math.floor(tick / 120) % 2 ? 0.4 : 0.61) };
+      const { dx, dy } = direction(start, player);
+      volley.bombs.push({ ...start, dx: dx * 3, dy: dy * 3, kind });
+    }
   }
   for (const u of d.units) {
     if (u.hp <= 0) continue;

@@ -387,7 +387,7 @@ function pauseGame() {
       : sim.sector === 6
       ? "<p>Shatter linked crystals to clear shots and destroy nearby enemies. The surviving Sentinel inherits its twin’s weapon.</p>"
       : sim.sector === 3
-      ? "<p>Shoot incoming bombs to hit nearby enemies. Gold gifts refill your bomb or add a 15s spare. Green gifts give 10s of spread fire.</p>"
+      ? "<p>Shoot incoming bombs to hit nearby enemies. Fly into gifts to unwrap them.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
     <p class="keys">${!downhill && (sim.sector !== 4 || sim.train.detached) ? "WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>" : ""}M · Effects &nbsp; N · Music</p>
     <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
@@ -751,7 +751,7 @@ function renderGame() {
   if (sector === 6) drawShards(ctx, sim.aspen.bursts);
   drawBlastRings(ctx);
   drawHealthDrop(ctx, sim);
-  if (sim.gifts.length) drawGifts(ctx, sim.gifts, CANVAS_W);
+  if (sim.gifts.length) drawGifts(ctx, sim.gifts);
   drawEnemyShots(ctx);
 
   ctx.restore();
