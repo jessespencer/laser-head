@@ -241,26 +241,13 @@ function pose(c: Context, kind: string, step: number, charging: boolean) {
         for (let y = 0; y < 4; y++) box("y", x + 3 - y, 5 + y, 4, 1);
       }
       break;
-    case "wave":
-      box("d", -24, 9, 48, 3);
-      for (let i = 0; i < 6; i++) {
-        const x = -20 + i * 8;
-        const top = (step + i) % 2 ? 2 : 0;
-        for (let y = top; y < 11; y++) {
-          const r = Math.min(4, 1 + Math.floor((y - top) / 2));
-          box("u", x - r, y, 2 * r, 1);
-          box("c", x - r, y, r, 1);
-          box(y < 5 ? "w" : "b", x - r, y, 1, 1);
-        }
-      }
-      break;
   }
 }
 
 const heights: Record<string, number> = {
   skier: 32, turret: 26, bolt: 16,
   snowboarder: 27, snowman: 23, patrol: 24, goblin: 25, snowcat: 22, goat: 22,
-  snowball: 12, dynamite: 15, wall: 12, wave: 12,
+  snowball: 12, dynamite: 15, wall: 12,
 };
 const cache = new Map<string, HTMLCanvasElement>();
 
@@ -276,8 +263,7 @@ function sprite(kind: string, step: number, hit: boolean, height: number, chargi
   pose(c, kind, step, charging);
   if (hit) {
     c.globalCompositeOperation = "source-atop";
-    // Repeated laser hits should leave the ice silhouettes readable.
-    c.fillStyle = kind === "wave" ? "#fff9d946" : "#fff9d9bf";
+    c.fillStyle = "#fff9d9bf";
     c.fillRect(-26, 0, 52, height);
   }
   // Draw the outline from an unmodified copy to avoid growing it on each side.
