@@ -1,4 +1,6 @@
-import { bound, BRAKE, CRUISE, TUCK, EXPERT_BOOST, SECTION, SIGHT, type Gate, type Ski } from "./ski-route";
+import {
+  bound, BRAKE, CRUISE, TUCK, EXPERT_BOOST, SECTION, SIGHT, forks, slopeAt, trailCenter, type Gate, type Ski,
+} from "./ski-route";
 
 // The trail is measured in distance, so braking buys time to choose a line.
 // Gates use lane half-widths, independent of viewport size.
@@ -23,12 +25,38 @@ export function buildCourse() {
   tree(790, 0.26);
   coins(774, -0.42);
   ramp(975, -0.28);
-  for (const fork of [1150, 3120]) add("fork", fork, 0, 1);
-  tree(1380, 0.84);
-  tree(1440, 0.45);
-  tree(1650, -0.2);
-  coins(1640, 0.5);
-  ramp(1840, 0.38);
+  // Both paths exist before the signs come into view. Scenic sweeps
+  // through a pair of jumps. Expert weaves between trees and moguls.
+  for (const [index, start] of forks.entries()) {
+    add("fork", start, 0, 1);
+    const bend = index ? -1 : 1;
+    for (const side of [-1, 1]) {
+      for (const d of [45, 100, 155, 210]) {
+        add("star", start + d, trailCenter(start + d, side > 0), 0.23);
+      }
+    }
+    for (const [i, d] of [260, 460, 660].entries()) {
+      const at = start + d;
+      const turn = (i % 2 ? -1 : 1) * bend;
+      const scenic = trailCenter(at, false);
+      const expert = trailCenter(at, true);
+      tree(at, scenic + turn * 0.72);
+      if (i === 1) coins(at, scenic - turn * 0.38);
+      else ramp(at, scenic - turn * 0.34);
+      tree(at, expert - turn * 0.35);
+      tree(at + 38, trailCenter(at + 38, true) - turn * 0.76);
+      coins(at, expert + turn * 0.46, 2);
+      if (i < 2) add("mogul", at + 85, trailCenter(at + 85, true) + turn * 0.6, 0.22);
+    }
+    for (const d of [740, 785, 830]) {
+      for (const side of [-1, 1]) add("star", start + d, trailCenter(start + d, side > 0), 0.2);
+    }
+  }
+  // Optional wide lines across the open bowls.
+  coins(510, -1.19, 2);
+  ramp(765, 1.19);
+  coins(2130, 1.23);
+  ramp(2420, -1.22);
   for (let i = 0; i < 5; i++) add("mogul", 2060 + 95 * i, i % 2 ? 0.52 : -0.22, 0.25);
   tree(2370, 0.83);
   tree(2580, 0.28);
@@ -36,14 +64,6 @@ export function buildCourse() {
   tree(2750, -0.6);
   tree(2750, 0.65);
   ramp(2900, 0);
-  for (let i = 0; i < 5; i++) {
-    const lane = i % 2 ? 0.39 : -0.39;
-    const at = 3360 + i * 135;
-    tree(at, -lane);
-    tree(at, -lane * 2.3);
-    if (i % 2) add("mogul", at, lane, 0.21);
-    else coins(at, lane, 2);
-  }
   for (let i = 0; i < 5; i++) {
     const at = 4100 + i * 235,
       lane = [0, -0.53, 0.5, -0.42, 0][i];
@@ -77,15 +97,21 @@ export function skiMotion(s: Ski, steer: number, throttle: number) {
   if (s.stumble) s.stumble--;
   s.speed += (target - s.speed) * 0.11;
   // Edge into the snow on release or reversal. Keep the longer airborne drift.
-  const turning = s.air ? 0.024 : 0.03;
+  const turning = s.stage === 4 ? 0.03 : 0.039;
   const edging = !steer || steer * s.vx < 0;
-  const response = s.air ? 0.105 : edging ? 0.36 : 0.22;
-  s.vx += (steer * turning - s.vx) * response;
-  s.x = bound(s.x + s.vx);
-  if (Math.abs(s.x) === 1) s.vx = 0;
+  const response = s.air ? 0.105 : edging ? 0.4 : 0.22;
+  s.vx += (steer * (s.air ? turning * 0.8 : turning) - s.vx) * response;
   s.distance += s.speed * (s.hard ? EXPERT_BOOST : 1);
   s.stage = Math.min(4, Math.floor(s.distance / SECTION));
-  if (s.distance >= s.forkEnd) s.hard = false;
+  const { inner, outer } = slopeAt(s.distance);
+  // Once the tips pass the trees, even a fast reversal can't skip across
+  // the narrow end of the island. Release the inside edge at the merge.
+  const next = s.x + s.vx;
+  const right = (s.x || next) > 0;
+  s.hard = inner > 0 && right;
+  s.x = !inner ? bound(next, -outer, outer)
+    : right ? bound(next, inner, outer) : bound(next, -outer, -inner);
+  if (s.x !== next) s.vx = 0;
   advanceJump(s);
   // Commit to a full rotation by leaning during the first half of the jump.
   if (s.air > 0.48 * s.airTime && Math.abs(steer) > 0.35 && !s.spin) s.spin = Math.sign(steer) * s.air;
@@ -93,18 +119,6 @@ export function skiMotion(s: Ski, steer: number, throttle: number) {
   s.spin = 0;
   s.tricks++;
   return true;
-}
-
-export function chooseLine(s: Ski, at: number) {
-  s.forkEnd = at + 860;
-  s.hard = s.x > 0;
-  if (!s.hard) return;
-  // The chute is faster, with a bonus line between extra trees.
-  for (const [i, x] of [0.61, -0.56, 0.48].entries()) {
-    const d = at + 120 + 250 * i;
-    s.gates.push({ kind: "tree", at: d, x: -x, width: 0.17 }, { kind: "star", at: d, x, width: 0.23 });
-  }
-  s.gates.sort((a, b) => a.at - b.at);
 }
 
 export function visibleGates(s: Ski) {

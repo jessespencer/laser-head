@@ -47,11 +47,11 @@ function paint(c: Context, step: number, attack: YetiAttack) {
   c.translate(0, drop);
   flanks(side => {
     // Furry shoulder, long swinging forearm and a heavy fist.
-    const raise = crash || rage || (attack === "throw" && side === 1);
+    const raise = crash || rage || attack === "throw";
     c.save();
-    c.translate(17, 25);
+    c.translate(attack === "throw" ? 10 : 17, 25);
     if (raise) c.scale(1, -1);
-    const reach = raise ? -2 : swing * side * 3;
+    const reach = attack === "throw" ? 5 : raise ? -2 : swing * side * 3;
     box(shadow, -5, -5, 14, 16);
     box(blue, -5, -6, 12, 14);
     box(shadow, 5, 0, 9, 17 + reach);

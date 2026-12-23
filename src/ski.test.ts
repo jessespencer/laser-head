@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSim, startNextLevel, stepSim, BOMB_CAPACITY } from "./sim.ts";
-import { CRUISE, PURSUIT, project } from "./ski-route.ts";
+import { CRUISE, PURSUIT, forks, project } from "./ski-route.ts";
 import { launch } from "./ski-raiders.ts";
 
 const start = () => createSim({} as HTMLImageElement, 5);
@@ -10,7 +10,7 @@ test("skiing respects pause and spends a snowbomb only once", () => {
   const sim = start();
   sim.state.paused = true;
   const action = { ...input("w"), bombRequested: true };
-  launch(sim.ski, "log", 0, 54);
+  launch(sim.ski, "snowball", 0, 54);
   stepSim(sim, action);
   assert.equal(sim.ski.frame, 0);
   sim.state.paused = false;
@@ -21,6 +21,25 @@ test("skiing respects pause and spends a snowbomb only once", () => {
   stepSim(sim, action);
   assert.equal(sim.ski.bomb, 34);
 });
+test("following either star line leads to a Scenic jump or double points on Expert", () => {
+  for (const fork of forks) {
+    for (const side of [-1, 1]) {
+      const sim = start(), s = sim.ski;
+      s.distance = fork - 20;
+      s.nextSpawn = PURSUIT; // Isolate gate rewards from combat.
+      while (s.distance < fork + 270 && s.frame < 240) {
+        const gate = s.gates.find(g => g.x * side > 0 && (g.kind === "star" || g.kind === "ramp"));
+        const dx = (gate?.x ?? side * 0.8) - (s.x + s.vx * 1.6);
+        stepSim(sim, Math.abs(dx) < 0.02 ? input() : input(dx > 0 ? "d" : "a"));
+      }
+      assert.equal(s.hard, side > 0);
+      assert.ok(s.stars >= 4);
+      assert.equal(sim.state.score, s.stars * (side > 0 ? 500 : 250));
+      assert.equal(s.air > 0, side < 0);
+    }
+  }
+});
+
 test("a ramp leaves time to clear a rolling obstacle and lands with a single impact", () => {
   const sim = start(), s = sim.ski;
   s.distance = 384;

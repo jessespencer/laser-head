@@ -8,7 +8,7 @@ import { drawSkiEnemy } from "./ski-enemies-view";
 import { drawYeti } from "./ski-yeti-view";
 import { turretCharging } from "./ski-raiders";
 import { visibleGates } from "./ski-course";
-import { BOSS_HEALTH, PURSUIT, YETI_Z, project, trails, type Ski, type SkiUnit } from "./ski-route";
+import { BOSS_HEALTH, PURSUIT, YETI_Z, onTrail, project, slopeAt, trails, type Ski, type SkiUnit } from "./ski-route";
 import { drawBlastRings, drawParticles } from "./effects";
 import { rect, glow, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
@@ -43,6 +43,17 @@ function warning(c: Context, s: Ski, u: SkiUnit) {
   c.restore();
 }
 
+const yetiSize = () => Math.min(W * 0.245, H * 0.24);
+
+// Start overhead between the raised paws and meet the shadow at the skier.
+function yetiSnowball(c: Context, p: ReturnType<typeof project>, frame: number, progress: number) {
+  const size = yetiSize();
+  const h = Math.min(size * 0.48, p.half * 0.27) * (1 + progress * 0.12);
+  const lift = size * 0.57 * (1 - progress * progress);
+  if (progress > 0) rect(c, "#294c8b66", p.x - h * 0.4, p.y, h * 0.8, h * 0.12);
+  drawSkiEnemy(c, "snowball", p.x, p.y - lift + h / 2, h, frame, false, 1);
+}
+
 function actor(c: Context, s: Ski, u: SkiUnit) {
   const p = project(s, u.x, u.z);
   let h = Math.min(W * 0.108, H * 0.108, 128);
@@ -72,10 +83,8 @@ function actor(c: Context, s: Ski, u: SkiUnit) {
       h = p.half * 0.2;
       break;
     case "snowball":
+      if (s.stage === 4) return yetiSnowball(c, p, frame, 1 - Math.max(0, u.z) / YETI_Z);
       h *= 0.34 + Math.min(1, u.age / 68) * 0.26;
-      break;
-    case "log":
-      h = p.half * 0.114;
       break;
     case "dynamite":
       h *= 0.65;
@@ -98,10 +107,12 @@ function actor(c: Context, s: Ski, u: SkiUnit) {
 function pursuit(c: Context, s: Ski) {
   if (s.finish > 110) return;
   const p = project(s, s.bossX, YETI_Z + s.finish * 0.35);
-  const size = Math.min(W * 0.245, H * 0.24);
+  const size = yetiSize();
   const floor = p.y + size * 0.5;
   rect(c, "#4070a972", p.x - size * 0.4, floor - 4, size * 0.82, 10);
-  drawYeti(c, p.x, floor, size, reducedMotion.matches ? 0 : s.frame, !!s.bossHit, s.attack);
+  const frame = reducedMotion.matches ? 0 : s.frame;
+  drawYeti(c, p.x, floor, size, frame, !!s.bossHit, s.attack);
+  if (s.attack === "throw") yetiSnowball(c, p, frame, 0);
   if (!s.bossHp) finishLine(c, s.finish, p.y + size * 0.28);
 }
 
@@ -180,7 +191,8 @@ function hud(c: Context, sim: Sim) {
   drawHUD(c, sim);
   const mid = W / 2,
     size = W < 800 ? 12 : 14;
-  const title = s.finish ? "FINISHED" : !s.bossHp ? "FINAL JUMP" : s.hard ? "EXPERT CUT" : trails[s.stage];
+  const route = s.hard ? "EXPERT 2X" : slopeAt(s.distance).inner ? "SCENIC" : trails[s.stage];
+  const title = s.finish ? "FINISHED" : !s.bossHp ? "FINAL JUMP" : route;
   const color = s.finish ? gold : s.stage === 4 ? red : s.hard ? gold : ice;
   board(c, title, mid, 86, size, color);
   board(c, Math.round(s.speed * 42) + " MPH", 62, 86, 12, gold, 112);
@@ -201,21 +213,17 @@ function hud(c: Context, sim: Sim) {
     return;
   }
   let hint = s.notice ? s.message : "";
-  const next = s.gates.find((g) => g.at - s.distance < 178 && (g.kind === "ramp" || g.kind === "fork"));
+  const next = s.gates.find(g => g.at - s.distance < 210 &&
+    (g.kind === "fork" || (g.kind === "ramp" && onTrail(s, g))));
   if (s.stage === 4) {
     if (s.finish) hint = "";
     else if (!s.bossHp) hint = s.air ? "CENTER + FIRE!" : "FINAL JUMP   GET CENTERED";
-    else
-      hint =
-        s.attack === "rage"
-          ? "AVALANCHE!"
-          : s.attack === "stomp"
-            ? "STOMP!   DODGE THE ICE"
-            : s.attack === "throw"
-              ? "WATCH THE LOG!"
-              : "LINE UP AND FIRE";
-  } else if (s.air) hint = s.spin ? "360 SPIN" : "LEAN TO SPIN";
-  else if (next?.kind === "fork") hint = s.x > 0 ? "EXPERT   DOUBLE POINTS" : "SCENIC   RIGHT FOR EXPERT";
+    else if (s.attack === "rage") hint = "AVALANCHE!";
+    else if (s.attack === "stomp" || s.units.some(u => u.kind === "wave" && u.z > 0)) hint = "DODGE THE ICE!";
+    else if (s.attack === "throw" || s.units.some(u => u.kind === "snowball" && u.z > 0)) hint = "SHOOT OR DODGE SNOWBALLS!";
+    else hint = "LINE UP AND FIRE";
+  } else if (next?.kind === "fork") hint = "< SCENIC    EXPERT 2X >";
+  else if (s.air) hint = s.spin ? "360 SPIN" : "LEAN TO SPIN";
   else if (next && !hint) hint = "HIT THE RAMP";
   else if (s.frame < 154) hint = touch.matches ? "DRAG TO CARVE + FIRE" : "A/D CARVE    S TUCK    W BRAKE";
   else if (s.frame < 280) hint = touch.matches ? "DOWN TO TUCK   UP TO BRAKE" : "SPACE FIRE    X SNOWBOMB";

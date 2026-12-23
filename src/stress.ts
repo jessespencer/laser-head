@@ -1,3 +1,4 @@
+import { onTrail } from "./ski-route";
 import { PHANTOM_CYCLE, railDistance, bossPart } from "./train";
 import { particleCount } from "./effects";
 import { summarize, type Summary } from "./frame-stats";
@@ -136,7 +137,8 @@ function skiPilot(sim: Sim, input: SimInput) {
   const keys = input.keys;
   keys.clear();
   keys.add(" ");
-  const gate = s.gates.find(g => g.kind === "fork" || g.kind === "star" || g.kind === "ramp");
+  const gate = s.gates.find(g => g.kind === "fork" ||
+    ((g.kind === "star" || g.kind === "ramp") && onTrail(s, g)));
   let goal = 0;
   if (s.stage === 4) goal = s.bossX;
   else if (gate) {
@@ -263,7 +265,7 @@ function sample(hash: number, sim: Sim): number {
   return hash;
 }
 
-const skiProjectiles = new Set(["log", "wave", "snowball", "dynamite", "wall", "bolt"]);
+const skiProjectiles = new Set(["wave", "snowball", "dynamite", "wall", "bolt"]);
 
 export function runScene(options: SceneOptions): SceneResult {
   const { scene, seed, ticks, width = 1280, height = 720, immortal = scene === "swarm" } = options;
