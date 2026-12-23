@@ -1,3 +1,4 @@
+import { aspenLocation } from "./aspen-chapters-view";
 import { drawHeart } from "./ordnance-view";
 import { CANVAS_W, COMBO_WINDOW } from "./types";
 import { BOMB_CAPACITY, MAX_HEARTS, SPREAD_TICKS, type Sim } from "./sim";
@@ -38,7 +39,8 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
         ? "BOSS"
         : sector === 1
           ? "FLATIRONS - WAVE " + String(sim.waveNumber || 1).padStart(2, "0")
-          : sector === 2 ? "DOWNTOWN BOULDER" : sector === 3 ? "DENVER" : sector === 4 ? "SKI TRAIN" : "WINTER PARK",
+          : sector === 2 ? "DOWNTOWN BOULDER" : sector === 3 ? "DENVER" : sector === 4 ? "SKI TRAIN"
+          : sector === 6 ? aspenLocation(sectorFrame) : "WINTER PARK",
       mid,
       46,
       "#ccc1eb",
