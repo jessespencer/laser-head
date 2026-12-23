@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSim, stepSim, FINALE_TICKS } from "./sim.ts";
-import { APPROACH_TICKS, LAKE_DEADLINE, SENTINEL_TICK } from "./aspen.ts";
+import { APPROACH_TICKS, DESCENT_TICKS, LAKE_DEADLINE, SENTINEL_TICK } from "./aspen.ts";
 import { LAST_SPAWN } from "./aspen-waves.ts";
 import { getLasers, getUltraLasers, spawnLaser } from "./laser.ts";
 import { enemyShotCount, spawnEnemyShot } from "./enemy-shots.ts";
@@ -52,7 +52,7 @@ test("a bomb can trigger a crystal chain and cannot hit a twin twice", () => {
   assert.equal(red.hp, red.maxHp - 12);
 });
 
-test("clearing the final hunter starts a playable, enemy-free approach before the twins enter", () => {
+test("clearing the hunter starts a quiet descent, then one shootable wave before the twins", () => {
   const s = flight();
   s.sectorFrame = LAST_SPAWN - 2;
   stepSim(s, input());
@@ -68,13 +68,27 @@ test("clearing the final hunter starts a playable, enemy-free approach before th
   assert.equal(s.state.lives, 8);
   assert.equal(enemyShotCount(), 0);
   assert.equal(s.aspen.lakeAt, LAST_SPAWN + 1);
-  for (let i = 1; i < APPROACH_TICKS; i++) {
+  for (let i = 1; i < DESCENT_TICKS; i++) {
     stepSim(s, input());
     assert.equal(s.aspen.units.length, 0);
     assert.equal(s.aspen.crystals.length, 0);
     assert.equal(enemyShotCount(), 0);
     assert.equal(s.aspen.twins, null);
   }
+  const wave: string[] = [];
+  for (let i = DESCENT_TICKS; i < APPROACH_TICKS; i++) {
+    stepSim(s, input());
+    assert.equal(s.aspen.twins, null);
+    for (const u of s.aspen.units) {
+      if (u.age === 1) wave.push(u.kind);
+      if (u.age === 45) {
+        for (let shot = 0; shot < u.hp; shot++) spawnLaser(u.x - 25, u.y);
+      }
+    }
+  }
+  assert.deepEqual(wave, ["scout", "scout", "drone", "drone", "scout", "scout"]);
+  assert.equal(s.state.kills, wave.length);
+  assert.equal(s.aspen.units.length, 0);
   stepSim(s, input());
   assert.equal(s.aspen.twins?.age, 1);
   for (let i = 0; i < 23; i++) stepSim(s, input());
@@ -102,6 +116,7 @@ test("a lingering hunter and its shots clear before the lake even at the deadlin
   assert.equal(s.aspen.twins, null);
   for (let i = 0; i < APPROACH_TICKS; i++) stepSim(s, input());
   assert.equal(s.sectorFrame, SENTINEL_TICK);
+  assert.equal(s.aspen.units.length, 0);
   assert.equal(s.aspen.twins?.age, 1);
 });
 

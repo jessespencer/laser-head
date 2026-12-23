@@ -1,4 +1,4 @@
-import { APPROACH_TICKS } from "./aspen";
+import { DESCENT_TICKS } from "./aspen";
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
 import { reducedMotion } from "./flatirons-view";
 import type { Sim } from "./sim";
@@ -30,9 +30,9 @@ export function drawAspenChapters(c: CanvasRenderingContext2D, sim: Sim) {
     c.font = "15px Circuit, monospace";
     c.fillStyle = "#91f8ff";
     c.fillText("FLIGHT TO MAROON BELLS", mid, y + 25, W - 35);
-  } else if (t >= field.lakeAt && t < field.lakeAt + APPROACH_TICKS) {
+  } else if (t >= field.lakeAt && t < field.lakeAt + DESCENT_TICKS) {
     const age = t - field.lakeAt;
-    c.globalAlpha = Math.min(1, age / 35, (APPROACH_TICKS - age) / 35);
+    c.globalAlpha = Math.min(1, age / 35, (DESCENT_TICKS - age) / 35);
     c.fillStyle = "#fff5e7";
     c.shadowColor = "#060822";
     c.shadowBlur = 6;
