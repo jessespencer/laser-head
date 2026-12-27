@@ -1,5 +1,5 @@
 import { rect, glow, type Context } from "./denver-sky-view";
-import { scale, track, railDistance, gapWidth, TUNNEL, smashable, duckUnder, smashSpeed, type Hazard, type Train } from "./train";
+import { scale, track, railDistance, gapWidth, TUNNEL, smashable, duckUnder, smashSpeed, holdJump, type Hazard, type Train } from "./train";
 import { drawRaider } from "./train-sprites-view";
 import { spriteFor } from "./enemies-view";
 import { reducedMotion } from "./flatirons-view";
@@ -27,7 +27,7 @@ function signal(c: Context, h: Hazard, armed: boolean, speed: number) {
   const color = duck ? red : fast ? "#71ffc0" : gold;
   const bomb = k === "waterfall" && speed < smashSpeed(k) && armed;
   const word = bomb ? "BOMB" : duck ? "DUCK" : k === "ice" ? "ICE"
-    : k === "leap" ? "HOLD" : fast ? "FAST" : "JUMP";
+    : holdJump(k, speed) ? "HOLD" : fast ? "FAST" : "TAP";
   rect(c, ink, -4, -133, 8, 132);
   rect(c, "#95624b", -2, -130, 4, 128);
   for (let i = 0; i < 4; i++) rect(c, color, -4, -12 - i * 16, 8, 6);
@@ -112,8 +112,16 @@ function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
   if (h.broken || x < (k === "ice" ? -405 : -200) * s || x > W + 230 * s) return;
   const span = gapWidth(k),
     at = track(t, x);
-  const sign = x - (span ? Math.max(span / 2 + 50, t.speed * (k === "leap" ? 29 : 23)) : 118) * s;
+  const sign = x - (span ? Math.max(span / 2 + 30, t.speed * (k === "leap" ? 29 : 24)) : 118) * s;
   if (d > 10 && !h.cleared) {
+    // A moving takeoff board compensates for speed changes on the approach.
+    if (span) {
+      for (let i = -3; i <= 3; i++) {
+        const px = sign + i * 9 * s;
+        rect(c, ink, px, track(t, px) - 5 * s, 9 * s, 10 * s);
+        rect(c, gold, px, track(t, px) - 3 * s, 5 * s, 6 * s);
+      }
+    }
     c.save();
     c.translate(sign, track(t, sign));
     c.scale(s, s);
@@ -135,11 +143,11 @@ function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
       c.restore();
     }
     if (k === "bridge") {
-      for (let j = 0; j < 8; j++) {
-        const drop = Math.max(0, 132 - d - j * 9);
-        const y = (track(t, x + (-46 + j * 12) * s) - at) / s + drop * drop * 0.012;
-        rect(c, "#79536a", -46 + j * 12, y, 11, 14);
-        rect(c, snow, -46 + j * 12, y, 11, 3);
+      for (let dx = -span / 2; dx < span / 2; dx += 12) {
+        const drop = Math.max(0, 118 - d - dx);
+        const y = (track(t, x + dx * s) - at) / s + drop * drop * 0.012;
+        rect(c, "#79536a", dx, y, 11, 14);
+        rect(c, snow, dx, y, 11, 3);
       }
     }
   } else if (k === "waterfall") {
@@ -219,7 +227,12 @@ export function drawRaiders(c: Context, t: Train, f: number, armed = false) {
     if (u.kind === "scout" || u.kind === "drone") {
       const active = !reducedMotion.matches && Math.floor(f / (u.kind === "drone" ? 9 : 5)) % 2 === 0;
       const sheet = spriteFor(u.kind, active, false, u.hit ? "#fff" : "");
+      if (u.charge) {
+        glow(c, "#ff543edb", -17, 0, 14 + 22 * u.charge);
+        for (let i = 0; i < 6; i++) rect(c, gold, -35 - i * 13, -1, 7, 3);
+      }
       c.drawImage(sheet, -sheet.width / 2, -sheet.height / 2);
+      if (u.charge) disc(c, snow, -17, 0, 2 + Math.ceil(4 * u.charge));
       c.restore();
       continue;
     }

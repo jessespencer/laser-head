@@ -31,8 +31,8 @@ function attacks(hp: number) {
 }
 
 test("the Yeti only throws snowballs and adds a quick follow-up and a wider spread at low health", () => {
-  assert.deepEqual(attacks(BOSS_HEALTH), [70, 245, 310, 310]);
-  assert.deepEqual(attacks(10), [70, 102, 245, 310, 310, 310]);
+  assert.deepEqual(attacks(BOSS_HEALTH), [70, 160, 160, 245, 310, 310]);
+  assert.deepEqual(attacks(10), [70, 102, 160, 160, 160, 245, 310, 310, 310]);
   assert.deepEqual(attacks(0), []);
 });
 

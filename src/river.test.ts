@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSim, stepSim, startNextLevel, bombReady, BOMB_CAPACITY, FINALE_TICKS, MAX_HEARTS } from "./sim.ts";
-import { createRiver, DAM, TROUT, parts, unit, riverPoint, submerged, encounter } from "./river-route.ts";
+import {
+  createRiver, RIFTMAW, TROUT, BOSS_Z, LOCK_TICKS, parts, unit, riverPoint, submerged, eyeOpen,
+} from "./river-route.ts";
 import { setCanvasSize } from "./types.ts";
 
 const start = () => createSim({} as HTMLImageElement, 7);
@@ -66,6 +68,36 @@ test("falls and standing waves launch the raft over rocks and leave it vulnerabl
   }
 });
 
+test("overlapping raider hulls ram once, including sideswipes after crossing the raft centre", () => {
+  for (const [w, h] of [[1280, 720], [520, 1126]]) {
+    setCanvasSize(w, h);
+    for (const kind of ["kayak", "ski", "pirate"] as const) {
+      const sim = start(), r = sim.river;
+      const raider = unit(kind, kind === "pirate" ? 0.18 : 0.1, -1);
+      r.units.push(raider);
+      stepSim(sim, input());
+      assert.equal(sim.state.lives, MAX_HEARTS - 1);
+      assert.ok(!r.units.includes(raider) && r.splash && r.vx < 0 && sim.damageImmunity);
+      assert.match(r.message, /RAMMED/);
+      r.units.push(unit(kind, 0, 1));
+      stepSim(sim, input());
+      assert.equal(sim.state.lives, MAX_HEARTS - 1);
+    }
+  }
+});
+
+test("an airborne raft clears a pirate and a paddle graze misses the hull", () => {
+  setCanvasSize(1280, 720);
+  const sim = start(), r = sim.river;
+  r.units.push(unit("pirate", 0.25, 1));
+  stepSim(sim, input());
+  assert.equal(sim.state.lives, MAX_HEARTS);
+  r.air = r.airtime = 50;
+  r.units.push(unit("pirate", 0, 1));
+  for (let i = 0; i < 51; i++) stepSim(sim, input());
+  assert.equal(sim.state.lives, MAX_HEARTS);
+});
+
 test("Troutzilla follows the last fish without waiting for the raft to cross empty water", () => {
   const sim = start(), r = sim.river = createRiver(1849);
   stepSim(sim, input());
@@ -102,20 +134,74 @@ test("Troutzilla must surface before the raft can damage it", () => {
   for (let i = 0; i < 65; i++) stepSim(sim, { ...input(), target: riverPoint(r.boss!.x, 0) });
   assert.ok(r.boss!.hp[0] < hp);
 });
-test("a broken cannon stays silent and a water blast cannot skip the final shot", () => {
-  const sim = start(),
-    r = (sim.river = createRiver(DAM));
-  r.boss!.hp[0] = 0;
-  for (let i = 0; i < 80; i++) stepSim(sim, input());
-  assert.equal(r.units.filter((u) => u.kind === "shot").length, 1);
-  r.boss = encounter("engine");
-  r.boss.hp[0] = 1;
+
+test("Troutzilla's hurt box fits its smaller silhouette in both orientations", () => {
+  for (const [w, h] of [[1280, 720], [520, 1126]]) {
+    setCanvasSize(w, h);
+    const sim = start(), r = (sim.river = createRiver(TROUT)), b = r.boss!;
+    b.age = 75;
+    stepSim(sim, input());
+    const hp = b.hp[0];
+    r.shots.push({ x: b.x + 0.28, z: BOSS_Z - 1, vx: 0 });
+    stepSim(sim, input());
+    assert.equal(b.hp[0], hp);
+    r.shots.push({ x: b.x - 0.15, z: BOSS_Z - 1, vx: 0 });
+    stepSim(sim, input());
+    assert.equal(b.hp[0], hp - 1);
+  }
+});
+
+test("Riftmaw's fins shield the eye, break independently and preserve the same boss and attack clock", () => {
+  const sim = start(), r = (sim.river = createRiver(RIFTMAW)), b = r.boss!;
+  const eye = b.hp[2];
+  r.shots.push({ x: b.x, z: BOSS_Z - 1, vx: 0 });
   stepSim(sim, { ...input(), bombRequested: true });
-  assert.equal(r.boss.hp[0], 1);
+  assert.equal(b.hp[2], eye);
+  b.hp[0] = 1;
+  b.hp[1] = 1;
+  for (let i = 0; i < 2; i++) {
+    const age = b.age;
+    r.shots.push({ x: parts(b)[i].x, z: BOSS_Z - 1, vx: 0 });
+    stepSim(sim, input());
+    assert.equal(r.boss, b);
+    assert.equal(b.age, age + 1);
+    assert.equal(b.hp[i], 0);
+    assert.equal(eyeOpen(b), i === 1);
+  }
+  b.hp[2] = 1;
+  sim.bombCharge = BOMB_CAPACITY;
+  r.bomb = 0;
+  stepSim(sim, { ...input(), bombRequested: true });
+  assert.equal(b.hp[2], 1);
   assert.ok(!sim.stageCleared);
 });
 
-test("a normal run beats Troutzilla, destroys all four gunboat phases and lands the final waterfall", () => {
+test("plasma follows the locked lane, broken fins stop firing and the exposed eye adds a fan and wake", () => {
+  const sim = start(), r = (sim.river = createRiver(RIFTMAW)), b = r.boss!;
+  b.hp[0] = 0;
+  const wait = b.untilShot - LOCK_TICKS;
+  for (let i = 0; i < wait; i++) stepSim(sim, input());
+  const locked = b.target;
+  for (let i = 0; i < LOCK_TICKS; i++) stepSim(sim, input("d"));
+  assert.notEqual(r.x, locked);
+  assert.deepEqual(r.units.map(u => u.kind), ["plasma"]);
+  const shot = r.units[0];
+  assert.ok(Math.abs(shot.x + shot.vx * shot.z / shot.speed - locked) < 0.001);
+  b.hp[1] = 0;
+  const next = b.untilShot;
+  for (let i = 0; i < next; i++) stepSim(sim, { ...input(), target: riverPoint(0, 0) });
+  assert.deepEqual(r.units.filter(u => u.z > 0).map(u => u.kind), ["plasma", "plasma", "plasma", "surge"]);
+  const cadence = b.untilShot;
+  b.hp[2] = 1;
+  for (let i = 0; i < cadence; i++) stepSim(sim, input());
+  const wakes = r.units.filter(u => u.kind === "surge" && u.age === 1);
+  assert.equal(wakes.length, 2);
+  const lanes = wakes.map(u => u.x + u.vx * u.z / u.speed);
+  assert.ok(lanes[0] < -0.23 && lanes[1] > 0.23);
+  assert.ok(b.untilShot < cadence);
+});
+
+test("a normal run beats both bosses, lands the final waterfall and waits for the next level", () => {
   for (const [w, h] of [
     [1280, 720],
     [520, 1126],
@@ -126,7 +212,7 @@ test("a normal run beats Troutzilla, destroys all four gunboat phases and lands 
       phases = new Set<string>();
     let jumped = false,
       wonAt = 0;
-    for (let i = 0; i < 10000 && !sim.state.gameOver; i++) {
+    for (let i = 0; i < 10000 && !sim.state.gameOver && !sim.waitingForNextLevel; i++) {
       const b = r.boss;
       const prize = r.units.find(
         (u) => u.z >= 0 && (u.kind === "gold" || u.kind === "cooler" || u.kind === "barrel"),
@@ -141,10 +227,16 @@ test("a normal run beats Troutzilla, destroys all four gunboat phases and lands 
       if (r.finish === 1) wonAt = sim.state.score;
       if (r.finish && r.air) jumped = true;
     }
-    assert.deepEqual([...phases], ["trout", "guns", "mill", "dam", "engine"]);
-    assert.ok(sim.stageCleared && sim.state.gameOver && sim.state.lives > 0);
+    assert.deepEqual([...phases], ["trout", "riftmaw"]);
+    assert.ok(sim.stageCleared && sim.waitingForNextLevel && !sim.state.gameOver && sim.state.lives > 0);
     assert.ok(jumped && !r.air && r.falls === 5);
     assert.equal(sim.state.score, wonAt);
     assert.ok(r.gold >= 6);
+    startNextLevel(sim);
+    assert.equal(sim.sector, 8);
+    assert.equal(sim.state.score, wonAt);
+    assert.equal(sim.river.finish, 0);
+    assert.equal(sim.sectorFrame, 0);
+    assert.ok(!sim.waitingForNextLevel && !sim.stageCleared);
   }
 });

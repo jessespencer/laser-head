@@ -18,6 +18,12 @@ export function stepPursuit(s: Ski) {
       (beat >= 210 && beat <= 245)) {
     if (beat === 70 || beat === 102 || beat === 245) launch(s, "snowball", s.bossX, YETI_Z, s.x);
     else s.attack = "throw";
+  } else if (beat >= 128 && beat < 160) {
+    s.attack = "throw";
+  } else if (beat === 160) {
+    // Guard the flanks at the crossing. The center stays clear until rage.
+    for (const x of [-0.44, 0.44]) launch(s, "snowball", s.bossX, YETI_Z, x);
+    if (enraged) launch(s, "snowball", s.bossX, YETI_Z, 0);
   } else if (beat >= 282 && beat < 310) {
     s.attack = "throw";
   } else if (beat === 310) {

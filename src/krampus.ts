@@ -29,9 +29,10 @@ function aim(source: Point, target: Point) {
 
 // Use the same bearings for the warning dots and every shot in the burst.
 const engineFan = [-0.16, 0, 0.16];
-const midnightFan = [-0.34, -0.17, 0, 0.17, 0.34];
+const coreFan = [-0.22, 0, 0.22];
+const midnightFan = [-0.38, -0.19, 0, 0.19, 0.38];
 export function krampusFan(phase: number) {
-  return phase === 3 ? midnightFan : engineFan;
+  return phase === 3 ? midnightFan : phase === 2 ? coreFan : engineFan;
 }
 
 function fireFan(attacks: Attacks, source: Boss["parts"][number], angles: number[]) {
@@ -92,7 +93,7 @@ function swing(b: Boss, target: Point, w: number, h: number, cycle: number) {
     const x = target.x - hand.x, y = target.y - hand.y;
     b.chain = {
       angle: Math.atan2(y, x),
-      arc: Math.min(0.45, 60 / Math.max(1, Math.hypot(x, y))),
+      arc: Math.min(0.48, 88 / Math.max(1, Math.hypot(x, y))),
       reach: Math.hypot(w, h),
       age: 0,
       hit: false,
@@ -125,7 +126,7 @@ function freeFlight(b: Boss, player: Point, w: number, h: number, attacks: Attac
   }
   core.charging = salvo >= 30 && salvo < 60;
   if (salvo === 60) {
-    fireFan(attacks, core, engineFan);
+    fireFan(attacks, core, coreFan);
     attacks.bombs.push({
       x: core.x, y: core.y, dx: core.aimX * 3.4, dy: core.aimY * 3.4, kind: "homing",
     });
@@ -137,8 +138,8 @@ function meltdown(b: Boss, player: Point, attacks: Attacks) {
   b.chain = undefined;
   const age = b.tick - b.midnight;
   const core = b.parts[0];
-  const t = age % 180;
-  const round = Math.floor(age / 180);
+  const t = age % 158;
+  const round = Math.floor(age / 158);
   if (t === 24) {
     const { dx, dy } = aim(core, player);
     core.aimX = dx;
@@ -151,7 +152,7 @@ function meltdown(b: Boss, player: Point, attacks: Attacks) {
   if (t === 90 || t === 110 || t === 130) {
     const { dx, dy } = aim(core, player);
     const kind = t === 90 ? (round % 2 ? "ice" : "split") : "red";
-    attacks.bombs.push({ x: b.x, y: b.y, dx: dx * 3.7, dy: dy * 3.7, kind });
+    attacks.bombs.push({ x: b.x, y: b.y, dx: dx * 4.2, dy: dy * 4.2, kind });
   }
 }
 

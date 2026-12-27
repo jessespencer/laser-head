@@ -5,7 +5,7 @@ import { snowfall } from "./denver-snow-view";
 import { crescent, dark, light as day, glow, rect, layer, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
 import { mulberry32 } from "./rng";
-import { shortTunnels, scale, platformY, track, upperRail, CHASE, gapWidth, railDistance, clamp, mix, HILLS, CLIMB, SLIDE, TUNNEL, type Train } from "./train";
+import { shortTunnels, scale, platformY, track, upperRail, CHASE, gapWidth, railDistance, clamp, mix, HILLS, CLIMB, SLIDE, TUNNEL, slides, swellSpan, type Train } from "./train";
 
 const ink = "#0a1029", frost = "#cff7ff", gold = "#ffcf78";
 const mod = (n: number, p: number) => ((n % p) + p) % p;
@@ -321,8 +321,12 @@ function avalanche(c: Context, t: Train, f: number) {
   const tail = W * t.cab - t.cars.filter(car => car.hp).length * 80 * s;
   const rise = clamp((t.route - SLIDE) / 135);
   const edge = mix(-W * 0.32, tail - (1 - t.pressure) * 166 * s, rise);
-  const height = H * (0.48 + t.pressure * 0.26);
-  const base = H * 0.87;
+  const surge = Math.sin(Math.PI * clamp((t.route - slides[t.wave]) / swellSpan));
+  const height = H * (0.58 + t.pressure * 0.29 + 0.08 * surge);
+  const base = H * 0.88;
+  // The loose crown races ahead of the denser ice on each collapse.
+  const reach = 124 + 160 * t.pressure + 86 * surge;
+  const lip = (k: number) => edge + s * (Math.sin(k * Math.PI) * (1 - k) * 1.75 * reach - (1 - k) ** 8 * 100);
   c.save();
   // Windblown powder bleaches the distant ridges first.
   c.globalAlpha = rise * (0.07 + 0.26 * t.pressure);
@@ -331,31 +335,53 @@ function avalanche(c: Context, t: Train, f: number) {
   for (let i = 0; i < 6; i++) {
     const age = mod(f + i * 40, 210) / 210;
     c.save();
-    c.translate(edge + s * (168 - age * 240), base - height * (0.8 - i * 0.12) - 48 * s * Math.sin(Math.PI * age));
+    c.translate(lip(0.2 + i * 0.12) + s * (128 - age * 200), base - height * (0.8 - i * 0.12) - 48 * s * Math.sin(Math.PI * age));
     c.rotate(1.48 * age + i);
     const h = (70 + i * 6) * s;
     c.drawImage(fallenFir, -h * 0.24, -h, h * 0.48, h * 1.08);
     c.restore();
   }
-  for (let i = 0; i < 74; i++) {
+  for (let i = 0; i < 74 * (1 + (H - base) / height); i++) {
     const k = i / 74, y = base - height * (1 - k);
-    const crest = Math.sin(k * Math.PI) * (55 + 90 * t.pressure) - (1 - k) ** 8 * 125;
-    const x = edge + s * (crest + 15 * Math.sin(i * 0.42 + f / 12));
+    const front = k > 1 ? edge - (k - 1) * W * 1.6 : lip(k);
+    const x = front + s * (15 * Math.sin(i * 0.42 + f / 12) + 9 * Math.cos(i * 1.1 - f / 8));
     for (let j = 0; j < 4; j++) {
       const r = (10 + (i * 13) % 17) * s;
-      rect(c, ["#f6ffff", "#beebff", "#80abe0", "#466cb3"][j], 0, y,
-        Math.max(0, x + r - j * 30 * s), r + height / 74);
+      rect(c, ["#f6ffff", "#beebff", "#80abe0", "#324985"][j], 0, y,
+        Math.max(0, x + r - j * (31 + 12 * surge) * s), r + height / 74);
     }
     const spray = mod(f * 1.7 + i * 83, 120);
     rect(c, frost, x + spray * s, y - Math.sin(spray / 38) * 30 * s, 5 * s, 3 * s);
   }
-  // Curling powder and ice fragments break up the solid mass of the slide.
+  // Boulders roll through the front of the avalanche, trailing blue ice.
+  for (let i = 0; i < 10; i++) {
+    const age = mod(f + i * 43, 97) / 97;
+    const k = 0.12 + (i % 5) * 0.11 + age * age * 0.31;
+    const x = lip(k) - (age * 204 + 12) * s;
+    const y = base - height * (1 - k) - 55 * s * Math.sin(age * Math.PI);
+    const r = (10 + i * 13 % 20) * s;
+    c.save();
+    c.translate(x, y);
+    c.rotate(i + age * 5);
+    c.scale(r / 10, r / 10);
+    rect(c, ink, -11, -3, 21, 9);
+    rect(c, ink, -8, -7, 16, 16);
+    rect(c, ink, -4, -10, 8, 21);
+    rect(c, "#58689c", -9, -3, 16, 8);
+    rect(c, "#58689c", -6, -5, 10, 12);
+    rect(c, "#819fd6", -6, -5, 8, 6);
+    rect(c, frost, -4, -8, 7, 3);
+    rect(c, frost, -7, -5, 4, 4);
+    rect(c, "#819fd6", 3, 1, 3, 3);
+    c.restore();
+  }
+  // Curling powder breaks up the solid mass of the slide.
   for (let i = 0; i < 32; i++) {
     const age = mod(i * 37 + f, 92) / 92;
     const k = (i * 17 % 31) / 31;
-    const x = edge + s * (Math.sin(k * Math.PI) * (45 + 75 * t.pressure) - age * 215);
+    const x = lip(k) + s * (24 - age * 245);
     const y = base - height * (1 - k) - Math.sin(age * Math.PI) * 40 * s;
-    const r = s * (8 + age * 31);
+    const r = s * (14 + age * (49 + surge * 17));
     c.globalAlpha = 0.76 * (1 - age);
     for (let j = -4; j < 5; j++) {
       const half = r * Math.sqrt(1 - j * j / 21);
@@ -363,8 +389,12 @@ function avalanche(c: Context, t: Train, f: number) {
     }
   }
   if (t.pressure > 0.72) {
-    c.globalAlpha = (t.pressure - 0.72) * 1.5;
-    rect(c, frost, 0, 0, W, H);
+    c.globalAlpha = (t.pressure - 0.72) * 2.6;
+    const mist = c.createLinearGradient(0, 0, W * 0.72, 0);
+    mist.addColorStop(0, frost);
+    mist.addColorStop(1, frost + "00");
+    c.fillStyle = mist;
+    c.fillRect(0, 0, W, H);
   }
   c.restore();
 }

@@ -1,10 +1,10 @@
-import { flightPosition, type Pattern } from "./formations";
+import { flightPosition, wingCount, wingPosition, type Pattern, type Wing } from "./formations";
 import type { Sim, SimInput } from "./sim";
 import { CANVAS_W as W, CANVAS_H as H, ENEMY_TYPES } from "./types";
 import { rememberPosition, shotHits } from "./motion";
 import { updatePlayer } from "./player";
 import { clearLasers, clearUltraLasers, getLasers, getUltraLasers } from "./laser";
-import { clearEnemyShots, enemyShotHits, spawnEnemyShot, updateEnemyShots } from "./enemy-shots";
+import { clearEnemyShots, enemyShotHits, spawnEnemyShot, spawnWingShot, updateEnemyShots } from "./enemy-shots";
 import { clearPowerUp, tryDropPowerUp } from "./powerup";
 import { spawnExplosion, spawnBombExplosion, spawnBlastRing, triggerShake } from "./effects";
 import { playSound } from "./audio";
@@ -55,16 +55,28 @@ function squadron(t: Train, pattern: Pattern, lane: number, count: number) {
   }
 }
 
+// Alternate travelling waves with fixed formations. The front row lights up
+// together, so shooting one of the gunners opens a lane through the volley.
+const flights: [number, Pattern | Wing["shape"], number][] = [
+  [50, "swoop", 0.42], [254, "arrow", 0.56], [466, "split", 0.55],
+  [680, "ranks", 0.46], [908, "dive", 0.36], [1120, "pincer", 0.52],
+  [1340, "arrow", 0.36], [1550, "ranks", 0.67],
+];
 function wave(t: Train) {
   const age = t.route - TUNNEL;
   if (t.route >= CHASE) {
     phase(t, 1);
     return;
   }
-  if (age % 300 === 50) {
-    const wave = Math.floor(age / 300);
-    const pattern = (["swoop", "split", "dive"] as const)[wave % 3];
-    squadron(t, pattern, wave % 2 ? 0.55 : 0.42, wave < 3 ? 5 : 6);
+  for (const [at, shape, lane] of flights) {
+    if (age !== at) continue;
+    if (shape === "arrow" || shape === "ranks" || shape === "pincer") {
+      for (let slot = 0; slot < wingCount(shape); slot++) {
+        const kind = slot % 3 === 1 ? "drone" : "scout";
+        const hp = ENEMY_TYPES[kind].hp;
+        t.targets.push({ kind, lane, wing: { shape, slot }, hp, max: hp, x: W + 70, y: H * lane, age: 0, hit: 0 });
+      }
+    } else squadron(t, shape, lane, age < 300 ? 5 : 6);
   }
   if (age % 600 === 255) {
     add(t, "cart", 0.73, 4);
@@ -84,6 +96,15 @@ function move(t: Train, u: Target) {
     const b = phantom(t);
     u.x = b.x + (u.kind === "wheel" ? u.lane * 62 - 26 : 0) * s;
     u.y = b.y + (u.kind === "wheel" ? 34 : -10) * s;
+    return;
+  }
+  if (u.wing) {
+    const p = wingPosition(u.wing, age, u.lane, W, H * 0.7);
+    u.x = p.x;
+    u.y = p.y;
+    u.charge = p.charge;
+    if (p.fire) spawnWingShot(u.x, u.y, W / 84);
+    if (u.x < -70) u.hp = 0;
     return;
   }
   if (u.flight && (u.kind === "scout" || u.kind === "drone")) {

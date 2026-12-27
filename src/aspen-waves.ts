@@ -1,6 +1,6 @@
 import { CANVAS_H as H, CANVAS_W as W, ENEMY_TYPES } from "./types";
-import { flightPosition, type Flight } from "./formations";
-import { spawnEnemyShot } from "./enemy-shots";
+import { flightPosition, wingCount, wingPosition, type Flight, type Wing } from "./formations";
+import { spawnEnemyShot, spawnWingShot } from "./enemy-shots";
 import { rememberPosition } from "./motion";
 import { spawnBlastRing } from "./effects";
 
@@ -25,6 +25,7 @@ export type AspenUnit = Point & {
   lane: number;
   aim: number | null;
   flight?: Flight;
+  wing?: Wing;
   lock?: Point;
   shell?: Point & { dx: number; dy: number; fuse: number };
 };
@@ -37,37 +38,41 @@ function unit(kind: AspenUnit["kind"], lane: number): AspenUnit {
   };
 }
 
-// Six-second phrases pair one Flatirons formation with a different obstacle.
-// The cable cars give way to emplacements as the valley narrows.
-const obstacles = [
-  "owl", "mine", "hunter", "owl", "gondola", "gondola", "hunter", "gondola",
-  "owl", "cannon", "mine", "cannon", "hunter",
+// Downtown introduces the three classic paths. On the hill, take out the
+// firing row or trigger the crystals before the obstacle joins the wave.
+const encounters = [
+  ["swoop", "owl", 0.37], ["split", "mine", 0.53], ["dive", "hunter", 0.44],
+  ["arrow", "owl", 0.65], ["pincer", "gondola", 0.51], ["ranks", "gondola", 0.37],
+  ["arrow", "hunter", 0.53], ["ranks", "gondola", 0.44], ["pincer", "owl", 0.65],
+  ["ranks", "cannon", 0.51], ["arrow", "mine", 0.37], ["pincer", "cannon", 0.53],
+  ["ranks", "hunter", 0.44],
 ] as const;
-export const FINAL_WAVE = 60 + (obstacles.length - 1) * 360;
+export const FINAL_WAVE = 60 + (encounters.length - 1) * 360;
 const OBSTACLE_BEAT = 125;
 export const LAST_SPAWN = FINAL_WAVE + OBSTACLE_BEAT;
-const lanes = [0.37, 0.53, 0.44, 0.65, 0.51];
 
 function spawn(units: AspenUnit[], tick: number) {
   if (tick < 60 || tick > LAST_SPAWN) return;
   const wave = Math.floor((tick - 60) / 360), beat = (tick - 60) % 360;
-  const pattern = (["swoop", "split", "dive"] as const)[wave % 3];
-  const count = 5 + Math.floor(wave / 7);
-  const lane = lanes[wave % lanes.length];
-  if (beat % 12 === 0 && beat < count * 12) {
+  const [pattern, kind, lane] = encounters[wave];
+  if (pattern === "arrow" || pattern === "pincer" || pattern === "ranks") {
+    if (!beat) for (let slot = 0; slot < wingCount(pattern); slot++) {
+      const enemy = unit(slot % 4 === 0 ? "drone" : "scout", lane);
+      enemy.wing = { shape: pattern, slot };
+      units.push(enemy);
+    }
+  } else if (beat % 12 === 0 && beat < 60) {
     const slot = beat / 12;
     const enemy = unit(pattern === "split" || slot % 4 === 2 ? "drone" : "scout", lane);
     const speed = Math.max(5.5, Math.min(10, W / 176)) + wave * 0.09;
-    enemy.flight = { pattern, slot, count, speed, age: 0, lane };
+    enemy.flight = { pattern, slot, count: 5, speed, age: 0, lane };
     units.push(enemy);
   }
-  const kind = obstacles[wave];
   if (beat === OBSTACLE_BEAT) {
     units.push(unit(kind, lane < 0.5 ? 0.68 : 0.34));
   }
   if (beat === 194 && (kind === "owl" || kind === "mine")) units.push(unit(kind, lane));
   if (beat === 242) units.push(unit(wave % 2 ? "owl" : "mine", lane));
-  if (beat === 276 && wave >= 7) units.push(unit("scout", 1 - lane));
 }
 
 function shoot(p: Point, angle: number, speed: number) {
@@ -83,11 +88,29 @@ export function breakAspenUnit(u: AspenUnit) {
 
 // The lift spans the whole ski hill, including the empty stretch between cars.
 export const cableY = (x: number) => 77 + (H - 175) * 0.14 + (W - x) * Math.min(0.14, H * 0.22 / W);
+
+// Both lifts ride one camera. The uphill cable leads the climb and trails
+// the descent. It must be stationary while armed cars pass (1625–3019).
+export function cableOffsets(tick: number, reduced: boolean) {
+  const progress = reduced ? Number(tick >= 1300 && tick <= 3270)
+    : Math.max(0, Math.min(1, (tick - 1100) / 510, (3600 - tick) / 575));
+  const drop = (H + 8 - cableY(W)) * (1 - progress * progress * (3 - 2 * progress));
+  return { upper: drop, lower: H * 0.34 + drop * 0.82 };
+}
+
 export const spread = [-0.27, 0, 0.27];
 const bearing = (u: Point, p: Point) => Math.atan2(p.y - u.y, p.x - u.x);
 function move(u: AspenUnit, player: Point) {
   const age = ++u.age;
   if (u.hit) u.hit--;
+  if (u.wing) {
+    const p = wingPosition(u.wing, age, u.lane, W, H);
+    u.x = p.x;
+    u.y = p.y;
+    u.aim = p.charge ? Math.PI : null;
+    if (p.fire) spawnWingShot(u.x, u.y, 5);
+    return;
+  }
   if (u.flight) {
     u.flight.age = age;
     const p = flightPosition(u.flight, W, H - 80, u.half + 9);
@@ -104,7 +127,8 @@ function move(u: AspenUnit, player: Point) {
       break;
     }
     case "gondola":
-      u.x -= (W + 140) / 315;
+      // Keep the last car on schedule even across an orientation change.
+      u.x = W + 70 - (W + 140) * age / 315;
       u.y = cableY(u.x) + 31;
       if (age % 81 === 43) u.aim = Math.PI / 2 + 0.27;
       if (age % 81 === 66 && u.aim !== null) {

@@ -4,8 +4,10 @@ import { playSound } from "./audio";
 import { spawnBlastRing, spawnBombExplosion, spawnExplosion, triggerShake } from "./effects";
 import {
   TROUT,
-  DAM,
+  RIFTMAW,
   BOSS_Z,
+  FINAL_FALL_Z,
+  LOCK_TICKS,
   bank,
   scenery,
   riverPoint,
@@ -15,6 +17,9 @@ import {
   unit,
   encounter,
   parts,
+  eyeOpen,
+  raftScale,
+  unitScale,
   submerged,
   type Unit,
   type River,
@@ -59,14 +64,14 @@ function steer(r: River, input: SimInput) {
 }
 
 function advance(r: River) {
-  const end = r.distance < TROUT ? TROUT : DAM;
+  const end = r.distance < TROUT ? TROUT : RIFTMAW;
   r.distance += r.speed;
   // Wait for the last fish and the rescue cooler to pass, then skip only
   // empty water. The river keeps scrolling through the surfacing animation.
   const clearToTrout = end === TROUT && route[r.next]?.at >= TROUT && !r.units.some(u => u.z > 0);
   if (r.distance >= end || clearToTrout) {
     r.distance = end;
-    r.boss = encounter(end === TROUT ? "trout" : "guns");
+    r.boss = encounter(end === TROUT ? "trout" : "riftmaw");
     r.units = [];
     r.shots = [];
     r.notice = 0;
@@ -96,31 +101,39 @@ function attacks(r: River, b: Encounter) {
       triggerShake(5);
       for (const side of [-1, 1]) fireAt(r, "surge", b.x, BOSS_Z, clamp(b.x + side * 0.48, 0.85), 78);
     }
-    if (cycle === 118 || cycle === 181) fireAt(r, "fish", b.x, BOSS_Z, r.x, 68);
+    if (cycle === 107 || cycle === 149 || cycle === 191) fireAt(r, "fish", b.x, BOSS_Z, r.x, 60);
+    if (cycle === 163) fireAt(r, "surge", b.x, BOSS_Z, r.x, 72);
     return;
   }
-  if (b.phase === "guns" || b.phase === "mill") b.x = Math.sin(t / 78) * 0.33;
-  // Lock the lane before firing. Broken guns stop shooting immediately.
-  if (t % 100 === 36) {
+  // Keep one continuous flight path and one lock timer as fins break.
+  b.x = Math.sin(t / 56) * 0.4 + Math.sin(t / 22) * 0.075;
+  if (--b.untilShot === LOCK_TICKS) {
     b.target = r.x;
     playSound("incoming");
   }
-  if (t % 100 === 75) {
-    if (b.phase === "guns") {
-      for (const gun of parts(b)) if (gun.hp) fireAt(r, "shot", gun.x, BOSS_Z, b.target, 52);
-    } else if (b.phase === "mill") {
-      fireAt(r, "log", b.x, BOSS_Z, b.target, 65);
-      for (const side of [-1, 1]) fireAt(r, "saw", b.x, BOSS_Z, clamp(b.target + side * 0.58, 0.89), 85);
-    } else {
-      fireAt(r, "dynamite", 0, BOSS_Z, b.target, 58);
+  if (b.untilShot) return;
+  b.volley++;
+  if (eyeOpen(b)) {
+    // Aimed fan with two interceptable outriders. Leave a gap between lanes.
+    for (const dx of [-0.39, 0, 0.39]) {
+      const aim = b.target + dx;
+      if (Math.abs(aim) < 1) fireAt(r, "plasma", b.x, BOSS_Z, aim, 47);
     }
+    b.untilShot = b.hp[2] < 24 ? 56 : 66;
+  } else {
+    for (const [i, fin] of parts(b).entries())
+      if (fin.hp) fireAt(r, "plasma", fin.x, BOSS_Z, b.target, 44 + 12 * i);
+    b.untilShot = 82;
   }
-  if (b.phase === "engine" && t % 130 === 1) {
-    for (const side of [-1, 1]) fireAt(r, "surge", side * 0.73, BOSS_Z, side * 0.48, 97);
+  // Once exposed, alternate the aimed wake with a pair that leaves a lane
+  // down the middle. The raft has time to turn after intercepting plasma.
+  if (b.volley % 2 === 0) fireAt(r, "surge", b.x, BOSS_Z, b.target, 78);
+  else if (eyeOpen(b)) {
+    for (const side of [-1, 1]) fireAt(r, "surge", b.x, BOSS_Z, side * 0.38, 78);
   }
 }
 
-function breakPhase(sim: Sim, b: Encounter, actions: Actions) {
+function defeatBoss(sim: Sim, b: Encounter, actions: Actions) {
   const r = sim.river;
   const pos = riverPoint(b.x, BOSS_Z);
   spawnBombExplosion(pos.x, pos.y);
@@ -133,14 +146,12 @@ function breakPhase(sim: Sim, b: Encounter, actions: Actions) {
     r.boss = null;
     sim.state.lives = Math.min(MAX_HEARTS, sim.state.lives + 2);
     announce(r, "TROUTZILLA DOWN!");
-  } else if (b.phase === "engine") {
+  } else {
     actions.recordKill(sim, 5000, 1);
     sim.stageCleared = true;
     sim.player.firing = false;
     r.finish = 1;
-    r.units.push(unit("falls", 0, BOSS_Z));
-  } else {
-    r.boss = encounter(b.phase === "guns" ? "mill" : b.phase === "mill" ? "dam" : "engine");
+    r.units.push(unit("falls", 0, FINAL_FALL_Z));
   }
 }
 
@@ -154,7 +165,7 @@ function moveUnit(r: River, u: Unit) {
     if (u.age === 1) u.target = r.x;
     if (u.age === 56) {
       const ammo =
-        u.kind === "golem" ? "fish" : u.kind === "ram" ? "rock" : u.kind === "riftling" ? "log" : "dynamite";
+        u.kind === "golem" ? "fish" : u.kind === "ram" ? "rock" : u.kind === "riftling" ? "log" : "plasma";
       fireAt(r, ammo, u.x, u.z, u.target, 67);
     }
   } else if (u.kind === "kayak") {
@@ -172,8 +183,26 @@ export function hidden(u: Unit) {
 }
 function width(kind: Kind) {
   if (kind === "surge" || kind === "log" || kind === "wave") return 0.23;
-  if (kind === "shot" || kind === "dynamite") return 0.085;
+  if (kind === "plasma") return 0.085;
   return 0.135;
+}
+// Boats can sideswipe the raft before or after their centres cross. Count
+// the hulls in screen space, excluding the paddle blades and trailing wake.
+function ramRaft(sim: Sim, u: Unit, actions: Actions) {
+  const r = sim.river;
+  if (r.air) return;
+  const p = riverPoint(u.x, u.z);
+  const raft = raftScale(p.half), craft = unitScale(p.half);
+  if (Math.abs(p.y - sim.player.y + raft) > 9 * raft + 10 * craft) return;
+  if (Math.abs(p.x - sim.player.x) > 12 * raft + (u.kind === "pirate" ? 14 : 7) * craft) return;
+  u.hp = 0;
+  r.splash = 24;
+  spawnExplosion(p.x, p.y, "#9affff");
+  if (sim.damageImmunity) return;
+  actions.damagePlayer(sim);
+  sim.damageImmunity = 94;
+  r.vx = (r.x < u.x ? -1 : 1) * 0.046;
+  announce(r, "RAMMED!  -1 HEART");
 }
 function contact(sim: Sim, u: Unit, actions: Actions) {
   const r = sim.river;
@@ -248,7 +277,10 @@ function combat(sim: Sim, bomb: boolean, actions: Actions) {
     triggerShake(8);
     playSound("bomb");
     for (const u of r.units) if (u.z >= 0 && (shootable(u) || u.kind === "surge")) destroy(u);
-    if (b && !submerged(b)) b.hp = b.hp.map((hp) => (hp ? Math.max(1, hp - 4) : 0));
+    if (b && !submerged(b)) {
+      for (const [i, part] of parts(b).entries())
+        if (part.hp) b.hp[i] = Math.max(1, part.hp - 4);
+    }
   }
   for (let i = r.shots.length - 1; i >= 0; i--) {
     const shot = r.shots[i],
@@ -268,12 +300,15 @@ function combat(sim: Sim, bomb: boolean, actions: Actions) {
       const part = parts(b).findIndex((p) => p.hp && Math.abs(p.x - shot.x) < p.width);
       if (part < 0) continue;
       b.hit = 5;
+      b.hitPart = part;
       playSound("hit");
       actions.chargeBomb(sim, 0.21);
       if (!--b.hp[part]) {
-        if (!b.hp.some(Boolean)) return breakPhase(sim, b, actions);
+        if (!b.hp.some(Boolean)) return defeatBoss(sim, b, actions);
         const point = riverPoint(parts(b)[part].x, BOSS_Z);
-        spawnExplosion(point.x, point.y, "#ffb339");
+        spawnBombExplosion(point.x, point.y);
+        triggerShake(7);
+        playSound("eruption");
       }
     } else if (shot.z < 226) continue;
     r.shots.splice(i, 1);
@@ -301,8 +336,8 @@ export function stepRiver(sim: Sim, input: SimInput, bomb: boolean, actions: Act
       r.falls++;
       launch(r, 78);
     }
-    if (r.finish === 170) playSound("victory");
-    if (r.finish >= 286) state.gameOver = true;
+    if (r.finish === 190) playSound("victory");
+    if (r.finish >= 286) sim.waitingForNextLevel = true;
     return;
   }
   if (r.notice) r.notice--;
@@ -328,8 +363,9 @@ export function stepRiver(sim: Sim, input: SimInput, bomb: boolean, actions: Act
   if (!r.bomb) actions.chargeBomb(sim, 1 / 178);
   combat(sim, bomb, actions);
   for (const u of r.units) {
-    if (u.hp && u.z <= 0 && u.z > -(u.speed || r.speed) - (u.kind === "kayak" ? 0.42 : 0))
-      contact(sim, u, actions);
+    if (!u.hp) continue;
+    if (u.kind === "kayak" || u.kind === "pirate" || u.kind === "ski") ramRaft(sim, u, actions);
+    else if (u.z <= 0 && u.z > -(u.speed || r.speed)) contact(sim, u, actions);
     if (state.gameOver) break;
   }
   r.units = r.units.filter((u) => u.hp && u.z > -185);

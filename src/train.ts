@@ -13,6 +13,9 @@ import {
   smashSpeed,
   duckUnder,
   SLIDE,
+  slides,
+  swellSpan,
+  slideSurging,
   TUNNEL,
   ARRIVAL,
   scale,
@@ -68,9 +71,10 @@ function drive(t: Train, input: SimInput, sim: Sim, press: boolean) {
     playSound("launch");
   }
   if (t.jump) {
-    if (t.jump === 7 && t.boost && (keys.has("arrowup") || input.jumpHeld) && t.steam >= 15) {
+    // Allow 150 ms to release a tap before committing to the long arc.
+    if (t.jump === 10 && t.boost && (keys.has("arrowup") || input.jumpHeld) && t.steam >= 15) {
       t.steam -= 15;
-      t.vy += 3.2;
+      t.vy += 3.4;
       playSound("steam");
     }
     t.jump++;
@@ -253,13 +257,11 @@ function obstacle(sim: Sim, h: Hazard, a: Actions) {
   hurt(sim, a, k === "cart");
 }
 
-const slides = [SLIDE, SLIDE + 680, SLIDE + 1810, TUNNEL - 420];
-
 function avalanche(sim: Sim, a: Actions) {
   const t = sim.train;
   if (!t.slide) {
     t.slide = true;
-    t.pressure = 0.46;
+    t.pressure = 0.52;
     triggerShake(16);
     playSound("eruption");
     spawnBombExplosion(0.78 * W, 0.36 * H);
@@ -268,14 +270,13 @@ function avalanche(sim: Sim, a: Actions) {
   // so a fast, clean line can open a lead again before the next wave.
   if (t.route >= slides[t.wave + 1]) {
     t.wave++;
-    triggerShake(9);
+    triggerShake(12);
     playSound("eruption");
   }
   const closing = (8.1 - t.speed) / 1450;
-  const surge = t.wave && t.route < slides[t.wave] + 210;
-  const swell = surge ? (t.wave === 3 ? 0.78 : 0.56) * (t.speed / 3) / 210 : 0;
+  const swell = slideSurging(t) ? (t.wave === 3 ? 0.82 : 0.58) * (t.speed / 3) / swellSpan : 0;
   t.pressure = clamp(t.pressure + closing + swell, 0.16, 1);
-  if (sim.sectorFrame % 38 === 0) playSound("rumble", t.pressure);
+  if (sim.sectorFrame % (t.pressure > 0.75 ? 29 : 38) === 0) playSound("rumble", t.pressure);
   if (t.pressure >= 1) {
     hurt(sim, a, true, true);
     t.pressure = 0.25;

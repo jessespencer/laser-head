@@ -370,8 +370,18 @@ export function drawDenverUnits(c: CanvasRenderingContext2D, d: Denver) {
       }
       c.drawImage(sleigh, x - 36, y - 21, 72, 42);
     }
-    if (u.kind === "bat") c.drawImage(bats[frame], x - 27, y - 18, 54, 36);
-    else if (u.kind !== "guard" && u.kind !== "sleigh" && u.kind !== "reindeer") {
+    if (u.kind === "bat") {
+      if (u.charge) {
+        for (let i = 0; i < 8; i++) {
+          const dx = x - 30 - i * 13;
+          c.fillStyle = paint.S;
+          c.fillRect(dx - 4, y - 4, 8, 8);
+          c.fillStyle = i < 8 * u.charge ? paint.Y : paint.R;
+          c.fillRect(dx - 2, y - 2, 4, 4);
+        }
+      }
+      c.drawImage(bats[frame], x - 27, y - 18, 54, 36);
+    } else if (u.kind !== "guard" && u.kind !== "sleigh" && u.kind !== "reindeer") {
       c.save();
       c.translate(x, y);
       if (u.disabled) c.globalAlpha = 0.55;

@@ -1,3 +1,7 @@
+import { SLALOM, WYRM_TICK } from "./dunes";
+import { drawDunesLandscape } from "./dunes-landscape-view";
+import { drawDuneField, drawWyrm, drawDunesHUD, drawStorm } from "./dunes-view";
+import { drawIntro, stages } from "./intro-view";
 import { LAKE_DEADLINE, SENTINEL_TICK } from "./aspen";
 import { FINAL_WAVE } from "./aspen-waves";
 import { createSentinels } from "./sentinels";
@@ -52,6 +56,8 @@ import {
   createSim,
   stepSim,
   startNextLevel,
+  canRetryLevel,
+  retryLevel,
   BOSS_DEATH_TICKS,
   FINALE_TICKS,
   KRAMPUS_TICK,
@@ -63,9 +69,8 @@ import {
 } from "./sim";
 import { createFrameStats, type FrameReport } from "./frame-stats";
 import { particleCount } from "./effects";
-import { getEnemies } from "./enemies";
 import { seedRandom, unseedRandom } from "./rng";
-import { driveScene, sceneSector, type SceneName } from "./stress";
+import { driveScene, sceneEnemyCount, sceneSector, type SceneName } from "./stress";
 
 // The browser shell around the simulation: canvas, input, the frame loop,
 // rendering and the game-over / leaderboard screens. The rules themselves are
@@ -247,16 +252,19 @@ export function startGame(
 // or earned upgrades can leak into the encounter under test.
 function jumpTo(key: string) {
   const { image, eyeOffsets } = sim.player;
+  const dunes = sim.sector === 8 && /^[1-6]$/.test(key);
   const aspen = sim.sector === 6 && /^[1-8]$/.test(key);
   const reach = aspen ? -1 : ["7", "8", "9", "h", "o", "q"].indexOf(key);
   const descent = ["g", "r", "i", "j", "y"].indexOf(key);
   const stop = ["t", "f", "c", "v", "u", "b"].indexOf(key);
-  const sector = reach >= 0 ? 7 : aspen ? 6 : descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3;
+  const sector = dunes ? 8 : reach >= 0 ? 7 : aspen ? 6 : descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3;
   sim = createSim(image, sector, eyeOffsets);
   sim.sectorFrame = stop >= 0 ? [0, HILLS, CLIMB, SLIDE, TUNNEL, CHASE][stop]
     : key === "k" || key === "l" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
-  if (reach >= 0) {
+  if (dunes) {
+    sim.sectorFrame = [0, 510, 1600, SLALOM - 120, 3230 - 1, WYRM_TICK - 1][Number(key) - 1];
+  } else if (reach >= 0) {
     sim.sectorFrame = checkpoints[reach];
     sim.river = createRiver(sim.sectorFrame);
   } else if (aspen) {
@@ -366,16 +374,6 @@ function openIntermission(content: string) {
   document.getElementById("menu")!.onclick = () => leave();
 }
 
-const stages = {
-  1: ["Flatirons", "Boulder foothills"],
-  2: ["Downtown Boulder", "Pearl Street"],
-  3: ["Denver", "Christmas Chaos"],
-  4: ["Ski Train", "Union Station to Winter Park"],
-  5: ["Winter Park", "Downhill Chaos"],
-  6: ["Aspen", "Flight to Maroon Bells"],
-  7: ["Arkansas River", "Whitewater Rampage"],
-} as const;
-
 function statPair(label: string, value: string | number, secondLabel: string, secondValue: string | number) {
   return `<dl>
     <div><dt>${label}</dt><dd>${value.toLocaleString()}</dd></div>
@@ -390,18 +388,22 @@ function pauseGame() {
   openIntermission(`<h2><svg aria-hidden="true" width="16" height="18" viewBox="0 0 16 18" fill="currentColor">
       <path d="M0 0h6v18H0zM10 0h6v18h-6z"/>
     </svg>Paused</h2>
-    ${statPair("Score", sim.state.score, "Health", `${sim.state.lives} / ${MAX_HEARTS}`)}
+    ${statPair("Score", sim.state.score, "Lives left", sim.attempts)}
     <div class="destination">
       <span>Level 0${sim.sector}</span>
       <h3>${stages[sim.sector][0]}</h3>
-      <p>${stages[sim.sector][1]}</p>
+      <p>Retries restart this level.</p>
     </div>
     <details class="level-help">
     <summary>Controls and tips</summary>
     ${sim.sector === 7 ? `<p>Ride waves over rocks. Follow the gold. Six nuggets restore a heart.</p>
-      <p>Fire when Troutzilla surfaces. Break Riftmaw’s cannons, the mill and the dam, then hit the engine.</p>
+      <p>Fire when Troutzilla surfaces. Break Riftmaw’s glowing fins, then shoot the eye. Dodge red waves and shoot down plasma.</p>
       <p class="keys">A/D steer · S paddle · W brake<br>Space fire · X water blast</p>
       <p class="touch">Drag to steer and fire. Drag down to paddle or up to brake. Tap Bomb for a water blast.</p>`
+    : sim.sector === 8 ? `<p>Dodge pink bolts and steer against gusts. Shoot the blue eye for spread fire and red mines for chain blasts.</p>
+      <p>Fly between the arrows at Star Dune. Clear all four gaps to recover a heart.</p>
+      <p>Break the Sandwyrm’s two fangs, then fire into its eye.</p>
+      <p class="touch">Drag to fly and fire. Tap Bomb to launch and tap again to burst.</p>`
     : sim.sector === 5 ? `<p>Follow the stars. Ski left for Scenic jumps or right for Expert slalom and double points. Lean in the air to spin.</p>
       <p>Alien skiers in red drop dynamite. Dodge the turret’s marked lane or shoot its orange bolt.</p>
       <p class="keys">A/D carve · S/↓ tuck · W/↑ brake<br>Space fire · X snowbomb</p>
@@ -409,7 +411,7 @@ function pauseGame() {
       <p>Shoot downhill at the Yeti. Shoot or dodge snowballs, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${downhill ? "" : sim.sector === 4 && !sim.train.detached
-      ? `<p>Hold accelerate and clear three obstacles for 140 mph overdrive. Smash through debris, duck low lifts and hold Jump across gaps. Bomb frozen waterfalls below 90 mph.</p>
+      ? `<p>Hold accelerate and clear three obstacles for 140 mph overdrive. Jump at the gold marker. Tap for short gaps and duck on landing. Hold for canyons. Bomb frozen waterfalls below 90 mph.</p>
         <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Hold Space to boost up to 165 mph (60 steam)</p>
         <p class="touch">Drag right to accelerate or down to duck. Hold Whistle to boost (60 steam).</p>
         <p>You launch automatically in Moffat Tunnel. Hold Space to fire.</p>`
@@ -426,8 +428,9 @@ function pauseGame() {
     </div>`);
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
-    if (sim.sector === 6) {
-      const stops = ["Aspen", "Ski hill", "Creek", "Hunter", "Bells", "Twins", "Core", "Aurora"];
+    if (sim.sector === 6 || sim.sector === 8) {
+      const stops = sim.sector === 8 ? ["Valley", "Dust devil", "Windstorm", "Star Dune", "High Dune", "Sandwyrm"]
+        : ["Aspen", "Ski hill", "Creek", "Hunter", "Bells", "Twins", "Core", "Aurora"];
       overlay.insertAdjacentHTML("beforeend", "<p>Playtest · Jump to a checkpoint</p>" +
         stops.map((name, i) => `<button data-jump="${i + 1}">${i + 1} ${name}</button>`).join(" "));
     } else overlay.insertAdjacentHTML("beforeend", `<p>Playtest · Jump to a checkpoint</p>
@@ -526,16 +529,50 @@ function resize() {
   }
 }
 
+function showContinue() {
+  const remaining = sim.attempts - 1;
+  controls.hidden = true;
+  playSound("defeat");
+  openIntermission(`<h2>${sim.state.lives === 0 && sim.train.phaseAge >= 900 && sim.train.phase === 3 ? "Collision!" : "Life lost"}</h2>
+    ${statPair("Retry score", sim.entry.score, "Lives left", remaining)}
+    <div class="destination">
+      <span>Retry level 0${sim.sector}</span>
+      <h3>${stages[sim.sector][0]}</h3>
+      <p>Restart with full health.</p>
+    </div>
+    <div class="level-actions retry-actions">
+      <button id="continue" class="primary" autofocus>Retry level</button>
+      <button id="end-run">End run</button>
+      <button id="menu">Menu</button>
+    </div>`);
+  document.getElementById("continue")!.onclick = () => {
+    sim = retryLevel(sim);
+    controls.hidden = false;
+    resumeGame();
+    playSound("start");
+  };
+  document.getElementById("end-run")!.onclick = () => void endGame();
+}
+
 async function endGame() {
   if (runEnded) return;
   runEnded = true;
+  // Claim the run before closing Continue so the next frame cannot reopen
+  // it. Drain its close event before listening for the initials form.
+  if (overlay.open) {
+    const closed = new Promise(resolve => overlay.addEventListener("close", resolve, { once: true }));
+    overlay.close();
+    await closed;
+  }
   release();
   controls.hidden = true;
   const { state, stageCleared, player } = sim;
-  if (!stageCleared) playSound("defeat");
+  if (!stageCleared && !canRetryLevel(sim)) playSound("defeat");
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
-  const title = stageCleared ? "Riftmaw down!" : collision ? "Collision!" : "Game over";
-  const stats = sim.sector === 7
+  const title = stageCleared ? "Sandwyrm down!" : collision ? "Collision!" : "Game over";
+  const stats = sim.sector === 8
+    ? statPair("Tumbleweeds", sim.dunes.weeds, "Dust devils", sim.dunes.devils)
+    : sim.sector === 7
     ? statPair("Nuggets", sim.river.gold, "Waterfalls", sim.river.falls)
     : sim.sector === 6
     ? statPair("Crystals", sim.aspen.shattered, "Longest cascade", sim.aspen.bestCascade)
@@ -643,7 +680,9 @@ function loop(now: number) {
   }
   // A bench that reaches the end of its sector just holds its last frame.
   if (state.gameOver && !bench) {
-    void endGame();
+    if (runEnded || overlay.open) return;
+    if (canRetryLevel(sim)) showContinue();
+    else void endGame();
     return;
   }
   if (running && !bench) {
@@ -684,7 +723,7 @@ function drawBenchOverlay() {
     benchLabel =
       `BENCH ${bench.name} · seed ${bench.seed} · frame p50 ${ms(r.interval.p50)} p95 ${ms(r.interval.p95)} p99 ${ms(r.interval.p99)} ms` +
       ` · update ${ms(r.update.mean)} · draw ${ms(r.render.mean)} · slow ${(r.slow * 100).toFixed(1)}%` +
-      ` · ${getEnemies().length} enemies · ${particleCount()} particles`;
+      ` · ${sceneEnemyCount(sim)} enemies · ${particleCount()} particles`;
   }
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -729,6 +768,7 @@ function renderGame() {
     else if (sector === 5) drawSki(ctx, sim);
     else drawTrain(ctx, sim);
     ctx.restore();
+    drawIntro(ctx, sim);
     drawCRT(ctx);
     return;
   }
@@ -737,7 +777,10 @@ function renderGame() {
   const midnight = sector === 3 && !!boss && krampusPhase(boss) === 3;
   const finale = sector === 6 ? sim.aspen.finish / FINALE_TICKS
     : sector === 3 && boss?.dead ? boss.deathTicks / FINALE_TICKS : 0;
-  if (sector === 6) drawAspen(ctx, sectorFrame, sim.aspen.lakeAt, finale);
+  if (sector === 8) {
+    drawDunesLandscape(ctx, sectorFrame);
+    drawStorm(ctx, sim.dunes, sectorFrame);
+  } else if (sector === 6) drawAspen(ctx, sectorFrame, sim.aspen.lakeAt, finale);
   else if (sector === 3) {
     drawDenver(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight, finale);
     drawSnow(ctx, sectorFrame, CANVAS_W, CANVAS_H, midnight);
@@ -768,6 +811,9 @@ function renderGame() {
     drawDenverUnits(ctx, sim.denver);
     drawBarrage(ctx, sim.ornaments);
     if (finale) ctx.globalAlpha = Math.max(0, 1 - finale * 5);
+  } else if (sector === 8) {
+    if (boss) drawWyrm(ctx, boss);
+    drawDuneField(ctx, sim.dunes, sectorFrame);
   } else if (boss) drawBoss(ctx, boss);
   drawPlayer(ctx, sim);
   if (damageImmunity > 0 && !finale) {
@@ -813,6 +859,7 @@ function renderGame() {
     );
   }
   ctx.restore();
+  if (sector === 8) drawDunesHUD(ctx, sim.dunes, sectorFrame, boss);
   if (sector === 6) drawAspenChapters(ctx, sim);
   if (sector === 3 && (!boss || finale)) drawDenverChapter(ctx, sectorFrame, CANVAS_W, CANVAS_H, finale);
   if (sector === 2 && !boss) {
@@ -834,22 +881,6 @@ function renderGame() {
     }
     ctx.restore();
   }
-  // Keep the pilot visible during the fly-in. Clear the banner before the
-  // first turret enters the flight corridor.
-  if (sector === 2 && sectorFrame < 120) {
-    const center = Math.max(156, CANVAS_H * 0.28);
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, (120 - sectorFrame) / 24);
-    ctx.fillStyle = "rgba(5,12,19,0.72)";
-    ctx.fillRect(0, center - 56, CANVAS_W, 112);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#b7f3d7";
-    ctx.font = `${Math.min(30, CANVAS_W / 21)}px Circuit,monospace`;
-    ctx.fillText("SECTOR 02 - DOWNTOWN BOULDER", CANVAS_W / 2, center - 6, CANVAS_W - 32);
-    ctx.font = "16px monospace";
-    ctx.fillText("BLAST ROOFTOP TURRETS. STOP HELIOFORGE.", CANVAS_W / 2, center + 26, CANVAS_W - 24);
-    ctx.restore();
-  }
   if (waveBanner > 0) {
     ctx.save();
     ctx.textAlign = "center";
@@ -859,12 +890,6 @@ function renderGame() {
     ctx.fillText(`WAVE ${waveNumber} · ${waveLabel}`, CANVAS_W / 2, 92, CANVAS_W - 205);
     ctx.restore();
   }
+  drawIntro(ctx, sim);
   drawCRT(ctx);
-  if (sector === 2 && sectorFrame < 18) {
-    ctx.save();
-    ctx.globalAlpha = 1 - sectorFrame / 18;
-    ctx.fillStyle = BG_COLOR;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    ctx.restore();
-  }
 }

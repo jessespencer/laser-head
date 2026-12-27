@@ -1,3 +1,4 @@
+import { drawFireball } from "./explosion-view";
 import { rememberPosition, renderX, renderY } from "./motion";
 import { fxRandom } from "./rng";
 import { type Star, type Particle, CANVAS_W, CANVAS_H } from "./types";
@@ -125,6 +126,11 @@ export function updateParticles() {
     rememberPosition(p);
     p.x += p.vx;
     p.y += p.vy;
+    // Gravity and drag bend the ejecta back down after the initial kick.
+    if (p.vx || p.vy) {
+      p.vx *= 0.965;
+      p.vy = p.vy * 0.965 + 0.14;
+    }
     p.alpha -= 0.025; // ~40 frames to fade
     p.size *= 0.97;
     if (p.alpha <= 0) {
@@ -138,7 +144,8 @@ export function updateParticles() {
 }
 
 export function drawParticles(ctx: CanvasRenderingContext2D) {
-  const prev = ctx.globalCompositeOperation;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
   ctx.globalCompositeOperation = "lighter";
   for (const p of particles) {
     ctx.globalAlpha = Math.max(0, p.alpha);
@@ -146,21 +153,19 @@ export function drawParticles(ctx: CanvasRenderingContext2D) {
     const x = Math.round(renderX(p)), y = Math.round(renderY(p));
     const size = Math.ceil(p.size);
     if (!p.vx && !p.vy) {
-      // The white core collapses quickly, leaving the coloured debris.
-      const r = Math.ceil(size * p.alpha**5);
-      ctx.fillRect(x-2*r,y-r/3,4*r,2*r/3);
-      ctx.fillRect(x-r/3,y-2*r,2*r/3,4*r);
-      ctx.fillRect(x-r,y-r,2*r,2*r);
+      const age = Math.round((1 - p.alpha) * 40);
+      drawFireball(ctx, x, y, age, p.size > 15);
     } else {
-      ctx.fillRect(x,y,size,size);
-      if (p.alpha>0.6) {
-        ctx.globalAlpha=p.alpha*0.55;
-        ctx.fillRect(Math.round(x-p.vx*1.5),Math.round(y-p.vy*1.5),size,size);
+      ctx.fillRect(x, y, size, size);
+      if (p.alpha > 0.6) {
+        ctx.globalAlpha = p.alpha * 0.55;
+        ctx.fillRect(Math.round(x - p.vx), Math.round(y - p.vy), size, size);
+        ctx.globalAlpha *= 0.5;
+        ctx.fillRect(Math.round(x - 2 * p.vx), Math.round(y - 2 * p.vy), size, size);
       }
     }
   }
-  ctx.globalCompositeOperation = prev;
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 export function particleCount(): number {
@@ -170,6 +175,7 @@ export function particleCount(): number {
 export function clearParticles() {
   bursts.length = 0;
   particles = [];
+  shakeFrames = shakeX = shakeY = 0;
 }
 
 export function spawnBombExplosion(x: number, y: number) {

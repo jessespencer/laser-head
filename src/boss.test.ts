@@ -31,3 +31,16 @@ test('boss death finishes its animation without spawning more shots',()=>{
   for(let i=0;i<90;i++)assert.deepEqual(stepBoss(b,{x:0,y:0},1280,720),[]);
   assert.equal(b.deathTicks,90);
 });
+
+test("breaking the last claw just before a volley gives the core a full warning", () => {
+  const b = createBoss(1280, 720);
+  const step = () => stepBoss(b, { x: 160, y: 400 }, 1280, 720);
+  b.tick = 142;
+  damageBossPart(b, b.parts[1], 30);
+  damageBossPart(b, b.parts[2], 30);
+  for (let i = 0; i < 24; i++) {
+    assert.equal(step().length, 0);
+    assert.ok(b.parts[0].charging);
+  }
+  assert.equal(step().length, 5);
+});

@@ -1,3 +1,7 @@
+import {
+  createDunes, createWyrm, duneContact, stepDunes, stepWyrm, GATE_COUNT, WYRM_ENTRY, WYRM_TICK,
+  type Dunes, type DuneUnit,
+} from "./dunes";
 import { createRiver, type River } from "./river-route";
 import { stepRiver } from "./river";
 import { createAspen, stepAspen } from "./aspen";
@@ -35,6 +39,7 @@ import { resolveBlast } from "./blast";
 import {
   clearShotsInRadius,
   spawnEnemyShot,
+  spawnWingShot,
   clearEnemyShots,
   updateEnemyShots,
   enemyShotHits,
@@ -53,6 +58,7 @@ import {
   FIRE_RATE,
   MAX_MULTIPLIER,
   PLAYER_HURT_FRACTION,
+  PLAYER_SIZE,
   DIFFICULTY_INTERVAL,
   ENEMY_TYPES,
   BOMB_BLAST_RADIUS,
@@ -136,6 +142,7 @@ export const TRANSITION_TICKS = 210;
 export const SPREAD_TICKS = 10 * 60;
 export const BOMB_CAPACITY = 8;
 export const MAX_HEARTS = 8;
+export const STARTING_LIVES = 3;
 export const FUSE_TICKS = 22;
 export const BLAST_TICKS = 26;
 export const FADE_TICKS = 10;
@@ -159,6 +166,7 @@ export function bombReady(sim: Sim) {
 }
 
 export interface Sim {
+  dunes: Dunes;
   river: River;
   aspen: ReturnType<typeof createAspen>;
   ski: Ski;
@@ -180,7 +188,10 @@ export interface Sim {
   boss: Boss | null;
   /** The sector's boss is dead; the player can no longer be hurt. */
   stageCleared: boolean;
-  sector: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  sector: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  /** Includes the current attempt. GameState.lives is the heart meter. */
+  attempts: number;
+  entry: ReturnType<typeof sectorEntry>;
   sectorFrame: number;
   /** Ticks left in the eruption before the Next level prompt. */
   transition: number;
@@ -201,13 +212,38 @@ export interface Sim {
   shotCooldown: number;
 }
 
+function sectorEntry({ score, kills, maxCombo, difficulty, peakTier, frame }: GameState) {
+  return { score, kills, maxCombo, difficulty, peakTier, frame };
+}
+
 /** Start a fresh run. Clears every entity list and re-seeds the starfield, so
  * set the canvas size (and any RNG seed) before calling. */
 export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] = 1, eyeOffsets?: EyeOffsets): Sim {
+  const state: GameState = {
+    score: 0,
+    lives: MAX_HEARTS,
+    combo: 0,
+    multiplier: 1,
+    comboTimer: 0,
+    difficulty: 0,
+    kills: 0,
+    maxCombo: 0,
+    shakeFrames: 0,
+    gameOver: false,
+    paused: false,
+    frame: 0,
+    powerTier: null,
+    powerTimer: 0,
+    peakTier: null,
+  };
   const sim: Sim = {
+    state,
+    attempts: STARTING_LIVES,
+    entry: sectorEntry(state),
     player: createPlayer(image, eyeOffsets),
     train: createTrain(),
     ski: createSki(),
+    dunes: createDunes(),
     river: createRiver(),
     aspen: createAspen(),
     denver: createDenver(),
@@ -222,23 +258,6 @@ export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] 
     heartProgress: 0,
     heartCooldown: 0,
     flash: 0,
-    state: {
-      score: 0,
-      lives: MAX_HEARTS,
-      combo: 0,
-      multiplier: 1,
-      comboTimer: 0,
-      difficulty: 0,
-      kills: 0,
-      maxCombo: 0,
-      shakeFrames: 0,
-      gameOver: false,
-      paused: false,
-      frame: 0,
-      powerTier: null,
-      powerTimer: 0,
-      peakTier: null,
-    },
     boss: null,
     stageCleared: false,
     sector: initialSector,
@@ -270,6 +289,23 @@ export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] 
   return sim;
 }
 
+export function canRetryLevel(sim: Sim) {
+  return sim.state.gameOver && !sim.stageCleared && sim.attempts > 1;
+}
+
+/** A continue restores the campaign as it was at the level entrance. Failed
+ * attempts can't be used to farm points or weapon tiers. */
+export function retryLevel(sim: Sim) {
+  if (!canRetryLevel(sim)) return sim;
+  const fresh = createSim(sim.player.image, sim.sector, sim.player.eyeOffsets);
+  fresh.entry = sim.entry;
+  Object.assign(fresh.state, sim.entry);
+  fresh.attempts = sim.attempts - 1;
+  fresh.damageImmunity = 120;
+  fresh.train.stationTick = sim.train.stationTick;
+  return fresh;
+}
+
 // A single kill-event: bump combo, apply the combo multiplier to `basePoints`,
 // ramp difficulty, and record telemetry. `killCount` is how many enemies this
 // event destroyed (>1 for a bomb blast) — it feeds run telemetry only; combo
@@ -294,11 +330,11 @@ function chargeBomb(sim: Sim, amount: number) {
   if (sim.bombCharge === BOMB_CAPACITY) playSound("ready");
 }
 
-/** Advance the run by one tick. Sets `state.gameOver` when the run ends; the
- * caller decides what happens next (the browser shell submits the score). */
+/** Advance the run by one tick. Sets `state.gameOver` when the attempt ends; the
+ * caller decides whether to retry the level or submit the score. */
 export function stepSim(sim: Sim, input: SimInput) {
   const { state, player } = sim;
-  if (sim.waitingForNextLevel || state.paused) return;
+  if (sim.waitingForNextLevel || state.paused || state.gameOver) return;
   const keys = input.keys;
   if (sim.damageImmunity > 0) sim.damageImmunity--;
   state.frame++;
@@ -341,16 +377,20 @@ export function stepSim(sim: Sim, input: SimInput) {
   updateStarfield();
 
   const firing = keys.has(" ") || !!input.target;
-  updatePlayer(player, keys, firing, input.target);
+  const target = sim.sector === 8 && input.target
+    ? { x: input.target.x, y: input.target.y + sim.dunes.drift } : input.target;
+  updatePlayer(player, keys, firing, target);
 
   // Alternate coordinated formations with independently arriving raiders.
   if (sim.waveBanner > 0) sim.waveBanner--;
   sim.chainNotices = sim.chainNotices.filter((n) => --n.life > 0);
-  const arrival = sim.sector === 1 ? BOSS_ARRIVAL_TICK : sim.sector === 2 ? REFINERY_BOSS_TICK : KRAMPUS_TICK;
+  const arrival = sim.sector === 1 ? BOSS_ARRIVAL_TICK : sim.sector === 2 ? REFINERY_BOSS_TICK
+    : sim.sector === 8 ? WYRM_TICK : KRAMPUS_TICK;
   const defensesDown = sim.sector === 2 && sim.sectorFrame > FINAL_BANK_TICK &&
     !getEnemies().length && !sim.refinery.units.some(activeTurret);
   if (!sim.boss && (sim.sectorFrame >= arrival || defensesDown)) {
-    const spawn = sim.sector === 1 ? createBoss : sim.sector === 2 ? createRefineryBoss : createKrampus;
+    const spawn = sim.sector === 1 ? createBoss : sim.sector === 2 ? createRefineryBoss
+      : sim.sector === 8 ? createWyrm : createKrampus;
     sim.boss = spawn(CANVAS_W, CANVAS_H);
     // The boss arrives on a timer, so there are usually enemies still alive.
     // Its arrival shockwave detonates them rather than deleting them silently,
@@ -358,9 +398,13 @@ export function stepSim(sim: Sim, input: SimInput) {
     const caught = getEnemies();
     const units = sim.denver.units;
     const facilities = sim.refinery.units;
-    const kills = caught.length + units.length + facilities.length;
+    const kills = caught.length + units.length + facilities.length + sim.dunes.units.length;
     if (kills || sim.ornaments.length) {
       let points = 0;
+      for (const u of sim.dunes.units) {
+        spawnExplosion(u.x, u.y, "#f8bc70");
+        points += dunePoints[u.kind];
+      }
       for (const e of caught) {
         spawnExplosion(e.x, e.y, ENEMY_TYPES[e.type].color);
         points += ENEMY_TYPES[e.type].points;
@@ -383,6 +427,7 @@ export function stepSim(sim: Sim, input: SimInput) {
     }
     units.length = 0;
     facilities.length = 0;
+    sim.dunes.units.length = 0;
     sim.ornaments.length = 0;
     clearEnemies();
     clearEnemyShots();
@@ -400,9 +445,9 @@ export function stepSim(sim: Sim, input: SimInput) {
       if (volley.reindeer) spawnReindeer(sim.denver, CANVAS_W, CANVAS_H);
       if (volley.chainHit && !sim.damageImmunity) damagePlayer(sim);
     } else {
-      const step = sim.sector === 1 ? stepBoss : stepRefineryBoss;
+      const step = sim.sector === 1 ? stepBoss : sim.sector === 8 ? stepWyrm : stepRefineryBoss;
       for (const shot of step(boss, player, CANVAS_W, CANVAS_H))
-        spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy);
+        spawnEnemyShot(shot.x, shot.y, shot.dx, shot.dy, sim.sector === 8 ? Math.max(7, CANVAS_W / 110) : undefined);
     }
     const rupture = sim.sector === 3 ? 90 : BOSS_DEATH_TICKS;
     if (boss.dead && boss.deathTicks % 15 === 0 && boss.deathTicks < rupture) {
@@ -421,7 +466,8 @@ export function stepSim(sim: Sim, input: SimInput) {
       if (sim.sector === 1) {
         sim.transition = TRANSITION_TICKS;
         playSound("eruption");
-      } else sim.waitingForNextLevel = true;
+      } else if (sim.sector === 8) state.gameOver = true;
+      else sim.waitingForNextLevel = true;
       return;
     }
   }
@@ -524,6 +570,17 @@ export function stepSim(sim: Sim, input: SimInput) {
     fireVolley(sim, stepDenver(sim.denver, player, CANVAS_W, CANVAS_H, sim.sectorFrame));
     advanceOrnaments(sim.ornaments, player, CANVAS_W, CANVAS_H);
   }
+  const gate = sim.sector === 8 && !sim.stageCleared
+    ? stepDunes(sim.dunes, sim.sectorFrame, player, boss, !!input.target) : undefined;
+  if (gate === "clear") {
+    const healed = sim.dunes.cleared === GATE_COUNT && state.lives < MAX_HEARTS;
+    if (healed) state.lives++;
+    state.score += 500;
+    chargeBomb(sim, 1);
+    playSound(healed ? "heart" : "pickup");
+    sim.chainNotices.push({ x: player.x, y: player.y < 210 ? player.y + 86 : player.y - 60,
+      life: 78, text: healed ? "+500  +1 HEART" : "GAP +500" });
+  }
   updateEnemyShots();
 
   stepWeapons(sim, input, firing, !!activate);
@@ -538,6 +595,12 @@ export function stepSim(sim: Sim, input: SimInput) {
   for (const e of readyMines) {
     if (!enemies.includes(e)) continue;
     const blast = resolveBlast(enemies, e, BOMB_BLAST_RADIUS);
+    if (sim.sector === 8) {
+      for (const u of [...sim.dunes.units]) {
+        if (u.x < CANVAS_W + u.half && Math.hypot(u.x - e.x, u.y - e.y) < BOMB_BLAST_RADIUS)
+          hitDuneUnit(sim, u, u.hp);
+      }
+    }
     for (const victim of blast.victims) {
       spawnExplosion(victim.x, victim.y, ENEMY_TYPES[victim.type].color);
       tryDropPowerUp(victim.x, victim.y, state.difficulty, victim.type, state.peakTier);
@@ -580,6 +643,7 @@ export function stepSim(sim: Sim, input: SimInput) {
   if (!state.gameOver && !sim.damageImmunity && !sim.stageCleared) {
     if (enemyShotHits(player)) damagePlayer(sim);
     else if (sim.sector === 3) denverContact(sim);
+    else if (sim.sector === 8 && (gate === "hit" || duneContact(sim.dunes, player))) damagePlayer(sim);
   }
 
   updateParticles();
@@ -592,6 +656,14 @@ function resolveShots(sim: Sim, shots: Laser[], plasma: boolean) {
   for (let li = shots.length - 1; li >= 0; li--) {
     const l = shots[li];
     if (!l) break; // The final reactor hit clears both laser pools.
+    if (sim.sector === 8) {
+      const target = sim.dunes.units.find(u => shotHits(l, u, u.half, u.half));
+      if (target) {
+        hitDuneUnit(sim, target, 1);
+        shots.splice(li, 1);
+        continue;
+      }
+    }
     if ((sim.sector === 3 && hitDenverShot(sim, l)) || hitFacilityShot(sim, l) || hitBoss(sim, l)) {
       shots.splice(li, 1);
       continue;
@@ -607,9 +679,39 @@ function resolveShots(sim: Sim, shots: Laser[], plasma: boolean) {
   }
 }
 
+const dunePoints = { devil: 750, weed: 100, scarab: 250 };
+
+function hitDuneUnit(sim: Sim, u: DuneUnit, damage: number) {
+  u.hp -= damage;
+  u.hit = 4;
+  if (u.hp > 0) {
+    playSound("hit");
+    return;
+  }
+  const d = sim.dunes;
+  d.units.splice(d.units.indexOf(u), 1);
+  recordKill(sim, dunePoints[u.kind], 1);
+  offerHeart(sim, u);
+  if (u.kind === "devil") {
+    d.devils++;
+    sim.spreadTimer = SPREAD_TICKS;
+    sim.chainNotices.push({ x: u.x, y: u.y, life: 80, text: "SPREAD 10S" });
+    spawnBombExplosion(u.x, u.y);
+    spawnBlastRing(u.x, u.y, 115);
+    playSound("blast");
+  } else {
+    if (u.kind === "weed") d.weeds++;
+    else tryDropPowerUp(u.x, u.y, Math.max(3, sim.state.difficulty), "drone", sim.state.peakTier);
+    spawnExplosion(u.x, u.y, u.kind === "weed" ? "#ffd283" : "#86ffdd");
+  }
+}
+
 function fireVolley(sim: Sim, volley: ReturnType<typeof stepDenver>) {
   const speed = sim.boss ? Math.min(16, Math.max(9, CANVAS_W / 80)) : Math.min(9, Math.max(5, CANVAS_W / 150));
-  for (const s of volley.shots) spawnEnemyShot(s.x, s.y, s.dx, s.dy, speed);
+  for (const s of volley.shots) {
+    if (s.wing) spawnWingShot(s.x, s.y, speed);
+    else spawnEnemyShot(s.x, s.y, s.dx, s.dy, speed);
+  }
   if (volley.bombs.length) playSound("incoming");
   for (const b of volley.bombs) launchOrnament(sim.ornaments, b);
 }
@@ -867,6 +969,11 @@ function stepBomb(sim: Sim, activate: boolean) {
       if (reaches(unit, unit.half)) hitWinterTarget(sim, unit, 12);
     }
   }
+  if (sim.sector === 8) {
+    for (const unit of [...sim.dunes.units]) {
+      if (reaches(unit, unit.half)) hitDuneUnit(sim, unit, 12);
+    }
+  }
   if (bomb.age === BLAST_TICKS && bomb.points > 0) {
     sim.chainNotices.push({ x: bomb.x, y: bomb.y, life: 55, text: "+" + bomb.points });
   }
@@ -878,11 +985,13 @@ function stepBomb(sim: Sim, activate: boolean) {
 }
 
 export function startNextLevel(sim: Sim) {
-  if (!sim.waitingForNextLevel || sim.sector === 7) return;
+  if (!sim.waitingForNextLevel || sim.sector === 8) return;
   sim.waitingForNextLevel = false;
   const { state, player } = sim;
-  const next = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7 } as const;
+  sim.entry = sectorEntry(state);
+  const next = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8 } as const;
   sim.sector = next[sim.sector];
+  if (sim.sector === 8) sim.river = createRiver();
   if (sim.sector === 7) {
     sim.aspen = createAspen();
     sim.river = createRiver();
@@ -890,8 +999,6 @@ export function startNextLevel(sim: Sim) {
   if (sim.sector === 6) {
     sim.ski = createSki();
     sim.aspen = createAspen();
-    player.firing = false;
-    player.glowIntensity = 0;
   }
   if (sim.sector === 5) {
     sim.train = createTrain();
@@ -932,6 +1039,11 @@ export function startNextLevel(sim: Sim) {
   sim.waveBanner = 0;
   state.powerTier = null;
   state.powerTimer = 0;
+  // The locomotive scales the portrait down to fit the cab. Restore the
+  // normal firing offsets and collision box on the way out of the station.
+  player.width = player.height = PLAYER_SIZE;
+  player.firing = false;
+  player.glowIntensity = 0;
   player.x = CANVAS_W * 0.15;
   player.y = CANVAS_H / 2;
   rememberPosition(player);
@@ -959,7 +1071,8 @@ function hitFacilityShot(sim: Sim, shot: { x: number; y: number }) {
 }
 
 function bossVulnerable(boss: Boss) {
-  const entry = boss.variant === "krampus" ? KRAMPUS_ENTRY_TICKS
+  const entry = boss.variant === "wyrm" ? WYRM_ENTRY
+    : boss.variant === "krampus" ? KRAMPUS_ENTRY_TICKS
     : boss.variant === "refinery" ? REFINERY_ENTRY_TICKS : 120;
   return !boss.dead && boss.tick >= entry;
 }
@@ -997,6 +1110,10 @@ function strikeBoss(
       sim.bomb = null;
       clearEnemyShots();
       clearEnemies();
+      if (sim.sector === 8) {
+        sim.dunes.gust = sim.dunes.warning = sim.dunes.drift = sim.dunes.storm = 0;
+        sim.dunes.units.length = 0;
+      }
       if (sim.sector === 3) {
         sim.ornaments.length = sim.denver.units.length = sim.gifts.length = 0;
         sim.reserveTicks = sim.spreadTimer = 0;

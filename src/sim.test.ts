@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BOMB_CAPACITY,
+  MAX_HEARTS,
+  canRetryLevel,
+  retryLevel,
   SPREAD_TICKS,
   BOSS_DEATH_TICKS,
   TRANSITION_TICKS,
@@ -384,7 +387,7 @@ test("a hit costs one shield and grants a recovery window", () => {
   assert.equal(sim.state.lives, 6, "the window has closed");
 });
 
-test("losing the last shield ends the run", () => {
+test("losing the last heart ends the current attempt", () => {
   const sim = quietSim();
   sim.state.lives = 1;
   place("scout", sim.player.x, sim.player.y);
@@ -645,4 +648,70 @@ test("expired spare leaves the regular bomb intact and pauses preserve gifts", (
   steps(sim, 900);
   assert.equal(sim.reserveTicks, 0);
   assert.equal(sim.bombCharge, BOMB_CAPACITY);
+});
+
+test("three lives share the campaign and a continue rolls back only the failed level", () => {
+  const eyes = [{ x: 0.1, y: -0.1 }, { x: 0.27, y: 0.1 }] as const;
+  let sim = createSim(IMAGE, 6, eyes);
+  assert.equal(sim.attempts, 3);
+  assert.equal(retryLevel(sim), sim);
+  Object.assign(sim.state, { score: 23000, kills: 52, difficulty: 11, maxCombo: 13, peakTier: "overdrive", frame: 6012 });
+  sim.waitingForNextLevel = true;
+  startNextLevel(sim);
+  Object.assign(sim.state, { score: 42000, kills: 86, maxCombo: 16, peakTier: "plasma", lives: 0, gameOver: true });
+  sim.river.gold = 14;
+  sim.bombCharge = 1;
+  sim.sectorFrame = 590;
+  spawnEnemyShot(50, 100, 1, 0);
+  spawnLaser(100, 125);
+  assert.ok(canRetryLevel(sim));
+  sim = retryLevel(sim);
+  assert.equal(sim.player.image, IMAGE);
+  assert.equal(sim.player.eyeOffsets, eyes);
+  assert.equal(sim.attempts, 2);
+  assert.equal(sim.sector, 7);
+  assert.equal(sim.sectorFrame, 0);
+  assert.equal(sim.river.gold, 0);
+  assert.equal(sim.state.score, 23000);
+  assert.equal(sim.state.kills, 52);
+  assert.equal(sim.state.maxCombo, 13);
+  assert.equal(sim.state.peakTier, "overdrive");
+  assert.equal(sim.state.frame, 6012);
+  assert.equal(sim.state.lives, MAX_HEARTS);
+  assert.equal(sim.bombCharge, BOMB_CAPACITY);
+  assert.equal(getLasers().length + enemyShotCount(), 0);
+  sim.waitingForNextLevel = true;
+  sim.state.score += 5000;
+  startNextLevel(sim);
+  assert.equal(sim.attempts, 2);
+  assert.equal(sim.sector, 8);
+  for (const remaining of [2, 1]) {
+    sim.state.lives = 1;
+    sim.damageImmunity = 0;
+    spawnEnemyShot(sim.player.x, sim.player.y, -1, 0);
+    stepSim(sim, idle());
+    assert.equal(sim.state.gameOver, true);
+    const stopped = structuredClone(sim.state);
+    steps(sim, 40);
+    assert.deepEqual(sim.state, stopped);
+    assert.equal(canRetryLevel(sim), remaining > 1);
+    sim = retryLevel(sim);
+    assert.equal(sim.state.score, 28000);
+  }
+  assert.equal(sim.state.gameOver, true);
+  assert.equal(sim.attempts, 1);
+});
+
+test("leaving the ski train restores the normal flight hitbox and eye spacing for later levels", () => {
+  const sim = createSim(IMAGE, 4);
+  const full = sim.player.width;
+  steps(sim, 160);
+  assert.ok(sim.player.width < full);
+  for (const sector of [5, 6, 7, 8]) {
+    sim.waitingForNextLevel = true;
+    startNextLevel(sim);
+    assert.equal(sim.sector, sector);
+    assert.equal(sim.player.width, full);
+    assert.equal(sim.player.height, full);
+  }
 });

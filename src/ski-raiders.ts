@@ -1,4 +1,4 @@
-import { bound, EXPERT_BOOST, PURSUIT, SIGHT, TUCK, slopeAt, trailCenter, type Ski, type SkiKind, type SkiUnit } from "./ski-route";
+import { bound, EXPERT_BOOST, PURSUIT, SECTION, SIGHT, TUCK, slopeAt, trailCenter, type Ski, type SkiKind, type SkiUnit } from "./ski-route";
 
 // Distance cues give braking and tucking the same course. Each fork has a
 // clear approach, followed by optional extra traffic on its shortcut.
@@ -6,57 +6,37 @@ const armor = { snowboarder: 2, snowman: 3, patrol: 4, goblin: 2, snowcat: 5, go
 type Raider = keyof typeof armor;
 type Entry = [kind: Raider, lane: number, expertOnly?: boolean];
 const course: [at: number, ...pack: Entry[]][] = [
-  // Green run. Give the pilot a paired target, then introduce cross traffic.
-  [9, ["snowman", -0.6], ["snowboarder", 0.8]],
-  [130, ["goat", -1]],
+  // Give each encounter its own stretch of slope. The first gun fires once.
+  [9, ["snowman", -0.6]],
   [245, ["skier", -0.56]],
   [395, ["snowman", 0.58]],
-  [475, ["snowboarder", 0.74]],
-  [595, ["goat", 1], ["snowman", -0.65]],
-  [715, ["snowboarder", -0.76]],
+  [610, ["goat", 1]],
   [810, ["turret", 0.8]],
-  [925, ["goat", -1]],
-  [1155, ["snowboarder", 0.74]],
-  [1190, ["snowman", -0.62], ["patrol", 1, true]],
-  // Blue cruiser. Overtakes come from the opposite side of the lift.
-  [1350, ["goblin", 0.84], ["patrol", -1]],
-  [1480, ["turret", -0.8]],
-  [1580, ["snowboarder", 0.8], ["goat", -1, true]],
-  [1710, ["snowman", 0.65]],
-  [1790, ["goat", 1]],
+  [1020, ["snowboarder", -0.76]],
+  [1190, ["turret", -0.74], ["patrol", 1, true]],
+  // Blue cruiser. Two-shot guns alternate sides from here on.
+  [1350, ["goblin", 0.84]],
+  [1500, ["turret", -0.72]],
+  [1700, ["snowman", 0.65]],
   [1860, ["patrol", -1]],
-  [1980, ["skier", 0.56]],
   [2080, ["turret", 0.8]],
-  [2200, ["goat", -1], ["snowboarder", 0.72]],
-  [2340, ["patrol", 1]],
-  [2450, ["snowman", -0.58], ["goat", 1]],
-  [2575, ["snowboarder", -0.67]],
-  // Black diamond. Stagger the snowbanks and throws around the second fork.
-  [2700, ["snowcat", -0.66], ["patrol", 1]],
-  [2820, ["snowman", 0.58]],
-  [2920, ["goat", -1]],
-  [3125, ["goblin", 0.8]],
-  [3150, ["skier", -0.56]],
-  [3250, ["goat", 1]],
-  [3340, ["snowman", -0.63], ["goat", 1, true]],
-  [3435, ["patrol", -1]],
-  [3540, ["turret", 0.8]],
-  [3670, ["snowboarder", -0.7], ["goat", 1]],
-  [3780, ["goblin", -0.8], ["goat", 1, true]],
-  [3875, ["snowman", 0.58]],
-  [3970, ["patrol", 1]],
-  // Terrain park. The ramp lines carry the pilot over crossing pairs.
-  [4050, ["snowboarder", 0.8], ["goat", -1]],
-  [4160, ["snowman", -0.6]],
-  [4250, ["goblin", 0.74]],
-  [4360, ["turret", -0.8], ["patrol", 1]],
-  [4480, ["skier", 0.56]],
-  [4550, ["goblin", -0.78]],
-  [4650, ["snowboarder", -0.72]],
-  [4750, ["turret", 0.8]],
-  [4850, ["patrol", -1]],
-  [4940, ["snowboarder", 0.76]],
-  [5040, ["snowcat", 0.7], ["goat", -1]],
+  [2290, ["skier", 0.56]],
+  [2500, ["turret", -0.76]],
+  // Black diamond. Stagger the moving wall and crossfire around the fork.
+  [2700, ["snowcat", -0.66]],
+  [2900, ["goat", -1]],
+  [3125, ["turret", 0.66]],
+  [3290, ["skier", -0.56]],
+  [3500, ["turret", -0.7], ["goat", 1, true]],
+  [3700, ["goblin", 0.8]],
+  [3880, ["snowman", -0.66]],
+  // Terrain park. Skipping a ramp puts the skier in the next gun's sights.
+  [4050, ["snowboarder", 0.8]],
+  [4250, ["turret", 0.72]],
+  [4420, ["skier", 0.56]],
+  [4610, ["turret", -0.7]],
+  [4790, ["snowcat", 0.7]],
+  [4950, ["turret", 0.68]],
   [5130, ["snowman", -0.58]],
 ];
 
@@ -84,15 +64,21 @@ function spawn(s: Ski) {
     const z = entryZ[kind];
     const origin = kind === "skier" ? s.x + flank : kind === "patrol" ? 1.26 * lane : lane;
     const x = kind === "skier" ? origin : trailCenter(s.distance + z, s.hard) + origin;
-    s.units.push({ kind, x, z, age: 0, hp: armor[kind], hit: 0, dir: -Math.sign(origin), origin });
+    const repeat = kind === "turret" && cue[0] >= SECTION;
+    s.units.push({ kind, x, z, age: 0, hp: armor[kind], hit: 0, dir: -Math.sign(origin), origin, repeat });
   }
 }
 
 type Missile = Exclude<SkiKind, Raider>;
 
+// The second shot has its own warning and aim. Even on the fastest Expert
+// line the gun remains downhill through both shots (218 / 2.944 > 74 ticks).
 const lockTick = 6, fireTick = 34;
+function gunTick(u: SkiUnit) {
+  return u.repeat && u.age > fireTick ? u.age - 32 : u.age;
+}
 export function turretCharging(u: SkiUnit) {
-  return u.kind === "turret" && u.age >= lockTick && u.age < fireTick;
+  return u.kind === "turret" && gunTick(u) >= lockTick && gunTick(u) < fireTick;
 }
 
 // The destination lane is fixed at release. Launches can be dodged by
@@ -154,8 +140,8 @@ function move(s: Ski, u: SkiUnit) {
       break;
     case "turret":
       u.z -= scroll;
-      if (u.age === lockTick) u.target = s.x;
-      if (u.age === fireTick) launch(s, "bolt", u.x, u.z, u.target);
+      if (gunTick(u) === lockTick) u.target = s.x;
+      if (gunTick(u) === fireTick) launch(s, "bolt", u.x, u.z, u.target);
       break;
     case "snowboarder": {
       u.z -= scroll * 0.82;
@@ -196,7 +182,7 @@ function move(s: Ski, u: SkiUnit) {
     default: {
       const dz = closingSpeed(s, u.kind, scroll);
       u.z -= dz;
-      const aimZ = u.kind === "bolt" ? 0 : 32;
+      const aimZ = u.kind === "bolt" ? 4 : 32;
       u.x += (u.origin - u.x) * Math.min(1, dz / Math.max(1, z - aimZ));
     }
   }

@@ -7,10 +7,12 @@ import { drawBlastRings, drawParticles } from "./effects";
 import { rect, glow, type Context } from "./denver-sky-view";
 import { board } from "./ski-gates-view";
 import { reducedMotion } from "./flatirons-view";
-import { GORGE, DAM, bank, health, lift, riverPoint, submerged, type Unit } from "./river-route";
+import {
+  GORGE, RIFTMAW, FINAL_FALL_Z, bank, health, lift, raftScale, unitScale, riverPoint, submerged, eyeOpen, type Unit,
+} from "./river-route";
 import { hidden } from "./river";
 import { canyon, bridge } from "./river-canyon-view";
-import { bossView, timber, saw } from "./river-boss-view";
+import { bossView } from "./river-boss-view";
 import {
   ink,
   white,
@@ -18,6 +20,7 @@ import {
   red,
   gold,
   raft,
+  timber,
   helmet,
   fish,
   riftling,
@@ -52,7 +55,7 @@ function waterfall(c: Context, y: number, t: number) {
 
 function actor(c: Context, u: Unit, t: number) {
   const p = riverPoint(u.x, u.z);
-  const size = Math.min(p.half / 83, H / 230);
+  const size = unitScale(p.half);
   if (u.kind === "bridge") return bridge(c, p.y);
   if (u.kind === "falls") return waterfall(c, p.y, t);
   if (u.kind === "fork") {
@@ -75,7 +78,7 @@ function actor(c: Context, u: Unit, t: number) {
     c.restore();
     return;
   }
-  if (bank.has(u.kind) && u.age < 56) {
+  if ((bank.has(u.kind) || u.kind === "pirate") && u.age < 56) {
     c.save();
     c.scale(1 / size, 1 / size);
     c.strokeStyle = "#ffda61";
@@ -115,9 +118,6 @@ function actor(c: Context, u: Unit, t: number) {
       c.rotate(Math.sin(t / 31) * 0.26);
       timber(c, -17, -3, 34);
       break;
-    case "saw":
-      saw(c, t);
-      break;
     case "fish":
       c.translate(0, -7 * Math.sin(Math.max(0, u.z) * 0.035));
       c.scale(u.vx > 0 || (!u.vx && u.origin < 0) ? -1.35 : 1.35, 1.35);
@@ -139,16 +139,14 @@ function actor(c: Context, u: Unit, t: number) {
       riftling(c);
       if (u.age < 56) timber(c, -15, 10, 30);
       break;
-    case "shot":
-    case "dynamite":
+    case "plasma":
       glow(c, "#ff4c33cf", 0, 0, 13);
-      rect(c, ink, -5, -5, 10, 11);
-      rect(c, red, -4, -4, 8, 9);
-      rect(c, gold, -3, -3, 5, 6);
-      rect(c, white, -2, -2, 3, 3);
-      if (u.kind === "dynamite") {
-        rect(c, ink, -5, 0, 10, 2);
-        rect(c, gold, 0, -9, 2, 5);
+      for (let i = -5; i <= 5; i++) {
+        const h = 6 - Math.abs(i);
+        rect(c, ink, i, -h - 1, 1, h * 2 + 3);
+        rect(c, red, i, -h, 1, h * 2 + 1);
+        if (h > 2) rect(c, gold, i, 2 - h, 1, h * 2 - 3);
+        if (h > 3) rect(c, white, i, 3 - h, 1, h * 2 - 5);
       }
       break;
     case "ski":
@@ -216,7 +214,7 @@ function pilot(c: Context, sim: Sim, t: number) {
   const r = sim.river,
     p = riverPoint(r.x, 0);
   const air = lift(r) * (reducedMotion.matches ? 0.23 : 1);
-  const size = Math.min(H / 184, p.half / 77);
+  const size = raftScale(p.half);
   const scale = size * (1 + air * 0.4);
   const y = Math.max(113 + (11 + air * 3) * scale, p.y - 9 * size - air * size * 9);
   const eyes = getEyePositions(sim.player, 0, 0).map((eye) => ({
@@ -313,8 +311,8 @@ function labels(c: Context, sim: Sim) {
     size = W < 800 ? 12 : 14,
     bar = Math.min(358, W * 0.42);
   board(c, title, mid, 86, size, b ? red : foam);
-  board(c, "GOLD " + r.gold, W - 64, 86, 12, gold, 110);
-  if (!sim.spreadTimer) board(c, Math.round(18 * r.speed) + " MPH", 64, 86, 12, foam, 110);
+  board(c, "GOLD " + r.gold, 64, 86, 12, gold, 110);
+  if (!sim.spreadTimer) board(c, Math.round(18 * r.speed) + " MPH", W - 64, 86, 12, foam, 110);
   const sum = (a: number[]) => a.reduce((v, h) => v + h, 0);
   rect(c, ink, mid - bar / 2, 98, bar, 10);
   rect(
@@ -322,11 +320,11 @@ function labels(c: Context, sim: Sim) {
     b ? red : foam,
     mid - bar / 2 + 2,
     100,
-    (bar - 4) * (r.finish ? 1 : b ? sum(b.hp) / sum(health[b.phase]) : d / DAM),
+    (bar - 4) * (r.finish ? 1 : b ? sum(b.hp) / sum(health[b.phase]) : d / RIFTMAW),
     6,
   );
   if (r.finish) {
-    if (r.finish > 163) board(c, "RIFTMAW DOWN!", mid, H * 0.59, Math.min(28, W / 19), gold);
+    if (r.finish > 183) board(c, "RIFTMAW DOWN!", mid, H * 0.59, Math.min(28, W / 19), gold);
     return;
   }
   let hint = r.notice ? r.message : "";
@@ -336,13 +334,9 @@ function labels(c: Context, sim: Sim) {
         ? submerged(b)
           ? "WATCH THE BUBBLES"
           : "FIRE AT TROUTZILLA"
-        : b.phase === "guns"
-          ? "BREAK BOTH CANNONS"
-          : b.phase === "mill"
-            ? "BLAST THE SAWMILL"
-            : b.phase === "dam"
-              ? "BREAK THE DAM"
-              : "HIT THE ENGINE!";
+        : eyeOpen(b)
+          ? "HIT THE EYE!  DODGE RED WAVES"
+          : "SHATTER THE GLOWING FINS";
   else if (!hint) {
     if (r.air) hint = "AIRBORNE";
     else if (r.units.some((u) => u.kind === "falls" && u.z > 0)) hint = "WATERFALL AHEAD!";
@@ -369,7 +363,10 @@ export function drawRiver(c: Context, sim: Sim) {
   c.imageSmoothingEnabled = false;
   canyon(c, r);
   for (const u of r.units) if (u.kind === "falls" || u.kind === "bridge") actor(c, u, t);
-  if (r.boss?.phase === "engine" && !r.finish) waterfall(c, riverPoint(0, 162).y, t);
+  if (r.boss?.phase === "riftmaw" && !r.finish) {
+    const lip = FINAL_FALL_Z + Math.max(0, 64 - r.boss.age);
+    waterfall(c, riverPoint(0, lip).y, t);
+  }
   if (r.boss) bossView(c, r);
   for (const u of r.units) if (u.kind !== "falls" && u.kind !== "bridge") actor(c, u, t);
   pilot(c, sim, t);

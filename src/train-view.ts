@@ -11,7 +11,7 @@ import { snowfall } from "./denver-snow-view";
 import { landscapeView, boarding, exitProgress, clipOpenTrack } from "./train-landscape-view";
 import { drawEngines } from "./locomotive-view";
 import { drawRaiders } from "./train-enemies-view";
-import { exposed, clamp, duckUnder, smashable, smashSpeed, downhill, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, railDistance, type Train } from "./train";
+import { exposed, clamp, duckUnder, holdJump, slideSurging, smashable, smashSpeed, downhill, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, railDistance, type Train } from "./train";
 import { reducedMotion } from "./flatirons-view";
 
 const cream = "#ffe5a1", aqua = "#91fbff", panel = "#070c28ed";
@@ -86,14 +86,9 @@ function instruments(c: Context, sim: Sim) {
   }
   c.globalAlpha *= boarding(t);
   drawHUD(c, sim);
-  if (f < 192) {
-    const y = Math.max(138, H * 0.24);
-    c.globalAlpha = boarding(t) * clamp((192 - f) / 28);
-    rect(c, panel, 0, y - 49, W, 94);
-    label(c, "SECTOR 04 - SKI TRAIN", mid, y - 7, Math.min(32, W / 24), cream);
-    label(c, "UNION STATION  >  WINTER PARK", mid, y + 24, 15, aqua);
-    return;
-  }
+  if (f < 120) return;
+  const avalancheTitle = slideSurging(t) ? "SURGE " + t.wave + "/3"
+    : t.pressure > 0.75 ? "SNOW CLOSING!" : "AVALANCHE!";
   const chapter =
     f < HILLS
       ? "ALL ABOARD"
@@ -103,7 +98,7 @@ function instruments(c: Context, sim: Sim) {
           ? "THE CLIMB"
           : f < SLIDE ? "DOWNHILL"
           : f < TUNNEL
-            ? "AVALANCHE!"
+            ? avalancheTitle
             : f < CHASE
               ? "MOFFAT TUNNEL"
               : "PHANTOM EXPRESS";
@@ -137,7 +132,7 @@ function instruments(c: Context, sim: Sim) {
       rect(c, car.flash ? "#ff845d" : "#71fbab", W - 92 + i * 30, 88, car.hp * 8, 7);
     }
     const next = t.hazards.find(h => !h.cleared && railDistance(t, h) >= 0 &&
-      railDistance(t, h) < Math.max(330, t.speed * 65));
+      railDistance(t, h) < Math.max(h.kind === "leap" ? 480 : 330, t.speed * 70));
     if (f < 410) tip = touch ? "DRAG RIGHT TO ACCELERATE" : "HOLD D TO ACCELERATE";
     if (next) {
       const k = next.kind;
@@ -150,10 +145,17 @@ function instruments(c: Context, sim: Sim) {
         else tip = touch ? "DRAG RIGHT TO SMASH" : "HOLD D TO SMASH";
       } else {
         const leap = k === "leap";
-        const ready = railDistance(t, next) < t.speed * (leap ? 41 : 35);
-        tip = t.jump ? "" : !ready ? (leap ? "CANYON AHEAD" : "GAP AHEAD")
-          : leap ? (touch ? "HOLD JUMP!" : "HOLD UP!")
-          : touch ? "JUMP!" : "UP   JUMP!";
+        const combo = t.hazards.some(h => duckUnder(h.kind) && h.at > next.at && h.at - next.at < 100);
+        const ready = railDistance(t, next) < t.speed * (leap ? 38 : 32);
+        const hold = holdJump(k, t.speed);
+        if (t.jump) tip = combo ? "LAND AND DUCK!" : "";
+        else if (leap && t.speed < 6 && t.steam >= 90 && t.gear < 2)
+          tip = touch ? "HOLD WHISTLE TO BOOST" : "HOLD SPACE TO BOOST";
+        else if (leap && t.speed < 6) tip = touch ? "DRAG RIGHT TO ACCELERATE" : "HOLD D TO ACCELERATE";
+        else if (!ready && leap) tip = "CANYON   HOLD AT GOLD";
+        else if (!ready) tip = hold ? "HOLD AT GOLD" : combo ? "TAP THEN DUCK" : "TAP AT GOLD";
+        else if (hold) tip = touch ? "HOLD JUMP!" : "HOLD UP!";
+        else tip = touch ? "TAP JUMP!" : "TAP UP!";
       }
     }
     if (f >= SLIDE) {
