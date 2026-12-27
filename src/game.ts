@@ -1,3 +1,4 @@
+import { accessoryShelf, collectAccessory, dialogPortrait } from "./dialog-portrait-view";
 import { SLALOM, WYRM_TICK } from "./dunes";
 import { drawDunesLandscape } from "./dunes-landscape-view";
 import { drawDuneField, drawWyrm, drawDunesHUD, drawStorm } from "./dunes-view";
@@ -355,7 +356,14 @@ function onKeyUp(e: KeyboardEvent) {
   keys.delete(e.key.toLowerCase());
 }
 
-function openIntermission(content: string) {
+function showPanel(record = false) {
+  const mood = sim.state.paused ? "pause" : sim.stageCleared || sim.waitingForNextLevel ? "win"
+    : runEnded ? "out" : "dazed";
+  overlay.querySelector("h2")!.prepend(dialogPortrait(sim.player, mood, sim.sector, record));
+  overlay.showModal();
+}
+
+function openIntermission(content: string, record = false) {
   release();
   input.bombRequested = false;
   pauseAudio(true);
@@ -370,7 +378,7 @@ function openIntermission(content: string) {
     e.preventDefault();
     leave();
   };
-  overlay.showModal();
+  showPanel(record);
   document.getElementById("menu")!.onclick = () => leave();
 }
 
@@ -385,9 +393,7 @@ function pauseGame() {
   if (sim.state.gameOver || sim.state.paused || sim.waitingForNextLevel) return;
   sim.state.paused = true;
   const downhill = sim.sector === 5 || sim.sector === 7;
-  openIntermission(`<h2><svg aria-hidden="true" width="16" height="18" viewBox="0 0 16 18" fill="currentColor">
-      <path d="M0 0h6v18H0zM10 0h6v18h-6z"/>
-    </svg>Paused</h2>
+  openIntermission(`<h2>Paused</h2>
     ${statPair("Score", sim.state.score, "Lives left", sim.attempts)}
     <div class="destination">
       <span>Level 0${sim.sector}</span>
@@ -426,6 +432,7 @@ function pauseGame() {
       <button id="resume" class="primary" autofocus>Resume</button>
       <button id="menu">Menu</button>
     </div>`);
+  overlay.querySelector(".level-help")!.after(accessoryShelf(sim.player));
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
     if (sim.sector === 6 || sim.sector === 8) {
@@ -457,9 +464,8 @@ function showNextLevel() {
   controls.hidden = true;
   const next = (sim.sector + 1) as Sim["sector"];
   const [destination, route] = stages[next];
-  openIntermission(`<h2><svg aria-hidden="true" width="22" height="18" viewBox="0 0 11 9" fill="currentColor">
-      <path d="M0 3h2v2h2V3h2V1h2V0h3v2H9v2H7v2H5v2H3V7H2V6H0z"/>
-    </svg>Level 0${sim.sector} cleared</h2>
+  openIntermission(`<h2>Level 0${sim.sector} cleared</h2>
+    <p class="reward">${collectAccessory(sim.sector, playtest)}</p>
     ${statPair("Score", sim.state.score, "Health", repair)}
     <div class="destination">
       <span>Up next · Level 0${next}</span>
@@ -583,7 +589,9 @@ async function endGame() {
     : sim.sector === 3
     ? statPair("Bombs stopped", sim.interceptions, "Best volley", sim.bestVolley)
     : "";
+  const reward = stageCleared ? collectAccessory(sim.sector, playtest) : "";
   const result = `<h2>${title}</h2>
+    ${reward ? `<p class="reward">${reward}</p>` : ""}
     <div class="destination"><span>Final score</span><h3>${state.score.toLocaleString()}</h3></div>
     <div class="run-stats">${statPair("Kills", state.kills, "Best chain", state.maxCombo)}${stats}</div>`;
   const actions = `<div class="level-actions">
@@ -625,7 +633,7 @@ async function endGame() {
     };
     overlay.oncancel = null;
     overlay.returnValue = "skip";
-    overlay.showModal();
+    showPanel();
     field.select();
     await new Promise((resolve) => overlay.addEventListener("close", resolve, { once: true }));
     if (overlay.returnValue === "save") name = field.value;
@@ -651,7 +659,7 @@ async function endGame() {
       : "Best " + (priorBest?.score ?? 0);
   openIntermission(result + `<section class="run-board">
     <h3>${status}</h3><div id="results" aria-label="High scores"></div>
-  </section>` + actions);
+  </section>` + actions, record);
   showBoard(document.getElementById("results")!, entries.slice(0, LEADERBOARD_SIZE));
   document.getElementById("retry")!.onclick = () => leave(true);
 }
