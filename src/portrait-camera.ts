@@ -30,6 +30,7 @@ export async function openCamera(dialog: HTMLDialogElement, accept: (file: File)
     <p id="photo-details" role="status">Waiting for camera access…</p>
     <div class="viewfinder" hidden>
       <video muted playsinline aria-label="Mirrored camera preview"></video>
+      <div class="head-guide" aria-hidden="true"></div>
     </div>
     <div class="portrait-actions camera-actions">
       <button class="primary" hidden>Take photo</button>
@@ -78,7 +79,7 @@ export async function openCamera(dialog: HTMLDialogElement, accept: (file: File)
       return fail("Camera interrupted. Try again or choose a photo.");
     }
     stop();
-    video.replaceWith(photo);
+    frame.replaceChildren(photo);
     title.textContent = "Review photo";
     status.textContent = "The camera is off.";
     retake.hidden = false;
@@ -118,7 +119,7 @@ export async function openCamera(dialog: HTMLDialogElement, accept: (file: File)
     return;
   }
   if (signal.aborted || !dialog.open) return;
-  status.textContent = "Center your face in the frame.";
+  status.textContent = "Fill the oval with your head. Align your eyes with the marks.";
   frame.hidden = action.hidden = false;
   action.onclick = takePhoto;
   action.focus();

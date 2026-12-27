@@ -198,17 +198,22 @@
   font-size: clamp(10px, 3vw, 13px);
 }
 .portrait-consent [role="status"] {
+  min-height: 3em;
+  display: grid;
+  align-content: center;
   text-align: center;
   text-wrap: balance;
 }
 .viewfinder {
+  position: relative;
+  overflow: hidden;
   width: min(100%, 52dvh);
   aspect-ratio: 1;
   margin: 0 auto 20px;
   background: var(--shadow);
   box-shadow: 0 0 0 2px var(--edge);
 }
-.viewfinder > * {
+.viewfinder :is(video, canvas) {
   display: block;
   width: 100%;
   height: 100%;
@@ -217,12 +222,44 @@
 .viewfinder video {
   transform: scaleX(-1);
 }
+.head-guide {
+  position: absolute;
+  /* Leave room for hair and keep the chin just above the editor's 84% cut. */
+  inset: 6% 21% 18%;
+  pointer-events: none;
+  border: 2px solid var(--aqua);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px var(--ink),
+    0 0 0 1px var(--ink),
+    0 0 0 50vmin color-mix(in srgb, var(--shadow) 42%, transparent);
+}
+.head-guide::before,
+.head-guide::after {
+  content: "";
+  position: absolute;
+  /* The initial eye targets sit on the middle row of the 44px sprite. */
+  top: 59%;
+  transform: translateY(-50%);
+  width: 10%;
+  height: 3px;
+  background: var(--gold);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.head-guide::before {
+  left: -5%;
+}
+.head-guide::after {
+  right: -5%;
+}
 @media (min-width: 560px) and (max-height: 480px) {
   .photo-picker {
     width: min(740px, 96vw);
+    padding: 12px;
   }
   #photo-details p {
-    margin-block: 10px;
+    margin-block: 8px;
+    line-height: 1.35;
   }
   .photo-sources {
     display: flex;
