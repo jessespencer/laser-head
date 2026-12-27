@@ -1,3 +1,5 @@
+import { airportCheckpoint, airportKeys, airportStops, autopilot } from "./airport";
+import { drawAirportBackground, drawAirportField, drawAirportHUD } from "./airport-view";
 import { accessoryShelf, collectAccessory, dialogPortrait } from "./dialog-portrait-view";
 import { SLALOM, WYRM_TICK } from "./dunes";
 import { drawDunesLandscape } from "./dunes-landscape-view";
@@ -253,17 +255,20 @@ export function startGame(
 // or earned upgrades can leak into the encounter under test.
 function jumpTo(key: string) {
   const { image, eyeOffsets } = sim.player;
+  const airport = sim.sector === 9 && airportKeys.includes(key);
   const dunes = sim.sector === 8 && /^[1-6]$/.test(key);
   const aspen = sim.sector === 6 && /^[1-8]$/.test(key);
   const reach = aspen ? -1 : ["7", "8", "9", "h", "o", "q"].indexOf(key);
   const descent = ["g", "r", "i", "j", "y"].indexOf(key);
   const stop = ["t", "f", "c", "v", "u", "b"].indexOf(key);
-  const sector = dunes ? 8 : reach >= 0 ? 7 : aspen ? 6 : descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3;
+  const sector = airport ? 9 : dunes ? 8 : reach >= 0 ? 7 : aspen ? 6 : descent >= 0 ? 5 : stop >= 0 ? 4 : key === "0" ? 1 : 3;
   sim = createSim(image, sector, eyeOffsets);
   sim.sectorFrame = stop >= 0 ? [0, HILLS, CLIMB, SLIDE, TUNNEL, CHASE][stop]
     : key === "k" || key === "l" ? KRAMPUS_TICK : Math.max(0, Number(key) - 1) * 900 + 1;
   sim.sectorFrame = Math.max(0, sim.sectorFrame - 1);
-  if (dunes) {
+  if (airport) {
+    airportCheckpoint(sim, airportKeys.indexOf(key));
+  } else if (dunes) {
     sim.sectorFrame = [0, 510, 1600, SLALOM - 120, 3230 - 1, WYRM_TICK - 1][Number(key) - 1];
   } else if (reach >= 0) {
     sim.sectorFrame = checkpoints[reach];
@@ -283,7 +288,7 @@ function jumpTo(key: string) {
       sim.aspen.finish = 1;
     }
   }
-  if (key === "l") {
+  if (!airport && key === "l") {
     // Join the victory sequence as the station lights come back on.
     sim.boss = createKrampus(CANVAS_W, CANVAS_H);
     for (const part of sim.boss.parts) part.hp = 0;
@@ -406,6 +411,9 @@ function pauseGame() {
       <p>Fire when Troutzilla surfaces. Break Riftmaw’s glowing fins, then shoot the eye. Dodge red waves and shoot down plasma.</p>
       <p class="keys">A/D steer · S paddle · W brake<br>Space fire · X water blast</p>
       <p class="touch">Drag to steer and fire. Drag down to paddle or up to brake. Tap Bomb for a water blast.</p>`
+    : sim.sector === 9 ? `<p>Clear the terminal with eye lasers and smart bombs. Board automatically. In the jet, bomb on green and hit red cases to chain a blast.</p>
+      <p>Shoot bags and pyramid eyes. Bomb Blucifer’s gold hooves, fly high to dodge his charge, then shoot the red eye after ejection.</p>
+      <p class="touch">Drag to fly and shoot. Tap Bomb to launch or drop.</p>`
     : sim.sector === 8 ? `<p>Dodge pink bolts and steer against gusts. Shoot the blue eye for spread fire and red mines for chain blasts.</p>
       <p>Fly between the arrows at Star Dune. Clear all four gaps to recover a heart.</p>
       <p>Break the Sandwyrm’s two fangs, then fire into its eye.</p>
@@ -435,11 +443,15 @@ function pauseGame() {
   overlay.querySelector(".level-help")!.after(accessoryShelf(sim.player));
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
-    if (sim.sector === 6 || sim.sector === 8) {
-      const stops = sim.sector === 8 ? ["Valley", "Dust devil", "Windstorm", "Star Dune", "High Dune", "Sandwyrm"]
+    if (sim.sector === 6 || sim.sector === 8 || sim.sector === 9) {
+      const stops = sim.sector === 9 ? airportStops
+        : sim.sector === 8 ? ["Valley", "Dust devil", "Windstorm", "Star Dune", "High Dune", "Sandwyrm"]
         : ["Aspen", "Ski hill", "Creek", "Hunter", "Bells", "Twins", "Core", "Aurora"];
       overlay.insertAdjacentHTML("beforeend", "<p>Playtest · Jump to a checkpoint</p>" +
-        stops.map((name, i) => `<button data-jump="${i + 1}">${i + 1} ${name}</button>`).join(" "));
+        stops.map((name, i) => {
+          const key = sim.sector === 9 ? airportKeys[i] : String(i + 1);
+          return `<button data-jump="${key}">${key.toUpperCase()} ${name}</button>`;
+        }).join(" "));
     } else overlay.insertAdjacentHTML("beforeend", `<p>Playtest · Jump to a checkpoint</p>
       <button data-jump="0">Campaign</button> <button data-jump="1">Denver</button> <button data-jump="k">Krampus</button>
       <button data-jump="l">Fireworks</button>
@@ -575,8 +587,10 @@ async function endGame() {
   const { state, stageCleared, player } = sim;
   if (!stageCleared && !canRetryLevel(sim)) playSound("defeat");
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
-  const title = stageCleared ? "Sandwyrm down!" : collision ? "Collision!" : "Game over";
-  const stats = sim.sector === 8
+  const title = stageCleared ? "Colorado saved!" : collision ? "Collision!" : "Game over";
+  const stats = sim.sector === 9
+    ? statPair("Carts hit", sim.airport.destroyed, "Best blast", sim.airport.bestBlast)
+    : sim.sector === 8
     ? statPair("Tumbleweeds", sim.dunes.weeds, "Dust devils", sim.dunes.devils)
     : sim.sector === 7
     ? statPair("Nuggets", sim.river.gold, "Waterfalls", sim.river.falls)
@@ -674,7 +688,15 @@ function loop(now: number) {
       clock.advance(now, () => {
         if (state.gameOver || sim.waitingForNextLevel) return;
         if (bench) driveScene(bench.name, sim, input, benchTick++);
+        const guided = sim.sector === 9 && input.target && autopilot(sim);
         stepSim(sim, input);
+        // Keep a held drag anchored to the cockpit through takeoff and ejection.
+        if (guided && input.target) {
+          originX += sim.player.x - input.target.x;
+          originY += sim.player.y - input.target.y;
+          input.target.x = sim.player.x;
+          input.target.y = sim.player.y;
+        }
       }),
     );
   if (sim.waitingForNextLevel && !bench) {
@@ -702,7 +724,7 @@ function loop(now: number) {
     if (train || sim.sector >= 5) controls.hidden = sim.stageCleared;
     if (!sim.stageCleared || restored)
       scoreMusic(sim.sector === 6 ? 1 : sim.sector,
-        !!sim.boss || !!sim.train.phase || sim.ski.stage === 4 || sim.aspen.twins?.phase === 3 || !!sim.river.boss,
+        !!sim.boss || !!sim.train.phase || sim.ski.stage === 4 || sim.aspen.twins?.phase === 3 || !!sim.river.boss || !!sim.airport.boss,
         state.multiplier, restored, train && !sim.train.detached ? sim.train.speed : 0);
     const disabled = !bombReady(sim);
     const label = sim.bomb?.fuse ? "Burst" : "Bomb";
@@ -783,9 +805,11 @@ function renderGame() {
   const defeat = sector === 1 && boss?.dead ? boss.deathTicks / BOSS_DEATH_TICKS : 0;
   const blast = sim.waitingForNextLevel ? 1 : transition > 0 ? 1 - transition / TRANSITION_TICKS : 0;
   const midnight = sector === 3 && !!boss && krampusPhase(boss) === 3;
-  const finale = sector === 6 ? sim.aspen.finish / FINALE_TICKS
+  const finale = sector === 9 ? sim.airport.finish / FINALE_TICKS : sector === 6 ? sim.aspen.finish / FINALE_TICKS
     : sector === 3 && boss?.dead ? boss.deathTicks / FINALE_TICKS : 0;
-  if (sector === 8) {
+  if (sector === 9) {
+    drawAirportBackground(ctx, sim);
+  } else if (sector === 8) {
     drawDunesLandscape(ctx, sectorFrame);
     drawStorm(ctx, sim.dunes, sectorFrame);
   } else if (sector === 6) drawAspen(ctx, sectorFrame, sim.aspen.lakeAt, finale);
@@ -823,7 +847,9 @@ function renderGame() {
     if (boss) drawWyrm(ctx, boss);
     drawDuneField(ctx, sim.dunes, sectorFrame);
   } else if (boss) drawBoss(ctx, boss);
-  drawPlayer(ctx, sim);
+  if (sector === 9) {
+    drawAirportField(ctx, sim);
+  } else drawPlayer(ctx, sim);
   if (damageImmunity > 0 && !finale) {
     ctx.save();
     ctx.strokeStyle = "#8ef";
@@ -867,6 +893,7 @@ function renderGame() {
     );
   }
   ctx.restore();
+  if (sector === 9) drawAirportHUD(ctx, sim);
   if (sector === 8) drawDunesHUD(ctx, sim.dunes, sectorFrame, boss);
   if (sector === 6) drawAspenChapters(ctx, sim);
   if (sector === 3 && (!boss || finale)) drawDenverChapter(ctx, sectorFrame, CANVAS_W, CANVAS_H, finale);

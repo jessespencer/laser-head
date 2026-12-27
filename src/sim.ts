@@ -1,3 +1,4 @@
+import { autopilot, createAirport, onPlane, stepAirport, type Airport } from "./airport";
 import {
   createDunes, createWyrm, duneContact, stepDunes, stepWyrm, GATE_COUNT, WYRM_ENTRY, WYRM_TICK,
   type Dunes, type DuneUnit,
@@ -160,12 +161,17 @@ export interface Detonator {
 }
 
 export function bombReady(sim: Sim) {
+  if (sim.sector === 9) {
+    if (autopilot(sim) || sim.stageCleared) return false;
+    if (onPlane(sim)) return !sim.airport.reload;
+  }
   if (sim.sector === 7) return !sim.stageCleared && !sim.river.bomb && sim.bombCharge === BOMB_CAPACITY;
   if (sim.sector === 5) return !sim.ski.bomb && sim.ski.bossHp > 0 && sim.bombCharge === BOMB_CAPACITY;
   return !sim.stageCleared && (sim.sector !== 4 || sim.train.detached || (sim.train.route >= DEPART && sim.train.route < TUNNEL)) && (sim.bomb ? sim.bomb.fuse > 0 : sim.bombCharge === BOMB_CAPACITY);
 }
 
 export interface Sim {
+  airport: Airport;
   dunes: Dunes;
   river: River;
   aspen: ReturnType<typeof createAspen>;
@@ -188,7 +194,7 @@ export interface Sim {
   boss: Boss | null;
   /** The sector's boss is dead; the player can no longer be hurt. */
   stageCleared: boolean;
-  sector: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  sector: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
   /** Includes the current attempt. GameState.lives is the heart meter. */
   attempts: number;
   entry: ReturnType<typeof sectorEntry>;
@@ -243,6 +249,7 @@ export function createSim(image: HTMLImageElement, initialSector: Sim["sector"] 
     player: createPlayer(image, eyeOffsets),
     train: createTrain(),
     ski: createSki(),
+    airport: createAirport(),
     dunes: createDunes(),
     river: createRiver(),
     aspen: createAspen(),
@@ -325,7 +332,7 @@ function recordKill(sim: Sim, basePoints: number, killCount: number) {
 }
 
 function chargeBomb(sim: Sim, amount: number) {
-  if (sim.bomb || sim.bombCharge >= BOMB_CAPACITY) return;
+  if ((sim.sector === 9 && onPlane(sim)) || sim.bomb || sim.bombCharge >= BOMB_CAPACITY) return;
   sim.bombCharge = Math.min(BOMB_CAPACITY, sim.bombCharge + amount);
   if (sim.bombCharge === BOMB_CAPACITY) playSound("ready");
 }
@@ -363,9 +370,9 @@ export function stepSim(sim: Sim, input: SimInput) {
     updateShake();
     return;
   }
-  if (sim.sector === 4 || sim.sector === 6) {
+  if (sim.sector === 4 || sim.sector === 6 || sim.sector === 9) {
     sim.chainNotices = sim.chainNotices.filter(n => --n.life > 0);
-    const step = sim.sector === 6 ? stepAspen : stepTrain;
+    const step = sim.sector === 9 ? stepAirport : sim.sector === 6 ? stepAspen : stepTrain;
     step(sim, input, !!activate, { stepWeapons, stepBomb, damagePlayer, recordKill, chargeBomb, offerHeart });
     updateParticles();
     updateBlastRings();
@@ -466,8 +473,7 @@ export function stepSim(sim: Sim, input: SimInput) {
       if (sim.sector === 1) {
         sim.transition = TRANSITION_TICKS;
         playSound("eruption");
-      } else if (sim.sector === 8) state.gameOver = true;
-      else sim.waitingForNextLevel = true;
+      } else sim.waitingForNextLevel = true;
       return;
     }
   }
@@ -985,12 +991,16 @@ function stepBomb(sim: Sim, activate: boolean) {
 }
 
 export function startNextLevel(sim: Sim) {
-  if (!sim.waitingForNextLevel || sim.sector === 8) return;
+  if (!sim.waitingForNextLevel || sim.sector === 9) return;
   sim.waitingForNextLevel = false;
   const { state, player } = sim;
   sim.entry = sectorEntry(state);
-  const next = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8 } as const;
+  const next = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9 } as const;
   sim.sector = next[sim.sector];
+  if (sim.sector === 9) {
+    sim.dunes = createDunes();
+    sim.airport = createAirport();
+  }
   if (sim.sector === 8) sim.river = createRiver();
   if (sim.sector === 7) {
     sim.aspen = createAspen();

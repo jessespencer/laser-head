@@ -1,7 +1,7 @@
 import { aspenLocation } from "./aspen-chapters-view";
 import { drawHeart } from "./ordnance-view";
 import { CANVAS_W, COMBO_WINDOW } from "./types";
-import { BOMB_CAPACITY, MAX_HEARTS, SPREAD_TICKS, type Sim } from "./sim";
+import { BOMB_CAPACITY, MAX_HEARTS, SPREAD_TICKS, bombReady, type Sim } from "./sim";
 import { POWER_TIERS } from "./power";
 import { musicMuted, soundMuted } from "./audio";
 
@@ -48,7 +48,7 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
           ? "FLATIRONS - WAVE " + String(sim.waveNumber || 1).padStart(2, "0")
           : sector === 2 ? "DOWNTOWN BOULDER" : sector === 3 ? "DENVER" : sector === 4 ? "SKI TRAIN"
           : sector === 6 ? aspenLocation(sectorFrame, sim.aspen.lakeAt) : sector === 7 ? "ARKANSAS RIVER"
-          : sector === 8 ? "SAND DUNES" : "WINTER PARK",
+          : sector === 8 ? "SAND DUNES" : sector === 9 ? "DENVER AIRPORT" : "WINTER PARK",
       mid,
       46,
       "#ccc1eb",
@@ -66,7 +66,7 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
     );
   }
   c.textAlign = "right";
-  const ready = bombCharge === BOMB_CAPACITY;
+  const ready = sector === 9 ? bombReady(sim) : bombCharge === BOMB_CAPACITY;
   const energy = bombCharge;
   const action = (matchMedia("(pointer: coarse)").matches ? "" : "X ") + (bomb?.fuse ? "BURST" : "BOMB");
   const stock = sim.reserveTicks ? " X2 " + Math.ceil(sim.reserveTicks / 60) + "S" : " READY";

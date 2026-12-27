@@ -1,0 +1,148 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { airportCheckpoint, airportStops, autopilot, dropSight, onPlane } from "./airport.ts";
+import { BEAM_RADIUS, CHARGE_HP, DUEL, DUEL_HP, EJECT, MUSTANG_HP, hoof, horseEye } from "./blucifer.ts";
+import { getLasers } from "./laser.ts";
+import { bombReady, createSim, FINALE_TICKS, stepSim, type Sim, type SimInput } from "./sim.ts";
+import { PLAYER_HURT_FRACTION, PLAYER_SIZE, setCanvasSize } from "./types.ts";
+
+function advance(s: Sim, frames = 1, input: Partial<SimInput> = {}) {
+  for (let i = 0; i < frames; i++) stepSim(s, { keys: new Set(), fireRequested: false, ...input });
+}
+
+function start(stop: "Blucifer" | "Charge" | "Duel") {
+  setCanvasSize(1280, 720);
+  const s = createSim({} as HTMLImageElement, 9);
+  airportCheckpoint(s, airportStops.indexOf(stop));
+  if (stop === "Blucifer") advance(s, 72); // Let the statue enter the runway.
+  return { s, b: s.airport.boss!, p: s.player };
+}
+
+function shootEye(s: Sim) {
+  const eye = horseEye(s.airport.boss!.pose);
+  s.player.x = eye.x - 120;
+  s.player.y = eye.y;
+  advance(s, 1, { fireRequested: true });
+  assert.ok(getLasers().length);
+  advance(s, 5);
+}
+
+function drop(s: Sim) {
+  s.player.x = hoof(s.airport.boss!).x;
+  s.player.y = 155;
+  assert.ok(dropSight(s.airport, s.player).locked && bombReady(s));
+  advance(s, 1, { bombRequested: true });
+  assert.equal(s.airport.drops.length, 1);
+  for (let i = 0; i < 40 && s.airport.drops.length; i++) advance(s);
+  assert.equal(s.airport.drops.length, 0);
+}
+
+test("armor shrugs off lasers and both gold hooves break under repeated drops", () => {
+  const { s, b } = start("Blucifer");
+  shootEye(s);
+  assert.equal(b.hp, MUSTANG_HP);
+  for (let i = 1; i <= 14; i++) {
+    advance(s, s.airport.reload);
+    drop(s);
+    assert.equal(b.hp, MUSTANG_HP - i * 9);
+    if (i < 14) assert.equal(b.pose.armor, i < 7 ? 2 : 1);
+  }
+  assert.equal(s.airport.boss!.pose.phase, 2);
+  assert.equal(s.airport.boss!.pose.armor, 0);
+  assert.ok(onPlane(s) && bombReady(s));
+});
+
+test("the eye beam warns without hurting, then hits only in its forward lane", () => {
+  const { s, b, p } = start("Blucifer");
+  const lives = s.state.lives, eye = horseEye(b.pose);
+  p.y = eye.y;
+  advance(s, 2);
+  const beam = b.beams[0];
+  assert.ok(beam.warning > 1);
+  advance(s, beam.warning - 1);
+  assert.equal(s.state.lives, lives);
+  p.x = eye.x + 100;
+  advance(s);
+  assert.equal(beam.warning, 0);
+  assert.equal(s.state.lives, lives);
+  p.x = eye.x - 100;
+  p.y = eye.y + BEAM_RADIUS + p.width * PLAYER_HURT_FRACTION + 1;
+  advance(s);
+  assert.equal(s.state.lives, lives);
+  p.y = eye.y;
+  advance(s);
+  assert.equal(s.state.lives, lives - 1);
+});
+
+test("a direct drop interrupts the charging phase and briefly opens the eye to lasers", () => {
+  const { s, b } = start("Charge");
+  shootEye(s);
+  assert.equal(b.hp, CHARGE_HP);
+  drop(s);
+  assert.ok(b.stun > 0);
+  assert.equal(b.beams.length, 0);
+  const after = b.hp;
+  assert.ok(after < CHARGE_HP);
+  shootEye(s);
+  assert.ok(b.hp < after);
+  advance(s, b.stun);
+  const recovered = b.hp;
+  shootEye(s);
+  assert.equal(b.hp, recovered);
+});
+
+test("a low pass collides with the gallop while a high pass clears it", () => {
+  const { s, b, p } = start("Charge");
+  b.age = 169;
+  const lives = s.state.lives;
+  p.x = b.pose.x - 100;
+  p.y = 140;
+  advance(s);
+  assert.equal(s.state.lives, lives);
+  p.y = horseEye(b.pose).y;
+  advance(s);
+  assert.equal(s.state.lives, lives - 1);
+});
+
+test("the last plane hit ejects the pilot safely and restores normal controls", () => {
+  const { s, b, p } = start("Charge");
+  b.hp = DUEL_HP + 1;
+  drop(s);
+  const duel = s.airport.boss!;
+  assert.equal(duel.pose.phase, 3);
+  assert.ok(autopilot(s) && !bombReady(s));
+  const lives = s.state.lives;
+  const input = { keys: new Set(["d", " "]), bombRequested: true };
+  advance(s, EJECT, input);
+  assert.equal(duel.beams[0].warning, 0);
+  assert.equal(p.x, duel.wreck.x);
+  advance(s, DUEL - EJECT, input);
+  assert.equal(s.state.lives, lives);
+  assert.equal(duel.hp, DUEL_HP);
+  assert.equal(s.bomb, null);
+  assert.equal(getLasers().length, 0);
+  assert.ok(!autopilot(s) && !onPlane(s) && bombReady(s));
+  assert.equal(p.width, PLAYER_SIZE);
+  const x = p.x;
+  advance(s, 1, input);
+  assert.ok(p.x > x && getLasers().length && s.bomb);
+});
+
+test("a smart bomb cannot land the killing blow, but an eye shot ends the campaign", () => {
+  const { s, b, p } = start("Duel");
+  b.hp = 4;
+  const eye = horseEye(b.pose);
+  p.x = eye.x - 120;
+  p.y = eye.y;
+  advance(s, 2, { bombRequested: true }); // Launch, then detonate.
+  advance(s, 5);
+  assert.equal(b.hp, 1);
+  assert.ok(!s.stageCleared);
+  shootEye(s);
+  assert.equal(b.hp, 0);
+  assert.ok(s.stageCleared && !s.state.gameOver);
+  assert.equal(s.state.kills, 1);
+  advance(s, FINALE_TICKS);
+  assert.ok(s.state.gameOver && !s.waitingForNextLevel);
+  assert.equal(s.state.kills, 1);
+});

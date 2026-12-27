@@ -165,7 +165,7 @@ test("the Sandwyrm warns before firing and re-aims from its eye after both fangs
   assert.deepEqual(step(), []);
 });
 
-test("the final sector is beatable on one life with a deterministic campaign ending", () => {
+test("Sand Dunes is beatable on one life and waits for the pilot before the airport", () => {
   for (const [width, height] of [[1280, 720], [520, 1126], [1920, 1080]]) {
     const options = { scene: "sector8" as const, seed: 5, width, height, ticks: 8400 };
     let won = false;
@@ -175,8 +175,8 @@ test("the final sector is beatable on one life with a deterministic campaign end
         assert.equal(getEnemies().length, 0);
         assert.equal(s.dunes.gate, null);
       }
-      if (!s.state.gameOver) return;
-      won = s.stageCleared && !s.waitingForNextLevel && !canRetryLevel(s);
+      if (!s.waitingForNextLevel) return;
+      won = s.stageCleared && !s.state.gameOver && !canRetryLevel(s);
       assert.ok(s.dunes.devils > 0 && s.dunes.weeds > 0 && !s.dunes.units.length);
     } });
     assert.ok(won && result.lives > 0, "failed at width " + width);

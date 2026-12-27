@@ -1,0 +1,191 @@
+import { playSound } from "./audio";
+import { spawnBlastRing, spawnExplosion, triggerShake } from "./effects";
+import { getLasers, getUltraLasers } from "./laser";
+import { shotHits } from "./motion";
+import { CANVAS_W as W, CANVAS_H as H, PLAYER_HURT_FRACTION, type Player } from "./types";
+
+export type HorsePose = {
+  x: number; ground: number; scale: number; tick: number;
+  phase: 1 | 2 | 3; run: number; stomp: number; charge: number;
+  hit: number; sleeping: boolean; armor: number;
+};
+type Point = { x: number; y: number };
+type Beam = { angle: number; warning: number; life: number; sweep: number };
+export const MUSTANG_HP = 360;
+export const CHARGE_HP = 234;
+export const DUEL_HP = 108;
+export const EJECT = 48;
+export const DUEL = 144;
+export const BEAM_RADIUS = 11;
+export const runway = () => Math.round(H * 0.86);
+
+export function horseEye(p: HorsePose) {
+  return { x: p.x - (100 + 80 * p.run) * p.scale, y: p.ground - (340 - 150 * p.run) * p.scale };
+}
+
+export function createBlucifer(phase: HorsePose["phase"] = 1) {
+  const pose: HorsePose = {
+    x: 0, ground: runway(), scale: 1, tick: 0, phase, run: 0, stomp: 0, charge: 0,
+    hit: 0, sleeping: false, armor: phase === 1 ? 2 : 0,
+  };
+  return {
+    pose, age: 0, hp: phase === 1 ? MUSTANG_HP : phase === 2 ? CHARGE_HP : DUEL_HP,
+    stun: 0, motion: 0, beams: [] as Beam[], waves: [] as Point[], wreck: { x: 0, y: 0 },
+  };
+}
+export type Mustang = ReturnType<typeof createBlucifer>;
+const clamp = (t: number) => Math.min(1, Math.max(0, t));
+export const ejecting = (b: Mustang) => b.pose.phase === 3 && b.age < DUEL;
+
+// All distances are relative to the rear hooves. The eye, armour and beam
+// roots use the same moving anchors as the sprite on every screen size.
+export function hoof(b: Mustang) {
+  return horseHoof(b.pose, b.pose.armor === 2);
+}
+
+export function horseHoof(p: HorsePose, front: boolean) {
+  const { x, ground, scale, run } = p;
+  return {
+    x: x - scale * (front ? 128 + run * 65 : 76 + run * 47),
+    y: ground - scale * (front ? 170 : 131) * (1 - run),
+  };
+}
+
+export function updatePose(b: Mustang) {
+  const { pose: p, age } = b;
+  const s = p.scale = Math.min(H / 680, W / 500, 1.8);
+  p.x = W - Math.min(W * 0.22, 185 * s + W * 0.08);
+  p.ground = runway();
+  p.run = p.stomp = 0;
+  if (p.phase === 1) {
+    const slam = age % 260 - 199;
+    p.stomp = p.run = clamp(1 + Math.min(slam / 22, (12 - slam) / 31));
+    p.x += (1 - clamp(age / 72)) ** 2 * (W - p.x + 210 * s);
+  } else if (p.phase === 2) {
+    // Gather, gallop through the pilot's lane, then circle back from the right.
+    const t = age % 340;
+    p.run = clamp(Math.min((t - 125) / 47, (315 - t) / 55));
+    const travel = W + 210 * s;
+    if (t >= 170 && t < 254) p.x -= travel * (t - 170) / 84;
+    if (t >= 254) p.x += (1 - clamp((t - 254) / 72)) * (W - p.x + 230 * s);
+  } else if (age >= DUEL) {
+    p.run = 0.45 * (1 - Math.cos(b.motion / 26));
+  }
+}
+
+function fire(b: Mustang, angle: number, warning: number, life = 16, sweep = 0) {
+  b.beams.push({ angle, warning, life, sweep });
+  playSound("incoming");
+}
+
+export function stepBlucifer(b: Mustang, p: Player) {
+  const pose = b.pose;
+  if (pose.hit) pose.hit--;
+  if (b.stun) b.stun--;
+  b.age++;
+  pose.tick++;
+  // Settle on a lane before marking a shot. A warning stays put until the
+  // pulse fires, even while the mane and legs continue to animate.
+  if (pose.phase === 3 && b.age > DUEL && !b.beams.length) b.motion++;
+  updatePose(b);
+  const eye = horseEye(pose);
+  const aimed = Math.atan2(p.y - eye.y, p.x - eye.x);
+  const { age, beams } = b;
+  if (pose.phase === 1) {
+    const t = age % 260;
+    if (t === 74) fire(b, Math.PI, 38, 22);
+    if (t === 127) fire(b, aimed, 34);
+    if (t === 199) {
+      const at = hoof(b);
+      b.waves.push(at);
+      spawnBlastRing(at.x, at.y, 120);
+      triggerShake(12);
+      playSound("rumble");
+    }
+  } else if (pose.phase === 2 && !b.stun) {
+    const t = age % 340;
+    if (t === 18) fire(b, aimed - 0.24, 32, 43, 0.012);
+    if (t === 99) fire(b, aimed, 29);
+    if (t === 144) playSound("neigh");
+  } else if (pose.phase === 3) {
+    if (age === 1) fire(b, Math.atan2(b.wreck.y - eye.y, b.wreck.x - eye.x), EJECT, 12);
+    if (age >= DUEL) {
+      const t = (age - DUEL) % 224;
+      if (t === 30 || t === 92) fire(b, aimed, 27, 17, t === 30 ? 0.003 : -0.003);
+      if (t === 147) {
+        // A narrow fork: leave both lines before the two pulses land.
+        fire(b, aimed - 0.085, 36, 23);
+        fire(b, aimed + 0.085, 36, 23);
+      }
+    }
+  }
+  pose.charge = 0;
+  for (const beam of beams) {
+    if (beam.warning) {
+      pose.charge = Math.max(pose.charge, clamp(1 - beam.warning / 45));
+      if (!--beam.warning) playSound("beam");
+    } else {
+      beam.life--;
+      beam.angle += beam.sweep;
+    }
+  }
+  b.beams = beams.filter(v => v.life > 0);
+  for (const wave of b.waves) {
+    wave.x -= Math.max(7, W / 110);
+    wave.y = Math.max(H * 0.54, wave.y - H / 105);
+  }
+  b.waves = b.waves.filter(wave => wave.x > -40);
+}
+
+export function horseHits(b: Mustang, p: Player) {
+  const half = p.width * PLAYER_HURT_FRACTION;
+  const eye = horseEye(b.pose);
+  for (const beam of b.beams) {
+    if (beam.warning) continue;
+    const dx = p.x - eye.x, dy = p.y - eye.y;
+    const cos = Math.cos(beam.angle), sin = Math.sin(beam.angle);
+    if (dx * cos + dy * sin >= -half && Math.abs(dx * sin - dy * cos) <= half + BEAM_RADIUS) return true;
+  }
+  if (b.waves.some(w => Math.abs(w.x - p.x) < half + 12 && p.y + half > w.y)) return true;
+  const { run, phase, x, scale } = b.pose;
+  return phase === 2 && !b.stun && run > 0.85 && p.x > eye.x - half &&
+    p.x < x + 54 * scale && p.y + half > eye.y - 25 * scale;
+}
+
+// Only the last third is an unshielded eye. A direct drop temporarily
+// interrupts the charge in the middle third and opens the same weak point.
+export function hitHoof(b: Mustang) {
+  const at = hoof(b);
+  if (b.pose.phase === 1) {
+    b.hp = Math.max(CHARGE_HP, b.hp - 9);
+    if (b.hp <= MUSTANG_HP - 63) b.pose.armor = 1;
+  } else {
+    b.hp = Math.max(DUEL_HP, b.hp - 9);
+    b.stun = 18;
+    b.beams.length = 0;
+  }
+  b.pose.hit = 6;
+  spawnBlastRing(at.x, at.y, 82);
+  spawnExplosion(at.x, at.y, "#7cf7ff");
+}
+
+export function hitEye(b: Mustang) {
+  if (b.pose.phase !== 3 && !b.stun) return 0;
+  const eye = horseEye(b.pose);
+  const size = Math.max(29, 31 * b.pose.scale);
+  const before = b.hp;
+  const floor = b.pose.phase === 2 ? DUEL_HP : 0;
+  for (const shots of [getLasers(), getUltraLasers()]) {
+    for (let i = shots.length - 1; i >= 0; i--) {
+      if (!shotHits(shots[i], eye, size, size)) continue;
+      shots.splice(i, 1);
+      b.hp = Math.max(floor, b.hp - 1);
+    }
+  }
+  if (b.hp < before) {
+    b.pose.hit = 3;
+    playSound("hit");
+    spawnExplosion(eye.x, eye.y, "#66ccff");
+  }
+  return before - b.hp;
+}

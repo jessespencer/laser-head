@@ -94,6 +94,17 @@ const gear = {
     ".ooooooooooooo.",
     ".ggggggggggggg.",
   ] },
+  9: { name: "Captain’s cap", pixels: [
+    ".....++++++++++.....",
+    "..+++aaaaaaaaaa+++..",
+    ".++aaaaaaaaaaaaaa++.",
+    "++aaaaggggggggaaaa++",
+    ".aaabbbgg++ggbbbaaa.",
+    "..bbbbbbggggbbbbbb..",
+    "..gggggggggggggggg..",
+    "...bbbbbbbbbbbbbbbbb",
+    "............bbbbbbbb",
+  ] },
 } satisfies Record<Sector, { name: string; pixels: string[] }>;
 
 const storageKey = "laserhead.accessories";
@@ -101,7 +112,7 @@ let collected = 0;
 
 function collection() {
   try {
-    collected |= Number(localStorage.getItem(storageKey)) & 255;
+    collected |= Number(localStorage.getItem(storageKey)) & ((1 << Object.keys(gear).length) - 1);
   } catch { /* Keep session progress when storage is blocked. */ }
   return collected;
 }
@@ -264,7 +275,7 @@ export function dialogPortrait(player: Player, mood: Mood, level: Sector, record
       stamp(shine, 84, 17);
     }
     c.restore();
-    if (record || (mood === "win" && level === 8)) {
+    if (record || (mood === "win" && level === 9)) {
       const stream = [colors.g, colors.p, colors.a, colors.v];
       for (let i = 0; i < 36; i++) {
         const x = 4 + (i * 37) % 104;
