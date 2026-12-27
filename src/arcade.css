@@ -569,6 +569,8 @@ progress {
   }
 }
 #intermission {
+  width: 460px;
+  padding: clamp(16px, 5vw, 28px);
   position: fixed;
   inset: 0;
   margin: auto;
@@ -586,7 +588,6 @@ progress {
 #intermission.boarding::backdrop {
   background: color-mix(in srgb, var(--shadow) 45%, transparent);
 }
-#intermission strong,
 #intermission input {
   font:
     24px Circuit,
@@ -606,6 +607,113 @@ progress {
 #intermission button {
   font-size: 15px;
 }
+.run-panel {
+  display: grid;
+  gap: 22px;
+  font: 16px/1.4 system-ui, sans-serif;
+}
+.run-panel h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  font-size: clamp(14px, 4vw, 18px);
+}
+.run-panel dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--edge);
+}
+.run-panel dl div + div {
+  border-left: 1px solid var(--edge);
+}
+.run-panel dt,
+.destination span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.run-panel dd {
+  margin: 2px 0 0;
+  font-size: clamp(18px, 5vw, 21px);
+  font-weight: 700;
+}
+.destination h3 {
+  margin: 6px 0 4px;
+  font: clamp(19px, 5.2vw, 24px)/1.35 Circuit, monospace;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.destination p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 17px;
+}
+.level-actions {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+}
+#intermission .level-actions button {
+  margin: 0;
+  padding-inline: 6px;
+  font-size: clamp(13px, 4vw, 16px);
+}
+.run-panel > p,
+.run-board h3 {
+  margin: 0;
+}
+.run-stats dl + dl {
+  border-top: 0;
+}
+.run-stats dl {
+  padding-block: 8px;
+}
+.run-stats dl div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  padding-inline: 4px;
+}
+.run-stats dt {
+  overflow-wrap: anywhere;
+}
+.run-board h3 {
+  color: var(--accent);
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+.run-board .rank {
+  font-variant-numeric: tabular-nums;
+}
+.level-help {
+  border: 1px solid var(--edge);
+}
+.level-help summary {
+  cursor: pointer;
+  padding: 12px;
+  font-weight: 650;
+}
+.level-help summary:hover {
+  background: var(--hover);
+}
+.level-help summary:active {
+  color: var(--accent);
+}
+#intermission .level-help p {
+  text-align: left;
+  text-wrap: pretty;
+  margin: 12px 16px;
+}
+.level-help .keys {
+  color: var(--accent);
+  font-weight: 600;
+}
 #intermission .keys {
   display: block;
 }
@@ -613,7 +721,7 @@ progress {
   outline: none;
 }
 #results {
-  max-height: 38dvh;
+  max-height: clamp(84px, 100dvh - 488px, 210px);
   overflow: auto;
 }
 .cabinet {
