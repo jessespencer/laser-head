@@ -357,7 +357,7 @@ function openIntermission(content: string) {
   clock.reset();
   benchLastFrame = 0;
   overlay.classList.toggle("boarding", sim.waitingForNextLevel && sim.sector === 3);
-  overlay.innerHTML = content;
+  overlay.innerHTML = `<div class="run-panel">${content}</div>`;
   overlay.oncancel = (e) => {
     e.preventDefault();
     leave();
@@ -366,11 +366,38 @@ function openIntermission(content: string) {
   document.getElementById("menu")!.onclick = () => leave();
 }
 
+const stages = {
+  1: ["Flatirons", "Boulder foothills"],
+  2: ["Downtown Boulder", "Pearl Street"],
+  3: ["Denver", "Christmas Chaos"],
+  4: ["Ski Train", "Union Station to Winter Park"],
+  5: ["Winter Park", "Downhill Chaos"],
+  6: ["Aspen", "Flight to Maroon Bells"],
+  7: ["Arkansas River", "Whitewater Rampage"],
+} as const;
+
+function statPair(label: string, value: string | number, secondLabel: string, secondValue: string | number) {
+  return `<dl>
+    <div><dt>${label}</dt><dd>${value.toLocaleString()}</dd></div>
+    <div><dt>${secondLabel}</dt><dd>${secondValue.toLocaleString()}</dd></div>
+  </dl>`;
+}
+
 function pauseGame() {
   if (sim.state.gameOver || sim.state.paused || sim.waitingForNextLevel) return;
   sim.state.paused = true;
   const downhill = sim.sector === 5 || sim.sector === 7;
-  openIntermission(`<h2>Paused</h2>
+  openIntermission(`<h2><svg aria-hidden="true" width="16" height="18" viewBox="0 0 16 18" fill="currentColor">
+      <path d="M0 0h6v18H0zM10 0h6v18h-6z"/>
+    </svg>Paused</h2>
+    ${statPair("Score", sim.state.score, "Health", `${sim.state.lives} / ${MAX_HEARTS}`)}
+    <div class="destination">
+      <span>Level 0${sim.sector}</span>
+      <h3>${stages[sim.sector][0]}</h3>
+      <p>${stages[sim.sector][1]}</p>
+    </div>
+    <details class="level-help">
+    <summary>Controls and tips</summary>
     ${sim.sector === 7 ? `<p>Ride waves over rocks. Follow the gold. Six nuggets restore a heart.</p>
       <p>Fire when Troutzilla surfaces. Break Riftmaw’s cannons, the mill and the dam, then hit the engine.</p>
       <p class="keys">A/D steer · S paddle · W brake<br>Space fire · X water blast</p>
@@ -392,7 +419,11 @@ function pauseGame() {
       ? "<p>Shoot incoming bombs to hit nearby enemies. Fly into gifts to unwrap them.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
     <p class="keys">${!downhill && (sim.sector !== 4 || sim.train.detached) ? "WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>" : ""}M · Effects &nbsp; N · Music</p>
-    <button id="resume" class="primary">Resume</button> <button id="menu">Menu</button>`);
+    </details>
+    <div class="level-actions">
+      <button id="resume" class="primary" autofocus>Resume</button>
+      <button id="menu">Menu</button>
+    </div>`);
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
     if (sim.sector === 6) {
@@ -421,15 +452,21 @@ function showNextLevel() {
   const hearts = Math.min(2, MAX_HEARTS - sim.state.lives);
   const repair = hearts === 0 ? "Full health" : hearts === 1 ? "+1 heart" : "+2 hearts";
   controls.hidden = true;
-  const destination = sim.sector === 1 ? "Downtown Boulder"
-    : sim.sector === 2 ? "Denver · Christmas Chaos" : sim.sector === 3
-    ? "Union Station · Board the Ski Train" : sim.sector === 4
-    ? "Winter Park · Downhill Chaos" : sim.sector === 5
-    ? "Aspen · Maroon Bells" : "Arkansas River · Whitewater Rampage";
-  openIntermission(`<h2>Sector 0${sim.sector} cleared</h2>
-    <strong>${String(sim.state.score).padStart(7, "0")}</strong>
-    <p>${destination} · ${repair}</p>
-    <button id="next-level" class="primary" autofocus>Next level</button> <button id="menu">Menu</button>`);
+  const next = (sim.sector + 1) as Sim["sector"];
+  const [destination, route] = stages[next];
+  openIntermission(`<h2><svg aria-hidden="true" width="22" height="18" viewBox="0 0 11 9" fill="currentColor">
+      <path d="M0 3h2v2h2V3h2V1h2V0h3v2H9v2H7v2H5v2H3V7H2V6H0z"/>
+    </svg>Level 0${sim.sector} cleared</h2>
+    ${statPair("Score", sim.state.score, "Health", repair)}
+    <div class="destination">
+      <span>Up next · Level 0${next}</span>
+      <h3>${destination}</h3>
+      <p>${route}</p>
+    </div>
+    <div class="level-actions">
+      <button id="next-level" class="primary" autofocus>Next level</button>
+      <button id="menu">Menu</button>
+    </div>`);
   document.getElementById("next-level")!.onclick = () => {
     startNextLevel(sim);
     controls.hidden = false;
@@ -499,33 +536,41 @@ async function endGame() {
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
   const title = stageCleared ? "Riftmaw down!" : collision ? "Collision!" : "Game over";
   const stats = sim.sector === 7
-    ? `<p>${sim.river.gold} nuggets · ${sim.river.falls} waterfalls</p>`
+    ? statPair("Nuggets", sim.river.gold, "Waterfalls", sim.river.falls)
     : sim.sector === 6
-    ? `<p>${sim.aspen.shattered} crystals · Longest cascade ${sim.aspen.bestCascade}</p>`
+    ? statPair("Crystals", sim.aspen.shattered, "Longest cascade", sim.aspen.bestCascade)
     : sim.sector === 5
-    ? `<p>${sim.ski.tricks} tricks · ${sim.ski.stars} stars</p>`
+    ? statPair("Tricks", sim.ski.tricks, "Stars", sim.ski.stars)
     : sim.sector === 4
     ? `<p>${sim.train.cars.filter(c => c.hp).length}/3 cars ${stageCleared ? "saved" : "remaining"}${stageCleared ? " · +" + sim.train.bonus + " arrival bonus" : ""}</p>`
     : sim.sector === 3
-    ? `<p>${sim.interceptions} bombs stopped · Best volley ${sim.bestVolley}</p>`
+    ? statPair("Bombs stopped", sim.interceptions, "Best volley", sim.bestVolley)
     : "";
-  const result = `<h2>${title}</h2><strong>${String(state.score).padStart(7, "0")}</strong>
-    <p>${state.kills} kills · Best chain ${state.maxCombo}</p>${stats}`;
+  const result = `<h2>${title}</h2>
+    <div class="destination"><span>Final score</span><h3>${state.score.toLocaleString()}</h3></div>
+    <div class="run-stats">${statPair("Kills", state.kills, "Best chain", state.maxCombo)}${stats}</div>`;
+  const actions = `<div class="level-actions">
+    <button id="retry" class="primary" autofocus>Retry</button>
+    <button id="menu">Menu</button>
+  </div>`;
   if (playtest) {
-    openIntermission(result + `<p>Playtest · Score not saved</p>
-      <button id="retry" class="primary">Retry</button> <button id="menu">Menu</button>`);
+    openIntermission(result + `<p>Playtest · Score not saved</p>` + actions);
     document.getElementById("retry")!.onclick = () => leave(true);
     return;
   }
   const priorBest = await getPersonalBest();
   let name = getPlayerName();
   if (await qualifies(state.score)) {
-    overlay.innerHTML =
-      result +
-      `<form method="dialog">
-      <label>High score! Enter initials
-      <input autofocus maxlength="3" autocomplete="off" autocapitalize="characters" aria-label="Initials"></label>
-      <button class="primary" value="save">Save</button> <button value="skip">Skip</button></form>`;
+    overlay.innerHTML = `<form method="dialog" class="run-panel">
+      ${result}
+      <label>High score! Enter your initials
+        <input autofocus maxlength="3" autocomplete="off" autocapitalize="characters" aria-label="Initials">
+      </label>
+      <div class="level-actions">
+        <button class="primary" value="save">Save</button>
+        <button value="skip">Skip</button>
+      </div>
+    </form>`;
     const field = overlay.querySelector("input")!;
     field.value = (name.replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
     field.oninput = () => {
@@ -567,18 +612,11 @@ async function endGame() {
     : rank && rank <= LEADERBOARD_SIZE
       ? "Rank " + rank
       : "Best " + (priorBest?.score ?? 0);
-  overlay.innerHTML =
-    result +
-    `<h3>${status}</h3><div id="results"></div>
-    <button id="retry" class="primary">Retry</button> <button id="menu">Menu</button>`;
+  openIntermission(result + `<section class="run-board">
+    <h3>${status}</h3><div id="results" aria-label="High scores"></div>
+  </section>` + actions);
   showBoard(document.getElementById("results")!, entries.slice(0, LEADERBOARD_SIZE));
-  overlay.oncancel = (e) => {
-    e.preventDefault();
-    leave();
-  };
-  overlay.showModal();
   document.getElementById("retry")!.onclick = () => leave(true);
-  document.getElementById("menu")!.onclick = () => leave();
 }
 
 function loop(now: number) {

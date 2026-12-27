@@ -90,7 +90,7 @@ Run `git fetch --tags` before building locally to include recent releases.
 | X | Launch a charged bomb, then optionally press again to detonate early |
 | M / N | Toggle sound effects / music |
 | Drag on the field | In flight, move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
-| P | Pause / resume (Enter also resumes) |
+| P | Pause / resume. Open **Controls and tips** while paused for level help. |
 | Enter or Space | Confirm Next level between sectors |
 | ESC | Quit to menu |
 
