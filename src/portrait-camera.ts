@@ -30,7 +30,18 @@ export async function openCamera(dialog: HTMLDialogElement, accept: (file: File)
     <p id="photo-details" role="status">Waiting for camera access…</p>
     <div class="viewfinder" hidden>
       <video muted playsinline aria-label="Mirrored camera preview"></video>
-      <div class="head-guide" aria-hidden="true"></div>
+      <div class="head-guide" aria-hidden="true">
+        <svg class="look-right" viewBox="0 0 34 14" shape-rendering="crispEdges">
+          <g id="guide-eye">
+            <path fill="var(--ink)" d="M3 0h5v1h2v2h1v8h-1v2H8v1H3v-1H1v-2H0V3h1V1h2z"/>
+            <path fill="var(--aqua-light)" d="M3 1h5v1h1v1h1v8H9v1H8v1H3v-1H2v-1H1V3h1V2h1z"/>
+            <path fill="var(--ink)" d="M6 3h2v1h1v6H8v1H6v-1H5V4h1z"/>
+            <path fill="var(--aqua)" d="M6 4h1v2H6z"/>
+          </g>
+          <use href="#guide-eye" x="12"/>
+          <path fill="var(--gold)" stroke="var(--ink)" d="M28 2l5 5-5 5V9h-4V5h4z"/>
+        </svg>
+      </div>
     </div>
     <div class="portrait-actions camera-actions">
       <button class="primary" hidden>Take photo</button>
@@ -119,7 +130,7 @@ export async function openCamera(dialog: HTMLDialogElement, accept: (file: File)
     return;
   }
   if (signal.aborted || !dialog.open) return;
-  status.textContent = "Fill the oval with your head. Align your eyes with the marks.";
+  status.textContent = "Fill the oval with your head. Look slightly to the right.";
   frame.hidden = action.hidden = false;
   action.onclick = takePhoto;
   action.focus();
