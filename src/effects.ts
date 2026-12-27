@@ -71,10 +71,9 @@ export function drawCRT(ctx: CanvasRenderingContext2D) {
 
 let particles: Particle[] = [];
 
-export function spawnExplosion(x: number, y: number, color: string) {
-  // 8 radial particles
-  for (let i = 0; i < 8; i++) {
-    const angle = (Math.PI * 2 * i) / 8;
+export function spawnSparks(x: number, y: number, color: string, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count;
     const speed = 2 + fxRandom() * 3;
     particles.push({
       x,
@@ -86,6 +85,10 @@ export function spawnExplosion(x: number, y: number, color: string) {
       size: 3 + fxRandom() * 3,
     });
   }
+}
+
+export function spawnExplosion(x: number, y: number, color: string) {
+  spawnSparks(x, y, color);
   // Central flash
   particles.push({
     x,

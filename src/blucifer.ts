@@ -1,5 +1,5 @@
 import { playSound } from "./audio";
-import { spawnBlastRing, spawnExplosion, triggerShake } from "./effects";
+import { spawnBlastRing, spawnExplosion, spawnSparks, triggerShake } from "./effects";
 import { getLasers, getUltraLasers } from "./laser";
 import { shotHits } from "./motion";
 import { CANVAS_W as W, CANVAS_H as H, PLAYER_HURT_FRACTION, type Player } from "./types";
@@ -152,15 +152,19 @@ export function horseHits(b: Mustang, p: Player) {
     p.x < x + 54 * scale && p.y + half > eye.y - 25 * scale;
 }
 
-// Only the last third is an unshielded eye. A direct drop temporarily
-// interrupts the charge in the middle third and opens the same weak point.
+// Carry damage from both weapons into the same armor and phase thresholds.
+// Clamp even a combined hit so it can't skip the charge or the ejection.
+function damageMustang(b: Mustang, damage: number) {
+  const phase = b.pose.phase;
+  const floor = phase === 1 ? CHARGE_HP : phase === 2 ? DUEL_HP : 0;
+  b.hp = Math.max(floor, b.hp - damage);
+  if (phase === 1 && b.hp <= (MUSTANG_HP + CHARGE_HP) / 2) b.pose.armor = 1;
+}
+
 export function hitHoof(b: Mustang) {
   const at = hoof(b);
-  if (b.pose.phase === 1) {
-    b.hp = Math.max(CHARGE_HP, b.hp - 9);
-    if (b.hp <= MUSTANG_HP - 63) b.pose.armor = 1;
-  } else {
-    b.hp = Math.max(DUEL_HP, b.hp - 9);
+  damageMustang(b, 9);
+  if (b.pose.phase === 2) {
     b.stun = 18;
     b.beams.length = 0;
   }
@@ -169,23 +173,47 @@ export function hitHoof(b: Mustang) {
   spawnExplosion(at.x, at.y, "#7cf7ff");
 }
 
-export function hitEye(b: Mustang) {
-  if (b.pose.phase !== 3 && !b.stun) return 0;
-  const eye = horseEye(b.pose);
-  const size = Math.max(29, 31 * b.pose.scale);
+// Anchor the broad targets to the moving joints of the pixel sprite. Leave
+// clear air beneath the horse and between the legs when it gallops.
+export function horseJoints(p: HorsePose) {
+  const { x, ground, run, scale } = p;
+  return {
+    shoulder: { x: x - (60 + 52 * run) * scale, y: ground - (220 - 92 * run) * scale },
+    hip: { x: x + 20 * scale, y: ground - (136 - 8 * run) * scale },
+  };
+}
+
+export function hitMustangLasers(b: Mustang) {
+  const pose = b.pose;
+  const duel = pose.phase === 3;
+  const eye = horseEye(pose);
+  const s = pose.scale;
+  const size = Math.max(29, 31 * s);
+  const { shoulder, hip } = horseJoints(pose);
+  const neck = { x: (eye.x + shoulder.x) / 2 + 16 * s, y: (eye.y + shoulder.y) / 2 };
+  const ribs = { x: (shoulder.x + hip.x) / 2, y: (shoulder.y + hip.y) / 2 };
   const before = b.hp;
-  const floor = b.pose.phase === 2 ? DUEL_HP : 0;
   for (const shots of [getLasers(), getUltraLasers()]) {
     for (let i = shots.length - 1; i >= 0; i--) {
-      if (!shotHits(shots[i], eye, size, size)) continue;
+      const ray = shots[i];
+      const critical = shotHits(ray, eye, size, size);
+      const body = !duel && (
+        shotHits(ray, neck, 38 * s, 46 * s) ||
+        shotHits(ray, shoulder, 44 * s, 44 * s) ||
+        shotHits(ray, ribs, 55 * s, 40 * s) ||
+        shotHits(ray, hip, 45 * s, 43 * s)
+      );
+      if (!critical && !body) continue;
       shots.splice(i, 1);
-      b.hp = Math.max(floor, b.hp - 1);
+      damageMustang(b, critical ? (duel || b.stun ? 1 : 0.5) : 0.25);
+      // Keep the red eye and its beam warning readable under sustained fire.
+      if (critical) spawnSparks(eye.x, eye.y, duel ? "#66ccff" : "#ffdc64", 5);
+      else spawnSparks(ray.x, ray.y, "#93faff", 4);
     }
   }
   if (b.hp < before) {
-    b.pose.hit = 3;
+    pose.hit = Math.max(3, pose.hit);
     playSound("hit");
-    spawnExplosion(eye.x, eye.y, "#66ccff");
   }
   return before - b.hp;
 }

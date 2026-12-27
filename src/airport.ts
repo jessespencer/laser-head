@@ -1,6 +1,6 @@
 import {
   CHARGE_HP, DUEL_HP, DUEL, EJECT, createBlucifer, stepBlucifer, horseEye, hoof, horseHits,
-  hitHoof, hitEye, ejecting, runway, updatePose, type Mustang,
+  hitHoof, hitMustangLasers, ejecting, runway, updatePose, type Mustang,
 } from "./blucifer";
 import { playSound } from "./audio";
 import { spawnBlastRing, spawnBombExplosion, spawnExplosion, triggerShake } from "./effects";
@@ -503,7 +503,7 @@ export function stepAirport(sim: Sim, input: SimInput, activate: boolean, action
   if (plane) stepDrops(sim, actions, activate);
   airCombat(sim, actions);
   if (!b || sim.state.gameOver) return;
-  const hits = hitEye(b);
+  const hits = hitMustangLasers(b);
   if (hits && !plane) actions.chargeBomb(sim, hits / 3);
   changePhase(sim, b, actions);
 }

@@ -412,7 +412,7 @@ function pauseGame() {
       <p class="keys">A/D steer · S paddle · W brake<br>Space fire · X water blast</p>
       <p class="touch">Drag to steer and fire. Drag down to paddle or up to brake. Tap Bomb for a water blast.</p>`
     : sim.sector === 9 ? `<p>Clear the terminal with eye lasers and smart bombs. Board automatically. In the jet, bomb on green and hit red cases to chain a blast.</p>
-      <p>Shoot bags and pyramid eyes. Bomb Blucifer’s gold hooves, fly high to dodge his charge, then shoot the red eye after ejection.</p>
+      <p>Shoot bags and pyramid eyes. Lasers damage Blucifer. Aim for the eye for double damage or bomb his gold hooves. Fly high over his charge, then target the eye after ejection.</p>
       <p class="touch">Drag to fly and shoot. Tap Bomb to launch or drop.</p>`
     : sim.sector === 8 ? `<p>Dodge pink bolts and steer against gusts. Shoot the blue eye for spread fire and red mines for chain blasts.</p>
       <p>Fly between the arrows at Star Dune. Clear all four gaps to recover a heart.</p>
