@@ -4,7 +4,7 @@ import { runScene } from "./stress.ts";
 import { FINALE_TICKS } from "./sim.ts";
 
 test("a pilot on normal lives can complete Aspen through the aurora on wide and narrow screens", () => {
-  for (const [width, height] of [[1280, 720], [520, 926], [1040, 480]]) {
+  for (const [width, height] of [[1280, 720], [520, 926], [1040, 480], [1920, 1080]]) {
     const options = { scene: "sector6" as const, seed: 1, ticks: 10800, width, height, immortal: false };
     const phases = new Set<number>();
     let cascade = 0, finish = 0;

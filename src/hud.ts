@@ -20,7 +20,14 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
     c.fillText(text, x, y);
   };
   c.textAlign = "left";
-  label(String(state.score).padStart(7, "0"), pad, 28, "#fff", small ? 18 : 21);
+  const heads = pad + (small ? 124 : 154);
+  const portrait = small ? 26 : 32;
+  c.imageSmoothingEnabled = false;
+  c.drawImage(sim.player.image, heads, 5, portrait, portrait);
+  label("X" + sim.attempts, heads + 1, 51, "#ffe26d", small ? 12 : 15);
+  c.font = (small ? 18 : 21) + "px Circuit,monospace";
+  c.fillStyle = "#fff";
+  c.fillText(String(state.score).padStart(7, "0"), pad, 28, heads - pad - 6);
   const step = small ? 11 : 16;
   for (let i = 0; i < MAX_HEARTS; i++) {
     drawHeart(c, pad + i * (small ? 15 : 18), 38, 2, i < state.lives);
@@ -40,11 +47,12 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
         : sector === 1
           ? "FLATIRONS - WAVE " + String(sim.waveNumber || 1).padStart(2, "0")
           : sector === 2 ? "DOWNTOWN BOULDER" : sector === 3 ? "DENVER" : sector === 4 ? "SKI TRAIN"
-          : sector === 6 ? aspenLocation(sectorFrame, sim.aspen.lakeAt) : sector === 7 ? "ARKANSAS RIVER" : "WINTER PARK",
+          : sector === 6 ? aspenLocation(sectorFrame, sim.aspen.lakeAt) : sector === 7 ? "ARKANSAS RIVER"
+          : sector === 8 ? "SAND DUNES" : "WINTER PARK",
       mid,
       46,
       "#ccc1eb",
-      12,
+      CANVAS_W < 580 ? 10 : 12,
     );
   }
   if (!small) {

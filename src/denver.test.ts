@@ -1,8 +1,51 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createDenver, spawnReindeer, hitDenverUnit, stepDenver, UNION_STATION_TICK } from "./denver.ts";
+import {
+  createDenver, spawnReindeer, hitDenverUnit, stepDenver, denverAltitude, CLIMB_TICK, DESCEND_TICK,
+  UNION_STATION_TICK,
+} from "./denver.ts";
 
 const pilot = { x: 75, y: 240 };
+test("Denver climbs past the rooftops, trades batteries for squadrons and lands before Union Station", () => {
+  const d = createDenver();
+  const flights = new Set<string>();
+  for (let tick = 1; tick <= UNION_STATION_TICK; tick++) {
+    stepDenver(d, pilot, 1280, 720, tick);
+    const altitude = denverAltitude(tick);
+    assert.ok(altitude >= 0 && altitude <= 1);
+    assert.ok(Math.abs(altitude - denverAltitude(tick - 1)) < 0.005);
+    if (tick <= CLIMB_TICK || tick >= UNION_STATION_TICK - 120) assert.equal(altitude, 0);
+    if (tick >= 60 * 60 && tick <= DESCEND_TICK) {
+      assert.equal(altitude, 1);
+      for (const u of d.units) {
+        if (u.x > 0) assert.ok(u.wing || u.kind === "reindeer");
+        if (u.wing) flights.add(u.wing.shape);
+      }
+    }
+  }
+  assert.deepEqual(flights, new Set(["pincer", "ranks", "arrow"]));
+});
+
+test("destroying a gunner opens a gap in a synchronized three-row volley", () => {
+  for (const [w, h] of [[520, 926], [1040, 480], [1280, 720]]) {
+    const d = createDenver();
+    const start = 61 * 60;
+    for (let i = 0; i < 54; i++) stepDenver(d, pilot, w, h, start + i);
+    const row = d.units.filter(u => u.charge);
+    assert.equal(d.units.length, 9);
+    assert.equal(row.length, 3);
+    const lanes = row.map(u => u.y);
+    hitDenverUnit(d, row[1], 2);
+    for (let i = 54; i < 83; i++) {
+      assert.equal(stepDenver(d, pilot, w, h, start + i).shots.length, 0);
+      assert.deepEqual(d.units.filter(u => u.charge).map(u => u.y), [lanes[0], lanes[2]]);
+    }
+    const { shots } = stepDenver(d, pilot, w, h, start + 83);
+    assert.deepEqual(shots.map(s => s.y), [lanes[0], lanes[2]]);
+    assert.ok(shots.every(s => s.dx === -1 && s.dy === 0));
+  }
+});
+
 test("a frost bat wedge enters in three lanes and each bat scores only one kill", () => {
   const d = createDenver();
   stepDenver(d, pilot, 520, 480, 60);

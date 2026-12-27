@@ -1,10 +1,58 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { breakAspenUnit, LAST_SPAWN, stepAspenWaves, type AspenUnit } from "./aspen-waves.ts";
+import { breakAspenUnit, cableOffsets, cableY, LAST_SPAWN, stepAspenWaves, type AspenUnit } from "./aspen-waves.ts";
 import { clearEnemyShots, enemyShotCount } from "./enemy-shots.ts";
 import { setCanvasSize } from "./types.ts";
 
 const player = { x: 160, y: 315 };
+
+test("the upper Aspen cable rises first, stays attached to armed cars and leaves last", () => {
+  for (const [w, h] of [[520, 926], [1280, 720], [1920, 480]]) {
+    setCanvasSize(w, h);
+    const units: AspenUnit[] = [];
+    let last = cableOffsets(1000, false);
+    const order: string[] = [];
+    for (let tick = 1001; tick <= 3600; tick++) {
+      stepAspenWaves(units, tick, player);
+      const lift = cableOffsets(tick, false);
+      assert.ok(lift.lower > lift.upper + h * 0.15);
+      for (const key of ["upper", "lower"] as const) {
+        assert.ok(Math.abs(lift[key] - last[key]) < h * 0.003);
+        if ((lift[key] + cableY(w) < h) !== (last[key] + cableY(w) < h)) order.push(key);
+      }
+      for (const u of units) {
+        if (u.kind !== "gondola" || u.x < 0 || u.x > w) continue;
+        assert.equal(lift.upper, 0);
+        assert.equal(cableOffsets(tick, true).upper, 0);
+        assert.equal(u.y, cableY(u.x) + 31);
+      }
+      last = lift;
+    }
+    assert.deepEqual(order, ["upper", "lower", "lower", "upper"]);
+    clearEnemyShots();
+  }
+});
+
+test("Aspen wings warn together, hold their lanes for half a second and fire once", () => {
+  setCanvasSize(1280, 720);
+  for (const [wave, size, guns] of [[3, 7, 2], [4, 8, 2], [5, 9, 3]]) {
+    const units: AspenUnit[] = [];
+    const start = 60 + 360 * wave;
+    clearEnemyShots();
+    for (let beat = 0; beat < 54; beat++) stepAspenWaves(units, start + beat, player);
+    assert.equal(units.length, size);
+    const lanes = units.filter(u => u.aim !== null).map(u => u.y);
+    assert.equal(lanes.length, guns);
+    for (let beat = 54; beat < 83; beat++) {
+      stepAspenWaves(units, start + beat, player);
+      assert.deepEqual(units.filter(u => u.aim !== null).map(u => u.y), lanes);
+      assert.equal(enemyShotCount(), 0);
+    }
+    for (let beat = 83; beat < 125; beat++) stepAspenWaves(units, start + beat, player);
+    assert.equal(enemyShotCount(), guns);
+    clearEnemyShots();
+  }
+});
 
 test("Aspen mixes seven enemies with Flatirons formations and stops spawning after the final hunter", () => {
   for (const [w, h] of [[1280, 720], [520, 926], [1040, 480]]) {

@@ -91,8 +91,9 @@ function monster(rows: string[], palette = invader) {
     c.drawImage(image, x - Math.floor(image.width / 2), y - Math.floor(image.height / 2));
 }
 
-// Riftmaw's crown rises above the gunboat. The two lower arms curl over its rail.
-export const riftmaw = monster([
+// Riftmaw's eye warms from its shielded blue to the same molten colour
+// as its two fin crystals. Keep the crown and tentacles in both frames.
+const mantle = [
   ".................#",
   "................#W",
   ".........#.....#WC",
@@ -124,6 +125,61 @@ export const riftmaw = monster([
   "..#TAVD#.#TC#....#",
   "...#SD#...##......",
   "....##............",
+].map(mirror);
+export const riftmaw = monster(mantle);
+export const shielded = monster(mantle, {
+  ...invader, R: geode.S, O: geode.B, Y: geode.T, H: geode.C,
+});
+
+// Right fin. The long swept point curls forward around a glowing organ.
+export const fin = monster([
+  "................................#.",
+  "..............................##C#",
+  "............................##WCT#",
+  "..........................##WCCTT#",
+  "........................##WCCTTA#.",
+  ".....................###WCCTTAAV#.",
+  "..................###WWCCCTAAAVD#.",
+  "...............###AACCTTTAAAVVVD#.",
+  "............###AAVVTTTTAVVVVVVD#..",
+  "..........##AACCTVVVVAVVVDVDDSD#..",
+  ".......###AACCTVVVDVVDVDDDCSDD#...",
+  ".....##AAAAVVVDVDDDDDDDDDCTDSD#...",
+  "..###AAVVVVVVDDDSSSSSSSSCTDDS#....",
+  "##AAVVVVVVVDDSSSSSSSSSSSTVVS#.....",
+  "AVVVVDDDDDDSSSSSSSSSSSSVVDDS#.....",
+  "VDDDDSSSSSSSSSSSSSSSSSVVDDD#......",
+  "DDDDDTCTSSSSSSSSSSSSSAVVDS#.......",
+  "DDDSSTCTSSSSSSSSSSSSAVDDSS#.......",
+  "SSSDDDDDSSSSSSSSSSSVVDDSS#........",
+  "##SSDDVDSSSSSSSSSSAVDDSS#.........",
+  "..##SSDDVDSSSSSSAVVDDS##..........",
+  "....##SSDDVDSSAVVVDDSS#...........",
+  "......##SSSDAVVVDDSS#.............",
+  "........##SSDDDDSS##..............",
+  "..........########................",
+]);
+
+export const finCrystal = monster([
+  ".........#",
+  "........#W",
+  ".......#WH",
+  "......#WHV",
+  ".....#AHV#",
+  "....#AVV#R",
+  "...#AVV#RO",
+  "..#AVD#ROY",
+  ".#AVD#ROYW",
+  "#CVD#ROYYW",
+  ".#TVD#ROYW",
+  "..#TVD#ROY",
+  "...#TVD#RO",
+  "....#DVD#R",
+  ".....#DVD#",
+  "......#DVD",
+  ".......#DD",
+  "........#S",
+  ".........#",
 ].map(mirror));
 
 export const riftling = monster([
@@ -202,10 +258,6 @@ export const rock = sprite([
   ".#mmmmmdddddddd#.",
   "..#############..",
 ]);
-export const cannon = monster([
-  "...####", "..#Wiii", ".#ihhhh", "#ihm###", "#hm#RRR", "#hm#ROY", "#hm#RRR",
-  "#mmh###", ".#mmmmm", "..#####", ".#AVD#C", ".#VDD#T", ".#SSSSS", "..#####",
-].map(mirror));
 export const nugget = sprite([
   "...###..",
   ".##cyy#.",
@@ -215,3 +267,15 @@ export const nugget = sprite([
   "..#oo#..",
   "...##...",
 ]);
+
+export function timber(c: Context, x: number, y: number, w: number) {
+  rect(c, ink, x, y, w, 7);
+  rect(c, "#9a402a", x + 1, y + 1, w - 2, 5);
+  rect(c, "#ed823a", x + 1, y + 1, w - 2, 2);
+  rect(c, "#ffcb65", x + 2, y + 1, w - 5, 1);
+  rect(c, "#682543", x + 4, y + 4, w * 0.4, 1);
+  for (const dx of [1, w - 4]) {
+    rect(c, "#632534", x + dx, y + 1, 3, 5);
+    rect(c, "#ffb751", x + dx, y + 2, 2, 3);
+  }
+}

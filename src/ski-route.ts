@@ -32,6 +32,7 @@ export type SkiUnit = {
   dir: number;
   origin: number;
   target?: number;
+  repeat?: boolean;
 };
 export type YetiAttack = "run" | "throw" | "crash";
 export type Gate = {

@@ -12,7 +12,9 @@ function ride(speed: number, hard: boolean) {
     s.hard = hard && ((s.distance >= 1150 && s.distance < 2010) || (s.distance >= 3120 && s.distance < 3980));
     s.stage = Math.floor(s.distance / SECTION);
     stepRaiders(s);
-    assert.ok(s.units.filter((u) => u.z >= 0 && u.z <= 230).length <= 6);
+    const visible = s.units.filter((u) => u.z >= 0 && u.z <= 230);
+    assert.ok(visible.length <= 5);
+    assert.ok(visible.filter(u => !["bolt", "snowball", "dynamite", "wall"].includes(u.kind)).length <= 3);
     for (const u of s.units) if (u.age === 1) spawns.push(u.kind);
   }
   assert.equal(s.units.length, 0, "the approach clears before the Yeti arrives");
@@ -42,8 +44,8 @@ test("the same eight raiders and their attacks appear at braking and tuck speeds
   }
   const count = (kind: SkiKind) => run.filter((k) => k === kind).length;
   assert.equal(count("skier"), 4);
-  assert.equal(count("turret"), 6);
-  assert.equal(count("bolt"), count("turret"));
+  assert.equal(count("turret"), 10);
+  assert.equal(count("bolt"), 18);
   assert.equal(count("dynamite"), 2 * count("goblin") + count("skier"));
   assert.ok(ride(CRUISE, true).length > run.length);
 });
@@ -115,6 +117,29 @@ test("destroying a charging turret prevents its shot", () => {
   assert.equal(s.units.length, 0);
 });
 
+test("blue and harder guns show a second lock before firing at the new lane", () => {
+  const s = createSki();
+  s.distance = 1500;
+  s.speed = TUCK;
+  s.hard = true;
+  s.x = 0.4;
+  const shots: number[] = [];
+  let warning = 0;
+  for (let tick = 1; tick <= 74; tick++) {
+    if (tick === 35) s.x = -0.5;
+    if (tick === 45) s.x = 0.8;
+    stepRaiders(s);
+    const gun = s.units[0];
+    if (turretCharging(gun)) warning++;
+    for (const u of s.units) {
+      if (u.kind === "bolt" && !u.age) shots.push(u.origin);
+      if (u.kind === "bolt" && u.z <= 4) assert.equal(u.x, u.origin);
+    }
+  }
+  assert.equal(warning, 56);
+  assert.deepEqual(shots, [0.4, -0.5]);
+});
+
 test("snowballs aim when thrown and cannot follow a last-second carve", () => {
   const s = createSki();
   s.distance = 395;
@@ -147,7 +172,7 @@ test("patrol overtakes from outside the track, commits to a lane and brakes", ()
   assert.ok(patrol.z < 5 && Math.abs(patrol.x - 0.1) < 0.01);
 });
 
-test("the first pack enters within a second and overlapping attacks stay within six visible threats", () => {
+test("the opening gunner has the slope to itself and the run leaves space to carve", () => {
   const s = createSki();
   let crowded = 0;
   for (let tick = 1; tick * CRUISE < PURSUIT; tick++) {
@@ -156,20 +181,20 @@ test("the first pack enters within a second and overlapping attacks stay within 
     stepRaiders(s);
     const onSlope = s.units.filter((u) => u.z > 0 && u.z <= 230);
     if (tick === 60) {
-      assert.deepEqual(onSlope.map((u) => u.kind), ["snowman", "snowboarder", "snowball"]);
-      assert.ok(onSlope[0].x < 0 && onSlope[1].x > 0);
+      assert.deepEqual(onSlope.map((u) => u.kind), ["snowman", "snowball"]);
     }
     if (onSlope.length >= 2) crowded++;
-    assert.ok(onSlope.length <= 6);
+    assert.ok(onSlope.length <= 4);
   }
-  assert.ok(crowded > (PURSUIT / CRUISE) * 0.7);
+  assert.ok(crowded < (PURSUIT / CRUISE) * 0.55);
+  assert.ok(crowded > (PURSUIT / CRUISE) * 0.4);
 });
 
 test("a checkpoint enters its own wave without replaying earlier packs", () => {
   for (const [index, expected] of [
-    [1, ["goblin", "patrol"]],
-    [2, ["snowcat", "patrol"]],
-    [3, ["snowboarder", "goat"]],
+    [1, ["goblin"]],
+    [2, ["snowcat"]],
+    [3, ["snowboarder"]],
   ] as const) {
     const s = createSki();
     s.stage = index;

@@ -1,6 +1,7 @@
 import { fxRandom } from "./rng";
 
 type Sound =
+  | "wind"
   | "whistle"
   | "steam"
   | "rail"
@@ -169,6 +170,10 @@ export function playSound(sound: Sound, combo = 1) {
       tone("triangle", f / 2, f / 2, 0.24, 0.32, i * speed);
     });
   switch (sound) {
+    case "wind":
+      voice(effects, "noise", 185, 960, 0.95, 0.86 * combo, 0, 0.16);
+      voice(effects, "noise", 1460, 280, 0.92, 0.68 * combo, 0.32, 0.15);
+      break;
     case "steam":
       tone("noise", 3200, 820, 0.48, 0.9);
       break;

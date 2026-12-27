@@ -128,6 +128,48 @@ export function skyline(p: Palette) {
   return c.canvas;
 }
 
+// Fly between the blue glass towers. A gap in the middle frames the
+// barrel-vaulted crown on Lincoln as the camera crests above the roofs.
+export function highRises(p: Palette) {
+  const c = layer(628, 400);
+  for (const [x, y, width] of [[4, 56, 100], [145, 121, 76], [399, 86, 94], [554, 48, 72]]) {
+    const edge = x + width - 22;
+    const glass = "#203263", shade = "#111830", frost = "#9fc9e9";
+    // The radio mast and snowy setbacks catch the last light.
+    const mast = x + Math.floor(width / 3);
+    rect(c, shade, mast, y - 38, 2, 29);
+    for (const top of [y - 38, y - 26]) {
+      rect(c, "#ff9768", mast - 1, top, 4, 2);
+      glow(c, "#ff3d7888", mast + 1, top, 8);
+    }
+    for (let i = 2; i >= 0; i--) {
+      const inset = i * 9;
+      rect(c, shade, x + inset, y - inset, width - 2 * inset, 10);
+      rect(c, frost, x + inset, y - inset, width - 2 * inset, 2);
+      rect(c, p.peak, x + inset, y - inset + 4, width - 2 * inset, 1);
+    }
+    rect(c, shade, x, y + 8, width, 392 - y);
+    rect(c, glass, x + 3, y + 8, edge - x - 4, 392 - y);
+    for (let j = y + 10; j < 400; j += 7) {
+      rect(c, shade, x, j + 4, width, 3);
+      for (let i = x + 5; i < x + width - 5; i += 7) {
+        const stripe = Math.abs((i + j * 0.6) % 96 - 48);
+        const pane = i > edge ? "#2c2952" : stripe < 11 ? "#446498" : stripe < 16 ? p.crag : glass;
+        const lit = fxRandom();
+        rect(c, lit < 0.08 ? "#e4a171" : lit < 0.25 ? "#865e82" : pane, i, j, 5, 4);
+        rect(c, shade, i - 2, j, 2, 4);
+      }
+    }
+    for (const i of [x + 1, edge]) {
+      rect(c, "#577ba9", i, y + 2, 2, 398 - y);
+      for (let j = y + 8; j < 400; j += 14) {
+        rect(c, j % 4 ? "#ff926c" : "#59edc1", i, j, 2, 3);
+      }
+    }
+  }
+  return c.canvas;
+}
+
 // 1700 Lincoln's stepped, barrel-vaulted crown, warm granite and dark
 // horizontal ribbons of glass stand apart from the blue glass towers.
 export function cashRegister() {

@@ -9,7 +9,7 @@ import {
   type Sim,
   type SimInput,
 } from "./sim.ts";
-import { flightPosition } from "./formations.ts";
+import { flightPosition, wingCount, wingPosition } from "./formations.ts";
 import { ENEMY_TYPES } from "./types.ts";
 import { enemyShotCount } from "./enemy-shots.ts";
 import { getLasers, getUltraLasers } from "./laser.ts";
@@ -312,6 +312,17 @@ test("ducking clears icicles but does not clear a broken rail", () => {
   assert.equal(hop.state.lives, 8);
 });
 
+test("at overdrive a tap lands before the low lift but the canyon requires a held jump", () => {
+  for (const [at, hold] of [[2140, false], [2140, true], [4060, false], [4060, true]] as const) {
+    const s = ride(at - 84);
+    s.train.gear = 3;
+    s.train.speed = 140 / 15;
+    const controls = { ...input("d", "s"), jumpRequested: true, jumpHeld: hold };
+    advance(s, 64, controls);
+    assert.equal(s.state.lives, hold === (at === 4060) ? 8 : 7);
+  }
+});
+
 test("a rolling snowball hits at cruise and misses a braking or accelerating cab", () => {
   for (const key of ["", "a", "d"]) {
     const s = ride(1779);
@@ -405,19 +416,33 @@ test("detached eyes match level one positions, rate, speed and powered shots", (
   }
 });
 
-test("the tunnel reuses Flatirons swoops, splits and dives above the rail bed", () => {
+test("the tunnel mixes Flatirons flights with five coordinated wings above the rail bed", () => {
   for (const [w, h] of [[1280, 720], [520, 926], [1040, 480]]) {
     const s = ride(TUNNEL);
     setCanvasSize(w, h);
     detach(s);
     const patterns = new Set<string>();
+    const formations: string[] = [];
     for (let tick = 0; tick < CHASE - TUNNEL; tick++) {
       s.state.lives = 8;
       stepSim(s, input());
       for (const u of s.train.targets) {
         if (u.kind !== "scout" && u.kind !== "drone") continue;
-        assert.ok(u.flight);
         const def = ENEMY_TYPES[u.kind];
+        if (u.wing) {
+          if (u.age === 1 && !u.wing.slot) {
+            formations.push(u.wing.shape);
+            const row = s.train.targets.filter(v => v.wing && v.age === u.age);
+            assert.equal(row.length, wingCount(u.wing.shape));
+          }
+          const p = wingPosition(u.wing, u.age, u.lane, w, h * 0.7);
+          assert.equal(u.x, p.x);
+          assert.equal(u.y, p.y);
+          assert.equal(u.charge, p.charge);
+          assert.ok(u.y >= 106 && u.y <= h * 0.7 - 36 + 1e-6);
+          continue;
+        }
+        assert.ok(u.flight);
         const p = flightPosition(u.flight, w, h * 0.7 - 102, def.size);
         assert.equal(u.x, p.x);
         assert.equal(u.y, p.y + 102);
@@ -427,7 +452,20 @@ test("the tunnel reuses Flatirons swoops, splits and dives above the rail bed", 
       }
     }
     assert.deepEqual([...patterns], ["swoop", "split", "dive"]);
+    assert.deepEqual(formations, ["arrow", "ranks", "pincer", "arrow", "ranks"]);
   }
+});
+
+test("the two leading wingmen signal and release their lane shots together", () => {
+  const s = ride(TUNNEL + 253);
+  detach(s);
+  advance(s, 54);
+  assert.equal(s.train.targets.filter(u => u.charge).length, 2);
+  advance(s, 29);
+  assert.equal(enemyShotCount(), 0);
+  advance(s, 1);
+  assert.equal(enemyShotCount(), 2);
+  assert.ok(!s.train.targets.some(u => u.charge));
 });
 
 test("a squadron above the firing lane is untouched even after the volley passes", () => {
@@ -459,6 +497,21 @@ test("the Phantom locks the warning direction before releasing two spreads", () 
   assert.equal(s.train.aim, null);
 });
 
+test("each Phantom phase widens the double volley without shortening its warning", () => {
+  for (const phase of [1, 2, 3]) {
+    const s = ride(CHASE - 1);
+    detach(s);
+    stepSim(s, input());
+    s.train.phase = phase;
+    advance(s, 59);
+    assert.notEqual(s.train.aim, null);
+    advance(s, 29);
+    assert.equal(enemyShotCount(), 0);
+    advance(s, 9);
+    assert.equal(enemyShotCount(), 2 * (phase * 2 + 1));
+  }
+});
+
 test("the head-on collision ends a run when time expires before the core breaks", () => {
   const s = ride(CHASE - 1);
   detach(s);
@@ -481,7 +534,7 @@ test("the full ride beats all three Phantom phases and pays the arrival bonus ex
     let bonus = 0;
     let arrivalScore = 0;
     let finish = 0;
-    const opts = { scene: "sector4" as const, ticks: 10800, seed: 8, width, height };
+    const opts = { scene: "sector4" as const, ticks: 10800, seed: 8, width, height, immortal: false };
     const result = runScene({
       ...opts,
       onTick(s) {

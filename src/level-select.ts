@@ -77,6 +77,17 @@ const levels = [
       <path fill="var(--sun)" d="M12 10h9v3h-2v1h-5v-1h-2zM14 2h3v3h-3z"/>
       <path fill="currentColor" d="M9 14h3v1H9zm11 1h4v1h-4zm-5-8h3v2h-3z"/>`,
   },
+  {
+    sector: 8,
+    name: "Sand Dunes",
+    icon: `
+      <path fill="var(--sun)" d="M5 1h5v1h1v1h1v5H3V3h1V2h1z"/>
+      <path fill="var(--ridge)" d="M7 12 18 2l3 3 4-5 7 10v3z"/>
+      <path fill="var(--glass)" d="m14 6 4-4 3 3-3-1zm7-1 4-5 4 6-4-3z"/>
+      <path fill="var(--sun)" d="M0 12 10 7l9 4 8-3 5 2v6H0z"/>
+      <path fill="var(--stone)" d="M0 15 10 7l-4 6 13-2 8-3-7 6 12-3v5H0z"/>
+      <path fill="var(--ridge)" d="m11 16 12-4-4 4zm11 0 10-4v4z"/>`,
+  },
 ] as const;
 
 function levelLabel(sector: number) {

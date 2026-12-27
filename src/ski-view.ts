@@ -220,6 +220,7 @@ function hud(c: Context, sim: Sim) {
     else if (s.attack === "throw" || s.units.some(u => u.kind === "snowball" && u.z > 0)) hint = "SHOOT OR DODGE SNOWBALLS!";
     else hint = "LINE UP AND FIRE";
   } else if (next?.kind === "fork") hint = "< SCENIC    EXPERT 2X >";
+  else if (!s.air && s.units.some(turretCharging)) hint = "CARVE OFF THE TARGET!";
   else if (s.air) hint = s.spin ? "360 SPIN" : "LEAN TO SPIN";
   else if (next && !hint) hint = "HIT THE RAMP";
   else if (s.frame < 154) hint = touch.matches ? "DRAG TO CARVE + FIRE" : "A/D CARVE    S TUCK    W BRAKE";

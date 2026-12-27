@@ -5,7 +5,7 @@ import { reducedMotion } from "./flatirons-view";
 import { skiHill, creekGrove, creekWalls, gondolas } from "./aspen-forest-view";
 import { bells, aurora } from "./aspen-bells-view";
 import { APPROACH_TICKS, DESCENT_TICKS } from "./aspen";
-import { cableY } from "./aspen-waves";
+import { cableY, cableOffsets } from "./aspen-waves";
 import { aspenTown } from "./aspen-town-view";
 
 function sheets(w: number, h: number, day: boolean) {
@@ -30,8 +30,8 @@ export function drawAspen(c: Context, tick: number, lakeAt: number, finale: numb
   if (!cached || cached.w !== w || cached.h !== h || cached.day !== day) cached = sheets(w, h, day);
   const { sky, canvas: g, street, hill, lake, wall, grove } = cached;
   const t = reducedMotion.matches ? 0 : tick;
-  const town = ease((tick - 1300) / 350);
-  const forest = ease((tick - 2740) / 475);
+  const town = reducedMotion.matches ? Number(tick >= 1500) : ease((tick - 1300) / 350);
+  const forest = reducedMotion.matches ? Number(tick >= 3000) : ease((tick - 2720) / 730);
   const lakeAge = tick - lakeAt;
   const reveal = reducedMotion.matches ? Number(lakeAge >= 0) : ease(lakeAge / DESCENT_TICKS);
   const approach = reducedMotion.matches ? reveal : ease(lakeAge / APPROACH_TICKS);
@@ -64,19 +64,20 @@ export function drawAspen(c: Context, tick: number, lakeAt: number, finale: numb
   }
   scroll(hill, 0.23, 250 * forest);
   scroll(street, 1.07, 160 * town);
-  if (town && forest < 1) gondolas(g, w, h, t, reducedMotion.matches ? 1 : town * (1 - forest));
   scroll(wall, 0.39, 320 * (1 - forest + reveal));
+  const { upper, lower } = cableOffsets(tick, reducedMotion.matches);
+  if (cableY(W) + lower < H) {
+    gondolas(g, w, t, (cableY(0) + lower) * h / H, (cableY(W) + lower) * h / H);
+  }
   scroll(grove, 1.17, 320 * (1 - forest + reveal));
   c.save();
   c.imageSmoothingEnabled = false;
   c.drawImage(g.canvas, 0, 0, W, H);
   // The foreground cable is a fixture, even after the last car is shot down.
-  const lift = ease((tick - 1420) / 200) * (1 - ease((tick - 3025) / 190));
-  if (lift) {
-    const drop = reducedMotion.matches ? 0 : (1 - lift) * (H + 4 - cableY(W));
+  if (cableY(W) + upper < H) {
     c.beginPath();
-    c.moveTo(0, cableY(0) + drop);
-    c.lineTo(W, cableY(W) + drop);
+    c.moveTo(0, cableY(0) + upper);
+    c.lineTo(W, cableY(W) + upper);
     c.strokeStyle = "#100921";
     c.lineWidth = 4;
     c.stroke();

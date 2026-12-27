@@ -13,6 +13,7 @@ const scenes: { scene: SceneName; ticks: number }[] = [
   { scene: "sector4", ticks: 240 * 60 },
   { scene: "sector5", ticks: 180 * 60 },
   { scene: "sector6", ticks: 180 * 60 },
+  { scene: "sector8", ticks: 180 * 60 },
   { scene: "swarm", ticks: 60 * 60 },
 ];
 const fmt = (ms: number) => `${(ms * 1000).toFixed(1).padStart(8)}µs`;

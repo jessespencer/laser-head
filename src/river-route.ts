@@ -2,9 +2,10 @@ import { CANVAS_W as W, CANVAS_H as H } from "./types";
 
 export const TROUT = 1960,
   GORGE = 3350,
-  DAM = 4090,
-  BOSS_Z = 128;
-export const checkpoints = [0, 860, TROUT, 2730, GORGE, DAM];
+  RIFTMAW = 4090,
+  BOSS_Z = 128,
+  FINAL_FALL_Z = 166;
+export const checkpoints = [0, 860, TROUT, 2730, GORGE, RIFTMAW];
 export const clamp = (x: number, limit = 1) => Math.max(-limit, Math.min(limit, x));
 
 export type Kind =
@@ -24,9 +25,7 @@ export type Kind =
   | "ram"
   | "riftling"
   | "turtle"
-  | "shot"
-  | "dynamite"
-  | "saw"
+  | "plasma"
   | "surge"
   | "bridge"
   | "shadow"
@@ -43,18 +42,27 @@ export type Unit = {
   target: number;
   origin: number;
 };
-export type Phase = "trout" | "guns" | "mill" | "dam" | "engine";
-export const health = { trout: [40], guns: [17, 17], mill: [32], dam: [11, 11, 11], engine: [20] };
-export function encounter(phase: Phase) {
-  return { phase, hp: [...health[phase]], age: 0, x: 0, hit: 0, target: 0 };
+export const health = { trout: [40], riftmaw: [23, 23, 56] };
+export const FIN_OFFSET = 26;
+export const LOCK_TICKS = 34;
+export function encounter(phase: keyof typeof health) {
+  return { phase, hp: [...health[phase]], age: 0, x: 0, hit: 0, hitPart: 0, target: 0, untilShot: 68, volley: 0 };
 }
 export type Encounter = ReturnType<typeof encounter>;
+export const eyeOpen = (b: Encounter) => b.phase === "riftmaw" && !b.hp[0] && !b.hp[1];
+// Keep hit boxes on the actual sprites, including when portrait play is width-limited.
+export const bossScale = (half: number) => Math.min(half / 77, H / 154);
+export const raftScale = (half: number) => Math.min(half / 77, H / 184);
+export const unitScale = (half: number) => Math.min(half / 83, H / 230);
 export function parts(b: Encounter) {
-  return b.hp.map((hp, i) => ({
-    hp,
-    x: b.x + (i - (b.hp.length - 1) / 2) * (b.phase === "guns" ? 0.29 : 0.52),
-    width: b.phase === "trout" ? 0.32 : b.phase === "guns" ? 0.145 : 0.21,
-  }));
+  const { half } = riverPoint(0, 0);
+  const pixel = bossScale(half) / half;
+  if (b.phase === "trout") return [{ hp: b.hp[0], x: b.x, width: 18 * pixel }];
+  return [
+    { hp: b.hp[0], x: b.x - FIN_OFFSET * pixel, width: 11 * pixel },
+    { hp: b.hp[1], x: b.x + FIN_OFFSET * pixel, width: 11 * pixel },
+    { hp: eyeOpen(b) ? b.hp[2] : 0, x: b.x, width: 13 * pixel },
+  ];
 }
 export const submerged = (b: Encounter) => b.phase === "trout" && b.age % 238 < 66;
 export const scenery = new Set<Kind>([
@@ -130,8 +138,9 @@ function course() {
     add(at, "falls");
     line(at + 12, -0.54 * side, 0.54 * side);
     add(at + 39, "rock", 0);
-    add(at + 109, "pirate", side * 0.53);
-    add(at + 159, "fish", -side * 0.54);
+    // Leave the landing at the end of the gold trail clear of the pirate's hull.
+    add(at + 109, "pirate", -side * 0.53);
+    add(at + 159, "fish", side * 0.54);
   }
   add(3330, "cooler", 0);
   add(3420, "bridge");
@@ -168,7 +177,7 @@ export function createRiver(distance = 0) {
     units: [] as Unit[],
     shots: [] as { x: number; z: number; vx: number }[],
     next: route.filter((event) => event.at < distance).length,
-    boss: distance === TROUT ? encounter("trout") : distance === DAM ? encounter("guns") : null,
+    boss: distance === TROUT ? encounter("trout") : distance === RIFTMAW ? encounter("riftmaw") : null,
   };
 }
 export type River = ReturnType<typeof createRiver>;

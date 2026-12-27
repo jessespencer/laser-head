@@ -1,13 +1,13 @@
-import { UNION_STATION_TICK } from "./denver";
+import { CLIMB_TICK, denverAltitude, streetDrop, UNION_STATION_TICK } from "./denver";
 import { fireworks } from "./denver-fireworks-view";
 import { traffic } from "./denver-traffic-view";
 import { snowfall } from "./denver-snow-view";
 import { drawClock, steam, twinkle, makeBlock, blockWidth } from "./denver-street-view";
 import { reducedMotion } from "./flatirons-view";
-import { skyline, cashRegister, dark, light, round, winterSky, type Context, type Palette } from "./denver-sky-view";
+import { skyline, highRises, cashRegister, dark, light, round, winterSky, type Context, type Palette } from "./denver-sky-view";
 
 const blocks = new Map<number, ReturnType<typeof makeBlock>>();
-let towers: HTMLCanvasElement, register: HTMLCanvasElement;
+let towers: HTMLCanvasElement, register: HTMLCanvasElement, glass: HTMLCanvasElement;
 let sky: { palette: Palette; sheet: HTMLCanvasElement } | undefined;
 
 type Departure = { distance: number; tilt: number };
@@ -20,6 +20,7 @@ export function drawDenver(
   if (sky?.palette !== palette || sky.sheet.width !== width || sky.sheet.height !== height) {
     towers = skyline(palette);
     register = cashRegister();
+    glass = highRises(palette);
     sky = { palette, sheet: winterSky(palette, width, height) };
   }
   c.save();
@@ -28,21 +29,28 @@ export function drawDenver(
   // downtown skyline, and the mountain ranges emerge behind both layers.
   const progress = departure?.distance ?? 0;
   const travel = reducedMotion.matches ? 0 : progress * (w + blockWidth * scale * 0.5);
-  const lift = (departure?.tilt ?? 0) * h * (w < h ? 0.18 : 0.06);
   c.globalAlpha = 1 - Math.min(1, progress * 2.5);
   c.drawImage(sky.sheet, 0, 0, w, h);
   snowfall(c, tick, w, h, midnight, 0);
   const time = reducedMotion.matches ? 0 : tick;
   const pan = tick >= UNION_STATION_TICK ? UNION_STATION_TICK
-    : reducedMotion.matches ? Math.min(4, Math.floor(tick / 900)) * 900 + 450 : tick;
+    : reducedMotion.matches ? Math.floor(tick / 900) * 900 + 450 : tick;
+  const altitude = denverAltitude(pan);
+  const lift = (departure?.tilt ?? 0) * h * (w < h ? 0.18 : 0.06) - streetDrop(w, h, altitude);
   c.globalAlpha = 1 - Math.min(1, progress * 1.45);
   const span = round(towers.width * scale);
   for (let x = -round((pan * 0.14 * scale + travel * 0.26) % span); x < w; x += span) {
-    c.drawImage(towers, x, h - round(234 * scale), span, round(234 * scale));
+    c.drawImage(towers, x, h - round((234 - 62 * altitude) * scale), span, round(234 * scale));
   }
   // Frame Lincoln Street in chapter five, then clear Union Station on phones.
   const x = round(w * 0.52 - 52 * scale - (pan - 4050) * 0.24 * scale - travel * 0.41);
-  c.drawImage(register, x, h - round(225 * scale), round(104 * scale), round(225 * scale));
+  c.drawImage(register, x, h - round((225 - 88 * altitude) * scale), round(104 * scale), round(225 * scale));
+  const crossing = (pan - CLIMB_TICK + 180) / (UNION_STATION_TICK - CLIMB_TICK + 90);
+  if (crossing > 0 && crossing < 1) {
+    const left = round(w - crossing * (w + glass.width * scale));
+    c.drawImage(glass, left, h - round((glass.height - altitude * 165) * scale),
+      round(glass.width * scale), round(glass.height * scale));
+  }
   snowfall(c, tick, w, h, midnight, 1);
   // One chapter every 15 seconds. Coast to a stop at Union Station for
   // the boss, and reuse warehouse blocks beyond the ends on wide screens.

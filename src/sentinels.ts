@@ -42,7 +42,7 @@ function attack(b: Sentinels, body: Sentinel, player: Point) {
   const elapsed = b.age - (twins ? red ? 90 : 150 : 42);
   if (elapsed < 0) return;
   // After absorption every third volley uses the fallen twin's weapon.
-  const cycle = twins ? 120 : core ? 62 : 81;
+  const cycle = twins ? 108 : core ? 58 : 81;
   const focus = twins || Math.floor(elapsed / cycle) % 3 !== 2 ? red : !red;
   const beat = elapsed % cycle;
   if (!beat) {
@@ -51,7 +51,7 @@ function attack(b: Sentinels, body: Sentinel, player: Point) {
   }
   body.charging = beat < 30;
   if (beat !== 30 && !(focus && (beat === 37 || beat === 44)) && !(core && beat === 40)) return;
-  const speed = Math.max(6, Math.min(16, W / 80)) * (focus ? 1 : 0.66);
+  const speed = Math.max(6, Math.min(24, W / 80)) * (focus ? 1 : 0.66);
   for (const offset of body.fan) {
     const angle = body.aim + offset;
     spawnEnemyShot(body.x, body.y, Math.cos(angle), Math.sin(angle), speed);
@@ -81,7 +81,10 @@ export function stepSentinels(b: Sentinels, player: Point) {
       body.x += (W * (0.78 + side * Math.sin(angle) * 0.107) - body.x) * 0.09;
       body.y += (center + field * (lane + hover) - body.y) * 0.09;
     } else {
-      const arc = Math.sin(b.age * (b.phase === 2 ? 0.013 : 0.017));
+      // Lasers travel at a fixed speed. Limit how far the core can move
+      // during the extra flight time on a wide monitor.
+      const pace = Math.min(1, 1280 * 720 / (W * H));
+      const arc = Math.sin(b.age * (b.phase === 2 ? 0.013 : 0.017) * pace);
       body.half += (radius * (b.phase === 2 ? 1.36 : 1.1) - body.half) * 0.1;
       body.x += (W * (0.77 + 0.03 * Math.sin(b.age / 47)) - body.x) * 0.08;
       body.y += (center + side * field * 0.23 * arc - body.y) * 0.08;

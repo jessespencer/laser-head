@@ -59,3 +59,48 @@ export function combatPace(ticks: number, difficulty: number) {
   return Math.min(2.25, 1 + Math.max(0, ticks) / 3600 * 0.35 + Math.min(0.2, Math.max(0, difficulty) * 0.02));
 }
 export function encounterKind(stage: number) { return stage % 2 === 0 ? 'random' : 'formation'; }
+
+// These wings enter as one group. Each fighter keeps its slot when a
+// neighbour is shot down, leaving a real hole in the next firing line.
+export type Wing = { shape: 'arrow' | 'ranks' | 'pincer'; slot: number };
+export function wingCount(shape: Wing['shape']) {
+  return shape === 'arrow' ? 7 : shape === 'ranks' ? 9 : 8;
+}
+
+// The silhouette and the volley must agree even after neighbours are killed.
+export function wingGunner({ shape, slot }: Wing) {
+  if (shape === 'arrow') return slot === 1 || slot === 2;
+  return slot < (shape === 'ranks' ? 3 : 2);
+}
+
+export function wingPosition(wing: Wing, age: number, lane: number, w: number, h: number) {
+  const { shape, slot } = wing;
+  const armed = wingGunner(wing);
+  const field = h - 142;
+  const spacing = Math.min(94, Math.max(64, w * 0.09));
+  // Level off for a half-second warning before the leading fighters shoot.
+  const time = age < 54 ? age : Math.max(54, age - 30);
+  const drift = Math.min(72, field * 0.12) * Math.sin((time - 54) / 34);
+  let column: number, offset: number, extent: number;
+  if (shape === 'arrow') {
+    column = Math.ceil(slot / 2);
+    extent = Math.min(148, field * 0.36);
+    offset = (slot % 2 ? -1 : 1) * column * extent / 3;
+  } else if (shape === 'ranks') {
+    column = Math.floor(slot / 3);
+    extent = Math.min(115, field * 0.27);
+    offset = (slot % 3 - 1) * extent;
+  } else {
+    column = Math.floor(slot / 2);
+    extent = Math.min(182, field * 0.38);
+    const close = Math.min(1, Math.abs(time - 54) / 65);
+    offset = (slot % 2 ? -1 : 1) * extent * (0.38 + 0.62 * close ** 2);
+  }
+  const center = Math.max(extent, Math.min(field - extent, field * lane + drift));
+  return {
+    x: w + 45 + column * spacing - age * (w + 110) / 198,
+    y: 106 + center + offset,
+    charge: armed && age >= 54 && age < 84 ? (age - 53) / 30 : 0,
+    fire: armed && age === 84,
+  };
+}
