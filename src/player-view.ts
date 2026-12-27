@@ -4,6 +4,7 @@ import { type Sim } from "./sim";
 
 export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim) {
   const { player, state, flash } = sim;
+  if (state.gameOver && !sim.stageCleared) return;
   const x = Math.round(renderX(player)),
     y = Math.round(renderY(player));
   const w = player.width,

@@ -18,6 +18,8 @@ import { checkpoints, createRiver, riverPoint } from "./river-route";
 import { drawSki } from "./ski-view";
 import { project, PURSUIT, SECTION } from "./ski-route";
 import { drawTrain } from "./train-view";
+import { FALL_TICKS } from "./locomotive-view";
+import { drawHeadBurst, HEAD_BURST_TICKS } from "./explosion-view";
 import { HILLS, CLIMB, SLIDE, TUNNEL, CHASE, DEPART, detach } from "./train";
 import { drawDenverChapter } from "./denver-chapters-view";
 import { drawDenver, drawSnow } from "./denver-view";
@@ -34,9 +36,9 @@ import { unlockAudio, toggleSound, toggleMusic, pauseAudio, playSound, scoreMusi
 import { drawBoss } from "./boss-view";
 import { drawEnemyShots } from "./enemy-shots";
 import { setRenderBlend, renderX, renderY } from "./motion";
-import { createClock } from "./timing";
+import { createClock, TICK_MS } from "./timing";
 import { type Pilot, CANVAS_W, CANVAS_H, BG_COLOR, setCanvasSize } from "./types";
-import { initStarfield, drawCRT, drawParticles, drawBlastRings, getShakeOffset } from "./effects";
+import { initStarfield, drawCRT, clearParticles, drawParticles, drawBlastRings, getShakeOffset } from "./effects";
 import { drawPlayer } from "./player-view";
 import { drawFlatirons, nightfall, reducedMotion } from "./flatirons-view";
 import { showBoard } from "./board-view";
@@ -92,6 +94,7 @@ let onUpload: () => void;
 
 export const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
 let runEnded = false; // endGame has started for this run
+let loss: { impact: number; blasted: boolean } | undefined;
 
 /** A seeded scene to fly on screen with frame timings instead of a player's
  * run. Opened with ?bench=<scene>; nothing it does reaches the leaderboard. */
@@ -120,6 +123,7 @@ const overlay = document.querySelector<HTMLDialogElement>("#intermission")!;
 const controls = document.getElementById("touch-controls")!;
 const bomb = document.querySelector<HTMLButtonElement>("#bomb")!;
 const jump = document.querySelector<HTMLButtonElement>("#jump")!;
+const fire = document.querySelector<HTMLButtonElement>("#fire")!;
 const whistle = document.querySelector<HTMLButtonElement>("#whistle")!;
 let pointer: number | undefined;
 let originX = 0,
@@ -127,7 +131,7 @@ let originX = 0,
 
 function release() {
   input.jumpRequested = input.whistleRequested = false;
-  input.jumpHeld = input.whistleHeld = false;
+  input.jumpHeld = input.whistleHeld = input.fireHeld = false;
   releaseSteering();
 }
 function releaseSteering() {
@@ -162,9 +166,11 @@ function bindControls() {
   canvas.onlostpointercapture = (e) => {
     if (e.pointerId === pointer) releaseSteering();
   };
-  for (const button of [jump, whistle]) {
-    const held = button === jump ? "jumpHeld" : "whistleHeld";
-    const press = button === jump ? "jumpRequested" : "whistleRequested";
+  for (const [button, held, press] of [
+    [jump, "jumpHeld", "jumpRequested"],
+    [whistle, "whistleHeld", "whistleRequested"],
+    [fire, "fireHeld", "fireRequested"],
+  ] as const) {
     button.onpointerdown = e => {
       if (button.disabled || e.button !== 0) return;
       button.setPointerCapture(e.pointerId);
@@ -349,11 +355,9 @@ function onKeyDown(e: KeyboardEvent) {
   if (key === " " || key.startsWith("arrow")) e.preventDefault();
   const driving = sim.sector === 4 && !sim.train.detached;
   keys.add(key);
-  if (key === "arrowup" && driving) input.jumpRequested = true;
-  if (key === " ") {
-    if (driving) input.whistleRequested = true;
-    else input.fireRequested = true;
-  }
+  if (driving && key === "arrowup") input.jumpRequested = true;
+  if (driving && key === "w") input.whistleRequested = true;
+  if (key === " ") input.fireRequested = true;
   if (key === "x") input.bombRequested = true;
 }
 
@@ -425,10 +429,11 @@ function pauseGame() {
       <p>Shoot downhill at the Yeti. Shoot or dodge snowballs, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${downhill ? "" : sim.sector === 4 && !sim.train.detached
-      ? `<p>Hold accelerate and clear three obstacles for 140 mph overdrive. Jump at the gold marker. Tap for short gaps and duck on landing. Hold for canyons. Bomb frozen waterfalls below 90 mph.</p>
-        <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Hold Space to boost up to 165 mph (60 steam)</p>
-        <p class="touch">Drag right to accelerate or down to duck. Hold Whistle to boost (60 steam).</p>
-        <p>You launch automatically in Moffat Tunnel. Hold Space to fire.</p>`
+      ? `<p>Roll over small gaps and bridges. At a canyon, hold jump at the gold marker (30 steam). Falling costs a life.</p>
+        <p>Shoot sentries with the cannon. Bomb armored barricades. Your bomb refills on approach. Ram frozen waterfalls at 90 mph or bomb them.</p>
+        <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Space to fire · X to bomb<br>Hold W to boost (60 steam)</p>
+        <p class="touch">Drag right to accelerate or down to duck. Hold Jump for canyons, Fire for the cannon or Whistle to boost (60 steam).</p>
+        <p>Accelerate through three clean clears for 140 mph overdrive. You launch automatically in Moffat Tunnel.</p>`
       : sim.sector === 6
       ? "<p>Shatter linked crystals to clear shots and destroy nearby enemies. The surviving Sentinel inherits its twin’s weapon.</p>"
       : sim.sector === 3
@@ -550,7 +555,6 @@ function resize() {
 function showContinue() {
   const remaining = sim.attempts - 1;
   controls.hidden = true;
-  playSound("defeat");
   openIntermission(`<h2>${sim.state.lives === 0 && sim.train.phaseAge >= 900 && sim.train.phase === 3 ? "Collision!" : "Life lost"}</h2>
     ${statPair("Retry score", sim.entry.score, "Lives left", remaining)}
     <div class="destination">
@@ -585,7 +589,6 @@ async function endGame() {
   release();
   controls.hidden = true;
   const { state, stageCleared, player } = sim;
-  if (!stageCleared && !canRetryLevel(sim)) playSound("defeat");
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
   const title = stageCleared ? "Colorado saved!" : collision ? "Collision!" : "Game over";
   const stats = sim.sector === 9
@@ -678,6 +681,37 @@ async function endGame() {
   document.getElementById("retry")!.onclick = () => leave(true);
 }
 
+// Only the picture advances after a fatal hit. In particular, don't add
+// animation time to frames survived or let a late pickup undo the loss.
+function playLifeLoss(now: number) {
+  if (!loss) {
+    controls.hidden = true;
+    keys.clear();
+    release();
+    setRenderBlend(1);
+    clearParticles();
+    playSound("defeat");
+    loss = { impact: now + (sim.train.fall ? FALL_TICKS * TICK_MS : 0), blasted: false };
+  }
+  const age = (now - loss.impact) / TICK_MS;
+  if (!loss.blasted && age >= 0) {
+    playSound("blast");
+    loss.blasted = true;
+  }
+  if (!reducedMotion.matches) {
+    renderGame(age);
+    // Ease the field into the dialog backdrop as the last pixels fall.
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, age / HEAD_BURST_TICKS)) ** 2 * 0.56;
+    ctx.fillStyle = BG_COLOR;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.restore();
+    if (age < HEAD_BURST_TICKS) return true;
+  }
+  loss = undefined;
+  return false;
+}
+
 function loop(now: number) {
   animId = requestAnimationFrame(loop);
   const state = sim.state;
@@ -711,6 +745,7 @@ function loop(now: number) {
   // A bench that reaches the end of its sector just holds its last frame.
   if (state.gameOver && !bench) {
     if (runEnded || overlay.open) return;
+    if (!sim.stageCleared && playLifeLoss(now)) return;
     if (canRetryLevel(sim)) showContinue();
     else void endGame();
     return;
@@ -718,8 +753,8 @@ function loop(now: number) {
   if (running && !bench) {
     const restored = sim.sector === 3 && sim.stageCleared && sim.boss!.deathTicks >= 145;
     const train = sim.sector === 4;
-    jump.hidden = whistle.hidden = !train || sim.train.detached || sim.stageCleared;
-    jump.disabled = whistle.disabled = sim.train.route < DEPART;
+    jump.hidden = whistle.hidden = fire.hidden = !train || sim.train.detached || sim.stageCleared;
+    jump.disabled = whistle.disabled = fire.disabled = sim.train.route < DEPART;
     if (train && sim.train.detached && pointer !== undefined && !input.target) releaseSteering();
     if (train || sim.sector >= 5) controls.hidden = sim.stageCleared;
     if (!sim.stageCleared || restored)
@@ -766,7 +801,7 @@ function drawBenchOverlay() {
   ctx.restore();
 }
 
-function renderGame() {
+function renderGame(burstAge?: number) {
   const {
     state,
     player,
@@ -794,9 +829,9 @@ function renderGame() {
 
   if (sector === 4 || sector === 5 || sector === 7) {
     ctx.translate(shake.x, shake.y);
-    if (sector === 7) drawRiver(ctx, sim);
-    else if (sector === 5) drawSki(ctx, sim);
-    else drawTrain(ctx, sim);
+    if (sector === 7) drawRiver(ctx, sim, burstAge);
+    else if (sector === 5) drawSki(ctx, sim, burstAge);
+    else drawTrain(ctx, sim, burstAge);
     ctx.restore();
     drawIntro(ctx, sim);
     drawCRT(ctx);
@@ -850,7 +885,7 @@ function renderGame() {
   if (sector === 9) {
     drawAirportField(ctx, sim);
   } else drawPlayer(ctx, sim);
-  if (damageImmunity > 0 && !finale) {
+  if (damageImmunity > 0 && !finale && burstAge === undefined) {
     ctx.save();
     ctx.strokeStyle = "#8ef";
     ctx.globalAlpha = 0.45 + 0.35 * Math.sin(damageImmunity);
@@ -873,6 +908,7 @@ function renderGame() {
   drawHealthDrop(ctx, sim);
   if (sim.gifts.length) drawGifts(ctx, sim.gifts);
   drawEnemyShots(ctx);
+  if (burstAge !== undefined) drawHeadBurst(ctx, player.image, burstAge, player.x, player.y, player.width);
 
   ctx.restore();
 

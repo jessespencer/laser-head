@@ -28,36 +28,39 @@ export type Target = Point & {
 };
 export type Obstacle =
   | "pine" | "cart" | "drift" | "waterfall" | "snowball"
-  | "gap" | "bridge" | "leap" | "icicle" | "lift" | "ice";
+  | "gap" | "bridge" | "leap" | "icicle" | "lift" | "ice"
+  | "sentry" | "barricade";
 
 export const fullThrottle = [70, 85, 100, 140] as const;
 export const smashable = (k: Obstacle) =>
   k === "pine" || k === "cart" || k === "waterfall" || k === "drift";
 export const duckUnder = (k: Obstacle) => k === "icicle" || k === "lift";
+export const rollOver = (k: Obstacle) => k === "gap" || k === "bridge";
+export const railTarget = (k: Obstacle) => k === "sentry" || k === "barricade";
+export const WEAPON_RANGE = 480;
 export const smashSpeed = (k: Obstacle) => k === "waterfall" ? 6 : 4;
 export const downhill = SLIDE - 350;
 export const slides = [SLIDE, SLIDE + 680, SLIDE + 1810, TUNNEL - 420];
 export const swellSpan = 210;
 export const slideSurging = (t: Train) => t.wave > 0 && t.route < slides[t.wave] + swellSpan;
-export const holdJump = (kind: Obstacle, speed: number) =>
-  kind === "leap" || (kind === "bridge" && speed < 4);
 // These are stretches of the regular track. Only Moffat starts a flight.
 export const shortTunnels = [
   { entrance: 1510, exit: 1860 },
   { entrance: 3500, exit: 3890 },
 ];
-// Route coordinates are ticks at cruising speed. At 140 mph the low
-// ceilings arrive 25 ticks after a short gap. Tap to land in time to duck.
+// Route coordinates are ticks at cruising speed.
 const stops: [number, Obstacle][] = [
   [550, "pine"],
   [780, "gap"],
   [995, "icicle"],
   [1220, "cart"],
   [1460, "waterfall"],
+  [1660, "sentry"],
   [1910, "snowball"],
   [2140, "gap"],
   [2220, "lift"],
   [2510, "drift"],
+  [2650, "barricade"],
   [2810, "bridge"],
   [2890, "icicle"],
   [3110, "pine"],
@@ -66,9 +69,11 @@ const stops: [number, Obstacle][] = [
   [3910, "pine"],
   [4060, "leap"],
   [4280, "cart"],
+  [4470, "sentry"],
   [4660, "drift"],
   [5040, "pine"],
   [5380, "lift"],
+  [5620, "barricade"],
   [5820, "bridge"],
   [5900, "icicle"],
   [6030, "pine"], // Recover a gear after a bad landing before the canyon.
@@ -76,6 +81,7 @@ const stops: [number, Obstacle][] = [
   [6380, "waterfall"],
   [6660, "gap"],
   [6740, "icicle"],
+  [6880, "sentry"],
   [7100, "cart"],
   [7420, "bridge"],
   [7500, "lift"],
@@ -83,6 +89,7 @@ const stops: [number, Obstacle][] = [
   [TUNNEL - 160, "leap"],
 ];
 export function createTrain() {
+  const hazards = stops.map(([at, kind]) => ({ at, kind, age: 0, cleared: false, broken: false, brokenAt: 0 }));
   return {
     cars: carNames.map((_, i) => ({ hp: 3, flash: 0, offset: 80 * (i + 1), lost: 0, height: 0 })),
     route: 0,
@@ -93,11 +100,15 @@ export function createTrain() {
     height: 0,
     vy: 0,
     jump: 0,
+    jumpSpeed: 0,
     boost: false,
     duck: false,
     sparks: 0,
+    cannon: 0,
+    rounds: [] as { d: number; height: number }[],
     trail: [] as { d: number; y: number }[],
-    hazards: stops.map(([at, kind]) => ({ at, kind, age: 0, cleared: false, broken: false, brokenAt: 0 })),
+    hazards,
+    fall: null as (typeof hazards)[number] | null,
     steam: 100,
     whistle: 0,
     charge: 0,
@@ -125,6 +136,8 @@ export type Train = ReturnType<typeof createTrain>;
 export type Hazard = Train["hazards"][number];
 export const gapWidth = (kind: Obstacle) =>
   kind === "leap" ? 360 : kind === "bridge" ? 156 : kind === "gap" ? 60 : 0;
+// Give the pilot 18 ticks to react before reaching the near lip.
+export const jumpCue = (speed: number) => gapWidth("leap") / 2 + 18 * speed;
 export const railDistance = (t: Train, h: Hazard) => (h.at - t.route) * 3;
 export const clamp = (n: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * clamp(t);

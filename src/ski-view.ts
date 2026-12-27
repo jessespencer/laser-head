@@ -237,7 +237,7 @@ function hud(c: Context, sim: Sim) {
     );
 }
 
-export function drawSki(c: Context, sim: Sim) {
+export function drawSki(c: Context, sim: Sim, burstAge?: number) {
   const s = sim.ski;
   c.imageSmoothingEnabled = false;
   drawSlope(c, s);
@@ -249,7 +249,7 @@ export function drawSki(c: Context, sim: Sim) {
   for (const u of s.units) warning(c, s, u);
   for (const u of s.units) actor(c, s, u);
   lasers(c, s);
-  drawSkier(c, s, sim.player, sim.damageImmunity);
+  drawSkier(c, s, sim.player, sim.damageImmunity, burstAge);
   drawBlastRings(c);
   drawParticles(c);
   hud(c, sim);

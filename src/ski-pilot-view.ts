@@ -2,6 +2,7 @@ import { CANVAS_W as W, CANVAS_H as H } from "./types";
 import { rect, glow, type Context } from "./denver-sky-view";
 import { project, type Ski } from "./ski-route";
 import { reducedMotion } from "./flatirons-view";
+import { drawHeadBurst } from "./explosion-view";
 import type { Player } from "./types";
 
 const ink = "#101535",
@@ -66,7 +67,7 @@ function goggles(c: Context, firing: boolean) {
   }
 }
 
-export function drawSkier(c: Context, s: Ski, p: Player, immune: number) {
+export function drawSkier(c: Context, s: Ski, p: Player, immune: number, burstAge?: number) {
   const at = project(s, s.x, 0),
     size = skiSize(),
     y = pilotY(s);
@@ -121,6 +122,11 @@ export function drawSkier(c: Context, s: Ski, p: Player, immune: number) {
     c.translate(0, 10);
     c.rotate(turn - s.vx * 9);
     c.translate(0, -10);
+  }
+  if (burstAge !== undefined) {
+    drawHeadBurst(c, p.image, burstAge, 0, 0, 36);
+    c.restore();
+    return;
   }
   if (immune && immune % 10 < 5) c.globalAlpha = 0.58;
   gear(c, s);

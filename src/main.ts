@@ -269,9 +269,9 @@ function showUploadScreen() {
     document.getElementById("move-keys")!.innerHTML = train
       ? "<kbd>A/D</kbd> Speed <kbd>Down</kbd> Duck" : "<kbd>WASD</kbd> Move";
     document.getElementById("action-keys")!.innerHTML = train
-      ? "<kbd>Up</kbd> Jump <kbd>Space</kbd> Boost" : "<kbd>Space</kbd> Fire";
+      ? "<kbd>Up</kbd> Jump <kbd>Space</kbd> Fire <kbd>W</kbd> Boost" : "<kbd>Space</kbd> Fire";
     document.getElementById("touch-help")!.textContent = train
-      ? "Drag right for speed or down to duck · Hold Whistle to boost"
+      ? "Drag right for speed or down to duck · Fire at sentries · Hold Jump for canyons"
       : "Drag to move and fire · Tap Bomb to launch";
   }
   showControls();

@@ -1,5 +1,6 @@
 import { rect, glow, type Context } from "./denver-sky-view";
-import { scale, track, railDistance, gapWidth, TUNNEL, smashable, duckUnder, smashSpeed, holdJump, type Hazard, type Train } from "./train";
+import { scale, track, railDistance, gapWidth, TUNNEL, smashable, duckUnder, smashSpeed, rollOver, railTarget, jumpCue, type Hazard, type Train } from "./train";
+import { drawCrosshair, drawRailTarget } from "./train-weapons-view";
 import { drawRaider } from "./train-sprites-view";
 import { spriteFor } from "./enemies-view";
 import { reducedMotion } from "./flatirons-view";
@@ -20,28 +21,37 @@ function dynamite(c: Context, y: number) {
   glow(c, "#ffb533dd", 2, y - 12, 11);
   rect(c, gold, 0, y - 13, 4, 3);
 }
-function signal(c: Context, h: Hazard, armed: boolean, speed: number) {
+function signal(c: Context, h: Hazard, bomb: boolean) {
   const k = h.kind;
   const duck = duckUnder(k);
-  const fast = smashable(k) || k === "snowball";
-  const color = duck ? red : fast ? "#71ffc0" : gold;
-  const bomb = k === "waterfall" && speed < smashSpeed(k) && armed;
-  const word = bomb ? "BOMB" : duck ? "DUCK" : k === "ice" ? "ICE"
-    : holdJump(k, speed) ? "HOLD" : fast ? "FAST" : "TAP";
+  const forward = smashable(k) || k === "snowball" || rollOver(k);
+  const fire = k === "sentry", jump = k === "leap";
+  const color = duck || bomb ? red : fire ? "#51faff" : forward ? "#71ffc0" : gold;
+  const word = bomb ? "BOMB" : fire ? "FIRE" : duck ? "DUCK" : k === "ice" ? "ICE"
+    : jump ? "HOLD" : rollOver(k) ? "GO" : "FAST";
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const key = jump ? (touch ? "JUMP" : "UP") : touch ? "" : fire ? "SPACE" : bomb ? "X" : "";
   rect(c, ink, -4, -133, 8, 132);
   rect(c, "#95624b", -2, -130, 4, 128);
   for (let i = 0; i < 4; i++) rect(c, color, -4, -12 - i * 16, 8, 6);
-  rect(c, ink, -37, -151, 74, 65);
-  rect(c, color, -34, -148, 68, 59);
-  rect(c, ink, -31, -145, 62, 53);
+  const extra = key ? 16 : 0;
+  rect(c, ink, -37, -151 - extra, 74, 65 + extra);
+  rect(c, color, -34, -148 - extra, 68, 59 + extra);
+  rect(c, ink, -31, -145 - extra, 62, 53 + extra);
   c.textAlign = "center";
   c.fillStyle = snow;
   c.font = "12px Circuit, monospace";
-  c.fillText(word, 0, -100, 58);
+  c.fillText(word, 0, -100 - extra, 58);
+  if (key) {
+    c.fillStyle = fire ? color : gold;
+    c.fillText(key, 0, -100, 58);
+  }
   c.save();
-  c.translate(0, -129);
+  c.translate(0, -129 - extra);
   if (bomb) {
     dynamite(c, 2);
+  } else if (fire) {
+    drawCrosshair(c);
   } else if (k === "ice") {
     for (const a of [0, 1, 2]) {
       c.rotate(a ? Math.PI / 3 : 0);
@@ -54,10 +64,10 @@ function signal(c: Context, h: Hazard, armed: boolean, speed: number) {
     for (const x of [-4, 2]) rect(c, ink, x, 6, 2, 4);
   } else {
     if (duck) c.rotate(Math.PI);
-    if (fast) c.rotate(Math.PI / 2);
-    for (const x of fast ? [-8, 4] : [0]) {
+    if (forward) c.rotate(Math.PI / 2);
+    for (const x of forward ? [-8, 4] : [0]) {
       for (let i = 0; i < 6; i++) for (const a of [-1, 1]) rect(c, color, a * i * 2 - 2, x + i * 2 - 9, 5, 6);
-      if (!fast) rect(c, color, -3, -4, 6, 17);
+      if (!forward) rect(c, color, -3, -4, 6, 17);
     }
   }
   c.restore();
@@ -82,11 +92,94 @@ function mineCart(c: Context) {
   for (let i = 0; i < 4; i++) rect(c, gold, -8 + i * 3, -38 + i * 4, 16 - i * 4, 4);
 }
 
+// Keep the left tower clear of the small crossing and both approach signs.
+const leftSpan = 450, rightSpan = 250, cableY = -196;
+function liftTower(c: Context, height: number) {
+  const steel = "#394f76";
+  // A steel column with a service ladder, a flared footing and a sheave at the top.
+  rect(c, ink, -9, 0, 18, height);
+  rect(c, steel, -6, 0, 11, height);
+  rect(c, blue, -6, 0, 3, height);
+  rect(c, ink, 14, 11, 3, height - 12);
+  for (let y = 18; y < height - 10; y += 10) rect(c, steel, 7, y, 10, 3);
+  rect(c, ink, -16, height - 19, 32, 19);
+  rect(c, steel, -13, height - 16, 26, 14);
+  rect(c, blue, -14, height - 16, 27, 3);
+  rect(c, ink, -21, height - 7, 42, 8);
+  rect(c, blue, -18, height - 5, 36, 3);
+  rect(c, ink, -22, 4, 44, 11);
+  rect(c, blue, -19, 6, 38, 4);
+  rect(c, snow, -22, 3, 44, 3);
+  disc(c, ink, 0, 0, 13);
+  disc(c, blue, 0, 0, 9);
+  disc(c, ink, 0, 0, 6);
+  disc(c, gold, 0, 0, 3);
+}
+
+function liftRigging(c: Context, t: Train, x: number, s: number) {
+  // Keep each tower in view even when the cabin has scrolled offscreen.
+  if (x + (rightSpan + 22) * s < 0 || x - (leftSpan + 22) * s > W) return;
+  const y = track(t, x);
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  for (const span of [-leftSpan, rightSpan]) {
+    const rise = span < 0 ? 44 : 54;
+    // The cable sags under the grip. Its ends meet the tops of the wheels.
+    for (let dx = Math.min(0, span); dx < Math.max(0, span); dx += 5) {
+      const u = dx / span;
+      const cy = cableY - rise * u * (1 + u) / 2;
+      rect(c, ink, dx, cy - 3, 6, 6);
+      rect(c, blue, dx, cy - 2, 6, 2);
+    }
+    const top = cableY - rise + 10;
+    const ground = (track(t, x + span * s) - y) / s;
+    c.save();
+    c.translate(span, top);
+    liftTower(c, ground - top);
+    c.restore();
+  }
+  // Clamp and hanger overlap both the cable and the cabin roof.
+  rect(c, ink, -6, cableY, 12, -cableY - 140);
+  rect(c, blue, -3, cableY, 5, -cableY - 140);
+  rect(c, ink, -18, cableY - 4, 36, 13);
+  rect(c, blue, -15, cableY + 2, 30, 4);
+  for (const dx of [-11, 11]) {
+    disc(c, ink, dx, cableY - 3, 7);
+    disc(c, snow, dx, cableY - 3, 3);
+  }
+  rect(c, ink, -17, -153, 34, 9);
+  rect(c, blue, -14, -151, 28, 4);
+  c.restore();
+}
+
+// Let the board adapt to speed on approach, then leave it planted beside the rails.
+const passedSigns = new WeakMap<Hazard, { offset: number; bomb: boolean }>();
 function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
   const k = h.kind,
     d = railDistance(t, h),
     s = scale(t),
     x = W * t.cab + d * s;
+  if (k === "lift") liftRigging(c, t, x, s);
+  const passed = passedSigns.get(h);
+  const offset = passed?.offset ?? (k === "leap" ? jumpCue(t.speed) : railTarget(k) ? 190 : 118);
+  const sign = x - offset * s;
+  if (sign >= -37 * s && sign <= W + 37 * s) {
+    const bomb = passed?.bomb ?? (k === "barricade" || (k === "waterfall" && t.speed < smashSpeed(k) && armed));
+    if (!passed && (d <= offset || h.broken)) passedSigns.set(h, { offset, bomb });
+    if (k === "leap") {
+      for (let i = -3; i <= 3; i++) {
+        const px = sign + i * 9 * s;
+        rect(c, ink, px, track(t, px) - 5 * s, 9 * s, 10 * s);
+        rect(c, gold, px, track(t, px) - 3 * s, 5 * s, 6 * s);
+      }
+    }
+    c.save();
+    c.translate(sign, track(t, sign));
+    c.scale(s, s);
+    signal(c, h, bomb);
+    c.restore();
+  }
   if (h.broken && !reducedMotion.matches) {
     const age = f - h.brokenAt;
     if (age < 39) {
@@ -112,40 +205,25 @@ function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
   if (h.broken || x < (k === "ice" ? -405 : -200) * s || x > W + 230 * s) return;
   const span = gapWidth(k),
     at = track(t, x);
-  const sign = x - (span ? Math.max(span / 2 + 30, t.speed * (k === "leap" ? 29 : 24)) : 118) * s;
-  if (d > 10 && !h.cleared) {
-    // A moving takeoff board compensates for speed changes on the approach.
-    if (span) {
-      for (let i = -3; i <= 3; i++) {
-        const px = sign + i * 9 * s;
-        rect(c, ink, px, track(t, px) - 5 * s, 9 * s, 10 * s);
-        rect(c, gold, px, track(t, px) - 3 * s, 5 * s, 6 * s);
-      }
-    }
-    c.save();
-    c.translate(sign, track(t, sign));
-    c.scale(s, s);
-    signal(c, h, armed, t.speed);
-    c.restore();
-  }
   c.save();
   c.translate(x, at);
   c.scale(s, s);
-  if (span) {
+  if (railTarget(k)) {
+    drawRailTarget(c, k, f);
+  } else if (span) {
     for (const dir of [-1, 1]) {
       const lip = (dir * span) / 2;
       c.save();
       c.translate(0, (track(t, x + lip * s) - at) / s);
       rect(c, ink, lip - 4, -8, 8, 42);
-      rect(c, gold, lip - 3, -8, 6, 16);
-      glow(c, "#ffa72baa", lip, -6, 17);
-      for (let i = 0; i < 4; i++) rect(c, red, lip - 4, i * 7, 8, 3);
+      rect(c, rollOver(k) ? "#71ffc0" : gold, lip - 3, -8, 6, 16);
+      glow(c, rollOver(k) ? "#71ffc088" : "#ffa72baa", lip, -6, 17);
+      for (let i = 0; i < 4; i++) rect(c, rollOver(k) ? blue : red, lip - 4, i * 7, 8, 3);
       c.restore();
     }
     if (k === "bridge") {
       for (let dx = -span / 2; dx < span / 2; dx += 12) {
-        const drop = Math.max(0, 118 - d - dx);
-        const y = (track(t, x + dx * s) - at) / s + drop * drop * 0.012;
+        const y = (track(t, x + dx * s) - at) / s;
         rect(c, "#79536a", dx, y, 11, 14);
         rect(c, snow, dx, y, 11, 3);
       }
@@ -187,8 +265,6 @@ function railArt(c: Context, t: Train, h: Hazard, f: number, armed: boolean) {
         rect(c, i % 2 ? snow : "#85e7ff", -34 + i * 12 + j, -151 + j * (i % 2 ? 12 : 15), 12 - 2 * j, 15);
       }
   } else if (k === "lift") {
-    rect(c, ink, -112, -192, 224, 5);
-    rect(c, blue, -4, -190, 8, 52);
     rect(c, ink, -40, -145, 80, 54);
     rect(c, "#d6304c", -37, -142, 74, 47);
     rect(c, snow, -40, -147, 80, 6);

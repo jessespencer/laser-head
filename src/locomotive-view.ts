@@ -1,9 +1,10 @@
 import { CANVAS_W as W } from "./types";
 import { platformOffset, boarding } from "./train-landscape-view";
 import { drawPlayer } from "./player-view";
+import { drawHeadBurst } from "./explosion-view";
 import { rect, glow, layer, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
-import { scale, track, carriage, phantom, phantomFan, phantomCharging, exposed, type Train } from "./train";
+import { scale, track, carriage, phantom, phantomFan, phantomCharging, exposed, railDistance, gapWidth, clamp, DEPART, type Train } from "./train";
 import type { Sim } from "./sim";
 
 const ink = "#090d23", gold = "#ffba4d", sun = "#fff3ac", red = "#e74043", rust = "#78213e";
@@ -71,11 +72,12 @@ function phantomSmoke(c: Context, frame: number) {
   }
   c.restore();
 }
-function car(c: Context, t: Train, i: number, f: number) {
+function car(c: Context, t: Train, i: number, f: number, burstAge?: number) {
   const at = carriage(t, i), car = t.cars[i];
-  if (at.x < -90) return;
+  if (at.x < -90 && !t.fall) return;
   const s = scale(t), y = track(t, at.x) - car.height * s;
   c.save();
+  if (burstAge !== undefined && car.hp) plunge(c, t, burstAge, car.offset, car.height);
   c.translate(at.x, y);
   c.rotate(Math.atan2(track(t, at.x + 24) - track(t, at.x), 24));
   c.scale(s, s);
@@ -187,7 +189,7 @@ function phantomEngine(c: Context, t: Train, f: number) {
 const plasma = "#51faff", cobalt = "#176cf3", pearl = "#f4ffff";
 
 function exhaust(c: Context, f: number, t: Train) {
-  if (!t.overdrive) return;
+  if (!t.overdrive || t.fall) return;
   const tick = reducedMotion.matches ? 0 : f;
   c.save();
   c.globalAlpha *= t.overdrive;
@@ -248,7 +250,78 @@ function streamliner(c: Context) {
   c.fill();
 }
 
-export function drawEngines(c: Context, sim: Sim) {
+function cannon(c: Context, cooldown: number) {
+  const kick = reducedMotion.matches ? 0 : Math.max(0, cooldown - 6);
+  // The rails recoil inside a fixed cradle on the nose.
+  c.save();
+  c.translate(75, -45);
+  rect(c, ink, -18, -8, 31, 19);
+  rect(c, steel, -16, -6, 26, 14);
+  rect(c, ice, -16, -6, 26, 3);
+  rect(c, ink, -12, 8, 29, 6);
+  rect(c, cobalt, -9, 9, 24, 3);
+  c.translate(-kick, 0);
+  rect(c, ink, 2, -7, 47, 14);
+  for (const y of [-5, 2]) rect(c, y < 0 ? ice : steel, 4, y, 42, 3);
+  rect(c, plasma, 4, -1, 42, 2);
+  for (const x of [12, 20, 40]) {
+    rect(c, ink, x, -9, 10, 18);
+    rect(c, cobalt, x + 2, -7, 6, 14);
+    rect(c, pearl, x + 2, -7, 6, 3);
+    rect(c, plasma, x + 2, -2, 6, 4);
+  }
+  disc(c, ink, 0, 0, 12);
+  disc(c, cobalt, 0, 0, 9);
+  disc(c, plasma, 0, 0, 6);
+  disc(c, pearl, -1, -1, 3);
+  if (kick >= 3) {
+    glow(c, plasma + "bb", 53, 0, 31);
+    rect(c, plasma, 49, -kick, 16, kick * 2);
+    rect(c, pearl, 49, -2, 24, 4);
+    rect(c, pearl, 54, -kick * 2, 3, kick * 4);
+  }
+  c.restore();
+}
+
+function cannonFire(c: Context, t: Train, s: number) {
+  for (const shot of t.rounds) {
+    const x = W * t.cab + shot.d * s, y = track(t, x);
+    c.save();
+    c.translate(x, y - shot.height * s);
+    c.rotate(Math.atan2(y - track(t, x - 24 * s), 24 * s));
+    c.scale(s, s);
+    if (!reducedMotion.matches) {
+      glow(c, plasma + "ae", 0, 0, 24);
+      rect(c, cobalt, -34, -3, 34, 6);
+      rect(c, plasma, -26, -2, 26, 4);
+    }
+    disc(c, ink, 0, 0, 9);
+    disc(c, plasma, 0, 0, 7);
+    disc(c, pearl, 0, 0, 4);
+    c.restore();
+  }
+}
+
+export const FALL_TICKS = 15;
+
+// Each coach rolls to the broken edge before tipping in. A short landing
+// can already have several cars over open air when the engine drops.
+function plunge(c: Context, t: Train, age: number, offset = 0, height = 0) {
+  if (!t.fall) return;
+  const s = scale(t), d = railDistance(t, t.fall);
+  const elapsed = Math.max(0, age + FALL_TICKS);
+  const run = Math.max(0, offset + d - gapWidth(t.fall.kind) / 2 + 10);
+  const forward = Math.min(run, elapsed * 8);
+  const drop = Math.max(0, elapsed - run / 8);
+  const x = W * t.cab - offset * s, y = track(t, x) - (height + 20) * s;
+  const drift = clamp(d + offset - run - 18, 0, 100) * clamp(drop / 28);
+  const railY = track(t, x + forward * s) - (height + 20) * s;
+  c.translate(x + (forward + drift) * s, railY + 0.18 * drop * drop * s);
+  c.rotate(1.42 * clamp(drop / 21));
+  c.translate(-x, -y);
+}
+
+export function drawEngines(c: Context, sim: Sim, burstAge?: number) {
   const { train: t, sectorFrame: f, player: p } = sim;
   const s = scale(t),
     x = W * t.cab,
@@ -293,6 +366,7 @@ export function drawEngines(c: Context, sim: Sim) {
   let frontX = x - 34 * s,
     frontY = y - 19 * s;
   for (const [i, coach] of t.cars.entries()) {
+    if (t.fall) break;
     if (!coach.hp) continue;
     const pos = carriage(t, i);
     const tailX = pos.x + 34 * s,
@@ -307,7 +381,7 @@ export function drawEngines(c: Context, sim: Sim) {
     frontX = pos.x - 34 * s;
     frontY = tailY;
   }
-  if (t.sparks && !reducedMotion.matches) {
+  if (t.sparks && !t.fall && !reducedMotion.matches) {
     for (let i = 0; i < 15; i++) {
       const age = (14 - t.sparks) / 14;
       const sx = x + (i * 7 - age * (80 + ((i * 23) % 75))) * s;
@@ -315,15 +389,27 @@ export function drawEngines(c: Context, sim: Sim) {
       rect(c, i % 2 ? sun : gold, sx, sy, 6 * s, 2 * s);
     }
   }
-  for (let i = 2; i >= 0; i--) car(c, t, i, f);
+  for (let i = 2; i >= 0; i--) car(c, t, i, f, burstAge);
   c.save();
+  if (burstAge !== undefined) plunge(c, t, burstAge);
   c.translate(x, y);
   c.rotate(Math.atan2(track(t, x + 42) - track(t, x), 42));
   c.scale(s, s);
   if (!t.cars[0].hp) exhaust(c, f, t);
   streamliner(c);
+  const armed = t.route >= DEPART && !t.finish && !t.detached;
+  if (armed) cannon(c, t.cannon);
   c.restore();
   c.restore();
+  if (armed && !t.fall) cannonFire(c, t, s);
+  if (burstAge !== undefined) {
+    c.save();
+    // Leave the blast at impact while the train continues down.
+    plunge(c, t, Math.min(0, burstAge));
+    drawHeadBurst(c, p.image, burstAge, p.x, p.y, p.width);
+    c.restore();
+    return;
+  }
   if (sim.damageImmunity && f > 130 && f % 8 < 4) glow(c, "#75ebffaa", p.x, p.y, p.width);
   c.save();
   c.globalAlpha *= Math.min(1, boarding(t) * 3);

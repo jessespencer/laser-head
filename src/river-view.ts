@@ -7,6 +7,7 @@ import { drawBlastRings, drawParticles } from "./effects";
 import { rect, glow, type Context } from "./denver-sky-view";
 import { board } from "./ski-gates-view";
 import { reducedMotion } from "./flatirons-view";
+import { drawHeadBurst } from "./explosion-view";
 import {
   GORGE, RIFTMAW, FINAL_FALL_Z, bank, health, lift, raftScale, unitScale, riverPoint, submerged, eyeOpen, type Unit,
 } from "./river-route";
@@ -210,7 +211,7 @@ function actor(c: Context, u: Unit, t: number) {
   c.restore();
 }
 
-function pilot(c: Context, sim: Sim, t: number) {
+function pilot(c: Context, sim: Sim, t: number, burstAge?: number) {
   const r = sim.river,
     p = riverPoint(r.x, 0);
   const air = lift(r) * (reducedMotion.matches ? 0.23 : 1);
@@ -277,6 +278,11 @@ function pilot(c: Context, sim: Sim, t: number) {
     rect(c, white, x, 7, 2, 1);
   }
   c.translate(0, -air * 3);
+  if (burstAge !== undefined) {
+    drawHeadBurst(c, sim.player.image, burstAge, 0, 0, 16);
+    c.restore();
+    return;
+  }
   c.drawImage(sim.player.image, -8, -8, 16, 16);
   helmet(c, 0, -6);
   if (sim.player.firing)
@@ -357,7 +363,7 @@ function labels(c: Context, sim: Sim) {
       touch.matches && W > H ? W * 0.54 : W - 18,
     );
 }
-export function drawRiver(c: Context, sim: Sim) {
+export function drawRiver(c: Context, sim: Sim, burstAge?: number) {
   const r = sim.river,
     t = reducedMotion.matches ? 0 : r.frame;
   c.imageSmoothingEnabled = false;
@@ -369,7 +375,7 @@ export function drawRiver(c: Context, sim: Sim) {
   }
   if (r.boss) bossView(c, r);
   for (const u of r.units) if (u.kind !== "falls" && u.kind !== "bridge") actor(c, u, t);
-  pilot(c, sim, t);
+  pilot(c, sim, t, burstAge);
   drawBlastRings(c);
   drawParticles(c);
   labels(c, sim);
