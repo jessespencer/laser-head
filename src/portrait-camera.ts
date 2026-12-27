@@ -81,7 +81,7 @@ export async function openCamera(dialog: HTMLDialogElement, accept: (file: File)
     stop();
     frame.replaceChildren(photo);
     title.textContent = "Review photo";
-    status.textContent = "The camera is off.";
+    status.textContent = "";
     retake.hidden = false;
     action.textContent = "Use photo";
     action.onclick = () => {

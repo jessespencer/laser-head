@@ -197,7 +197,7 @@
   padding-inline: 6px;
   font-size: clamp(10px, 3vw, 13px);
 }
-.portrait-consent [role="status"] {
+.portrait-consent [role="status"]:not(:empty) {
   min-height: 3em;
   display: grid;
   align-content: center;
