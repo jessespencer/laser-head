@@ -25,6 +25,9 @@
   --hover: #353565;
   --shadow: #070623;
   --beam: #fff8c8;
+  --pilot-pink: #ff7da8;
+  --shade-lens: #000;
+  --shade-glint: #fff;
   --danger: #ba163a;
   --danger-hover: #931332;
   --danger-text: #fffaff;
@@ -612,8 +615,22 @@ progress {
   gap: 22px;
   font: 16px/1.4 system-ui, sans-serif;
 }
+.dialog-portrait {
+  width: min(200px, 30dvh);
+  height: auto;
+  animation: pilot-arrive 220ms ease-out;
+}
+@keyframes pilot-arrive {
+  from { transform: translateY(6px); opacity: 0; }
+}
+@media (max-height: 780px) {
+  #intermission { padding-block: 16px; }
+  #intermission .run-panel { gap: 14px; }
+  .dialog-portrait { width: 150px; }
+}
 .run-panel h2 {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
@@ -697,6 +714,35 @@ progress {
 .retry-actions .primary {
   grid-column: 1 / -1;
 }
+.run-panel > .reward {
+  margin-top: -8px;
+  color: var(--text);
+  font-weight: 650;
+}
+.level-help + .level-help {
+  margin-top: -10px;
+}
+.accessories {
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 14px;
+}
+.accessories li {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 92px;
+  background: var(--hover);
+  color: var(--muted);
+}
+.accessories .dialog-portrait {
+  width: min(112px, 100%);
+  animation: none;
+}
 .level-help {
   border: 1px solid var(--edge);
 }
@@ -727,7 +773,7 @@ progress {
   outline: none;
 }
 #results {
-  max-height: clamp(84px, 100dvh - 488px, 210px);
+  max-height: clamp(84px, 100dvh - 636px, 210px);
   overflow: auto;
 }
 .cabinet {
