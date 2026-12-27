@@ -224,8 +224,8 @@
 }
 .head-guide {
   position: absolute;
-  /* Leave room for hair and keep the chin just above the editor's 84% cut. */
-  inset: 6% 21% 18%;
+  /* Center the oval with its lower edge at the editor's 84% chin line. */
+  inset: 16% 24%;
   pointer-events: none;
   border: 2px solid var(--aqua);
   border-radius: 50%;
@@ -239,7 +239,7 @@
   content: "";
   position: absolute;
   /* The initial eye targets sit on the middle row of the 44px sprite. */
-  top: 59%;
+  top: 52%;
   transform: translateY(-50%);
   width: 10%;
   height: 3px;
