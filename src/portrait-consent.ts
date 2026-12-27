@@ -1,52 +1,51 @@
 import { clearScorePortraits, hasScorePortraits } from "./leaderboard";
+import { openCamera } from "./portrait-camera";
 import "./portrait.css";
 
-/** A drop already has a file, but neither path reads it before confirmation. */
+/** Ask before reading a dropped file, opening the picker or requesting video. */
 export function bindPortraitConsent(trigger: HTMLElement, onPhoto: (file: File) => void) {
-  const dialog = document.createElement("dialog");
-  dialog.className = "portrait-consent";
-  dialog.setAttribute("aria-labelledby", "photo-title");
-  dialog.setAttribute("aria-describedby", "photo-details");
-  dialog.innerHTML = `
-    <h2 id="photo-title">Use your photo?</h2>
-    <div id="photo-details">
-      <p>Your browser downloads a cutout tool. Your photo stays on this device.</p>
-      <p>This browser saves a small pixel portrait with local scores, even if you skip initials.</p>
-      <p>Continue only if you have permission to use this photo.</p>
-    </div>
-    <div class="portrait-actions">
-      <button class="primary"></button>
-      <button autofocus>Cancel</button>
-    </div>`;
-  trigger.closest(".cabinet")!.append(dialog);
-  const [confirm, cancel] = dialog.querySelectorAll("button");
-  let pending: File | undefined;
   function ask(photo?: File) {
-    pending = photo;
-    confirm.textContent = photo ? "Use photo" : "Choose photo";
+    const dialog = document.createElement("dialog");
+    dialog.className = "portrait-consent photo-picker";
+    dialog.setAttribute("aria-labelledby", "photo-title");
+    dialog.setAttribute("aria-describedby", "photo-details");
+    dialog.innerHTML = `
+      <h2 id="photo-title">Use your photo?</h2>
+      <div id="photo-details">
+        <p>Your browser downloads a cutout tool. Your photo stays on this device.</p>
+        <p>This browser saves a small pixel portrait with local scores, even if you skip initials.</p>
+        <p>Continue only if you have permission to use this photo.</p>
+      </div>
+      <div class="portrait-actions ${photo ? "" : "photo-sources"}">
+        <button class="primary">${photo ? "Use photo" : "Choose photo"}</button>
+        <button class="open-camera" ${photo ? "hidden" : ""}>Use camera</button>
+        <button autofocus>Cancel</button>
+      </div>`;
+    trigger.closest(".cabinet")!.append(dialog);
+    const [confirm, camera, cancel] = dialog.querySelectorAll("button");
+    function accept(file: File) {
+      dialog.close();
+      onPhoto(file);
+    }
+    function choosePhoto() {
+      dialog.close();
+      // Keep the picker inside the button gesture for mobile browsers.
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = "image/*";
+      picker.onchange = () => {
+        if (picker.files?.[0]) onPhoto(picker.files[0]);
+      };
+      picker.click();
+    }
+    confirm.onclick = () => photo ? accept(photo) : choosePhoto();
+    camera.onclick = () => openCamera(dialog, accept, choosePhoto);
+    cancel.onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
     trigger.focus();
     dialog.showModal();
   }
-  dialog.onclose = () => {
-    pending = undefined;
-  };
-  cancel.onclick = () => dialog.close();
-  confirm.onclick = () => {
-    const photo = pending;
-    dialog.close();
-    if (photo) {
-      onPhoto(photo);
-      return;
-    }
-    // Keep the picker inside the button gesture for mobile browsers.
-    const picker = document.createElement("input");
-    picker.type = "file";
-    picker.accept = "image/*";
-    picker.onchange = () => {
-      if (picker.files?.[0]) onPhoto(picker.files[0]);
-    };
-    picker.click();
-  };
+
   trigger.setAttribute("aria-haspopup", "dialog");
   trigger.onclick = () => ask();
   trigger.ondragover = (event) => {
