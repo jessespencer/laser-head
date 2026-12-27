@@ -11,9 +11,10 @@ export const stages = {
   6: ["Aspen", "Flight to Maroon Bells"],
   7: ["Arkansas River", "Whitewater Rampage"],
   8: ["Sand Dunes", "Sangre de Cristo Mountains"],
+  9: ["Denver International Airport", "Flight 2094"],
 } as const;
 
-// The eight stops frame the sector number. The name folds up into the
+// The stops frame the sector number. The name folds up into the
 // score strip just before the first formation reaches the pilot.
 export function drawIntro(c: CanvasRenderingContext2D, { sector, sectorFrame: tick }: Sim) {
   const end = sector === 1 ? 82 : 108;
@@ -27,7 +28,9 @@ export function drawIntro(c: CanvasRenderingContext2D, { sector, sectorFrame: ti
   const size = Math.min(1, W / 695, H / 560);
   const scale = size * (1 - motion * 0.67);
   c.save();
-  c.translate(W / 2, Math.round(H / 2 * (1 - motion) + 36 * motion));
+  // Keep the terminal roof visible during the takeoff roll.
+  const center = sector === 9 ? Math.max(68 + size * 82, H * 0.29) : H / 2;
+  c.translate(W / 2, Math.round(center * (1 - motion) + 36 * motion));
   c.scale(scale, scale);
   c.globalAlpha = 1 - exit;
   c.textAlign = "center";
@@ -44,7 +47,7 @@ export function drawIntro(c: CanvasRenderingContext2D, { sector, sectorFrame: ti
   c.font = "16px Circuit, monospace";
   c.fillStyle = ice;
   c.fillText("SECTOR 0" + sector, 0, -53);
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= 9; i++) {
     const x = (i - 4.5) * 29 + (i <= 4 ? -90 : 90);
     c.fillStyle = i === sector ? gold : i < sector ? ice : "#9284b2";
     c.fillRect(x - 10, -56, 20, 6);

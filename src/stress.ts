@@ -1,4 +1,6 @@
 import { PHANTOM_CYCLE, railDistance, bossPart, duckUnder, gapWidth } from "./train";
+import { dropSight, onPlane } from "./airport";
+import { hoof, horseEye } from "./blucifer";
 import { onTrail } from "./ski-route";
 import { particleCount } from "./effects";
 import { summarize, type Summary } from "./frame-stats";
@@ -28,6 +30,7 @@ export type SceneName =
   | "sector5"
   | "sector6"
   | "sector8"
+  | "sector9"
   /** Sector 01 plus a constant flood of raiders, formations and mines, with
    * plasma and spread forced on: the most entities the rules can produce. */
   | "swarm";
@@ -59,7 +62,7 @@ export interface SceneResult {
 }
 
 const sectors: Record<SceneName, Sim["sector"]> = {
-  sector1: 1, sector2: 2, sector3: 3, sector4: 4, sector5: 5, sector6: 6, sector8: 8, swarm: 1,
+  sector1: 1, sector2: 2, sector3: 3, sector4: 4, sector5: 5, sector6: 6, sector8: 8, sector9: 9, swarm: 1,
 };
 
 export function isSceneName(value: unknown): value is SceneName {
@@ -177,10 +180,52 @@ function dunesPilot(sim: Sim, input: SimInput) {
     (boss ? boss.tick > 100 : ahead.length >= 6 || ahead.some(u => "type" in u && u.attack?.phase === "attack"));
 }
 
+// In the air, drop onto the lit hoof. Strafe out of the aimed beam, then
+// follow the eye during each stun. After ejection, duck beneath the fork.
+function airportPilot(sim: Sim, input: SimInput) {
+  const { airport, player, heart } = sim;
+  const sight = dropSight(airport, player);
+  input.keys.clear();
+  input.keys.add(" ");
+  const boss = airport.boss;
+  if (boss) {
+    const eye = horseEye(boss.pose);
+    const phase = boss.pose.phase;
+    const dodge = boss.beams.some(b => b.warning < 16);
+    let x = hoof(boss).x - 55, y = 133;
+    if (phase === 1) {
+      if (dodge && boss.beams.some(b => b.angle !== Math.PI)) x += 110;
+    } else if (phase === 2) {
+      if (boss.pose.run > 0) x = CANVAS_W * 0.58;
+      else if (boss.stun) y = eye.y;
+    } else {
+      x = eye.x - 150;
+      y = eye.y + (dodge ? 145 : 0);
+    }
+    if (Math.abs(x - player.x) > 6) input.keys.add(x < player.x ? "a" : "d");
+    if (Math.abs(y - player.y) > 6) input.keys.add(y < player.y ? "w" : "s");
+    input.bombRequested = bombReady(sim) && (phase === 3 ? !sim.bomb : sight.locked);
+    return;
+  }
+  const ahead = [...airport.raiders, ...airport.bags].filter(u => u.x > player.x + 22 && u.x < CANVAS_W);
+  const priority = (u: (typeof ahead)[number]) => u.x + Math.abs(u.y - player.y) * 1.5 -
+    ("charge" in u && u.charge ? CANVAS_W * 0.22 : 0);
+  ahead.sort((a, b) => priority(a) - priority(b));
+  const heal = heart && heart.x > player.x - 32 && heart.x < player.x + 160 ? heart : null;
+  const dy = ((heal ?? ahead[0])?.y ?? CANVAS_H * 0.4) - player.y;
+  if (Math.abs(dy) > 6) input.keys.add(dy < 0 ? "w" : "s");
+  // Burst through a packed terminal wave. Once aboard, wait until the
+  // following cart can share the blast before dropping.
+  input.bombRequested = bombReady(sim) && (onPlane(sim)
+    ? sight.locked && airport.carts.some(cart => Math.abs(cart.x + 50 - sight.x) < 24)
+    : !sim.bomb && ahead.length >= 5);
+}
+
 /** Everything a scene does to a run before a tick: keep it alive, crowd the
  * field, fly the ship. `tick` counts from 0 at the start of the scene. */
 export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: number, immortal = true) {
   if (immortal) sim.state.lives = 8;
+  if (scene === "sector9") return airportPilot(sim, input);
   if (scene === "sector8") return dunesPilot(sim, input);
   if (scene === "sector5") return skiPilot(sim, input);
   if (scene === "sector4") {
@@ -292,6 +337,28 @@ function sample(hash: number, sim: Sim): number {
       hash = fnv1a(hash, u.hp);
     }
   }
+  if (sim.sector === 9) {
+    const a = sim.airport;
+    const b = a.boss;
+    for (const n of [a.destroyed, a.bestBlast, a.reload, a.finish, sim.bombCharge]) hash = fnv1a(hash, n);
+    if (b) {
+      for (const n of [b.pose.phase, b.pose.armor, b.age, b.hp, b.stun, b.pose.x, b.pose.run]) hash = fnv1a(hash, n);
+      for (const beam of b.beams) {
+        hash = fnv1a(hash, beam.angle);
+        hash = fnv1a(hash, beam.warning);
+        hash = fnv1a(hash, beam.life);
+      }
+      for (const wave of b.waves) {
+        hash = fnv1a(hash, wave.x);
+        hash = fnv1a(hash, wave.y);
+      }
+    }
+    for (const u of [...a.carts, ...a.raiders, ...a.drops, ...a.bags]) {
+      hash = fnv1a(hash, u.x);
+      hash = fnv1a(hash, u.y);
+      hash = fnv1a(hash, "hp" in u ? u.hp : "age" in u ? u.age : u.vy);
+    }
+  }
   hash = fnv1a(hash, getLasers().length + getUltraLasers().length);
   hash = fnv1a(hash, enemyShotCount());
   return hash;
@@ -306,6 +373,7 @@ export function sceneEnemyCount(sim: Sim) {
   for (const unit of sim.ski.units) if (!skiProjectiles.has(unit.kind)) skiers++;
   return getEnemies().length + sim.denver.units.length + sim.ornaments.length +
     sim.train.targets.length + skiers + sim.aspen.units.length + sim.dunes.units.length +
+    sim.airport.carts.length + sim.airport.raiders.length + Number(!!sim.airport.boss?.hp) +
     (sim.aspen.twins?.bodies.filter(u => u.hp).length ?? 0) + Number(!!sim.boss && !sim.boss.dead);
 }
 
@@ -334,7 +402,9 @@ export function runScene(options: SceneOptions): SceneResult {
       for (const u of sim.ski.units) if (skiProjectiles.has(u.kind)) missiles++;
       peak.enemies = Math.max(peak.enemies, sceneEnemyCount(sim));
       peak.lasers = Math.max(peak.lasers, getLasers().length + getUltraLasers().length + sim.ski.shots.length);
-      peak.enemyShots = Math.max(peak.enemyShots, enemyShotCount() + missiles);
+      const horse = sim.airport.boss;
+      const hazards = sim.airport.bags.length + (horse ? horse.beams.length + horse.waves.length : 0);
+      peak.enemyShots = Math.max(peak.enemyShots, enemyShotCount() + missiles + hazards);
       peak.particles = Math.max(peak.particles, particleCount());
       options.onTick?.(sim, tick);
     }

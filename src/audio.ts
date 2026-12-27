@@ -22,6 +22,9 @@ type Sound =
   | "victory"
   | "ready"
   | "launch"
+  | "neigh"
+  | "beam"
+  | "drop"
   | "land"
   | "heart"
   | "incoming"
@@ -226,6 +229,24 @@ export function playSound(sound: Sound, combo = 1) {
       tone("square", note, note, 0.115, 0.115, 0.025);
       break;
     }
+    case "neigh":
+      tone("noise", 580, 2100, 0.43, 0.37);
+      tone("sawtooth", 240, 1140, 0.54, 0.15);
+      for (let i = 0; i < 8; i++) {
+        const pitch = 1070 - 90 * i;
+        tone("triangle", pitch, pitch * 0.68, 0.22, 0.34, 0.22 + 0.09 * i);
+        tone("sawtooth", pitch / 2, pitch / 3, 0.19, 0.1, 0.22 + 0.09 * i);
+      }
+      break;
+    case "beam":
+      tone("sawtooth", 460, 48, 0.39, 0.24);
+      tone("noise", 5400, 410, 0.42, 0.65);
+      tone("sine", 188, 40, 0.36, 0.56);
+      break;
+    case "drop":
+      tone("noise", 1100, 180, 0.14, 0.43);
+      tone("triangle", 1050, 115, 0.4, 0.33);
+      break;
     case "launch":
       tone("triangle", 130, 1580, 0.33, 0.6);
       tone("square", 240, 980, 0.22, 0.1);

@@ -18,7 +18,8 @@ const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 let selectedPilot: Pilot | null = null;
 let uploaded: (Pilot & { preview: string; eyeOffsets: EyeOffsets }) | null = null;
 const preview = playtest ? new URLSearchParams(location.search).get("playtest") : null;
-let startingLevel: Sim["sector"] = preview === "dunes" ? 8 : preview === "river" ? 7 : preview === "aspen" ? 6 : preview === "ski" ? 5 : preview === "train" ? 4 : playtest ? 3 : 1;
+let startingLevel: Sim["sector"] = preview === "airport" ? 9 : preview === "dunes" ? 8 : preview === "river" ? 7
+  : preview === "aspen" ? 6 : preview === "ski" ? 5 : preview === "train" ? 4 : playtest ? 3 : 1;
 
 const themeIcons: Record<string, string> = {
   system: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z M6 2v8h2V9h1V8h1V4H9V3H8V2z",
@@ -246,6 +247,12 @@ function showUploadScreen() {
 
   const start = document.getElementById("play-btn")!;
   function showControls() {
+    if (startingLevel === 9) {
+      document.getElementById("move-keys")!.innerHTML = "<kbd>WASD</kbd> Fly";
+      document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Lasers";
+      document.getElementById("touch-help")!.textContent = "Drag to fly and fire · Tap Bomb when the sight turns green";
+      return;
+    }
     if (startingLevel === 7) {
       document.getElementById("move-keys")!.innerHTML = "<kbd>A/D</kbd> Steer <kbd>S/W</kbd> Paddle/Brake";
       document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Fire";

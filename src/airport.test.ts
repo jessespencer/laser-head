@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { BOARD, TAKEOFF, UNDERGROUND, RELOAD, airportCheckpoint, dropSight, onPlane } from "./airport.ts";
+import { bombReady, createSim, retryLevel, startNextLevel, stepSim, type Sim } from "./sim.ts";
+import { PLAYER_SIZE, setCanvasSize } from "./types.ts";
+
+function start() {
+  setCanvasSize(1280, 720);
+  return createSim({} as HTMLImageElement, 9);
+}
+
+function advance(s: Sim, ticks: number, bomb = false) {
+  const input = { keys: new Set<string>(), fireRequested: false, bombRequested: bomb };
+  for (let i = 0; i < ticks; i++) stepSim(s, input);
+}
+
+test("Next level carries the Sand Dunes score and pilot to the terminal, including after retry", () => {
+  const s = createSim({} as HTMLImageElement, 8, [{ x: 0, y: -0.1 }, { x: 0.17, y: 0 }]);
+  s.stageCleared = s.waitingForNextLevel = true;
+  s.state.lives = 4;
+  s.state.score = 12300;
+  startNextLevel(s);
+  assert.equal(s.sector, 9);
+  assert.equal(s.state.lives, 6);
+  assert.equal(s.state.score, 12300);
+  assert.equal(s.sectorFrame, 0);
+  airportCheckpoint(s, 7);
+  s.state.gameOver = true;
+  s.state.score += 400;
+  const retry = retryLevel(s);
+  assert.equal(retry.sector, 9);
+  assert.equal(retry.player.eyeOffsets, s.player.eyeOffsets);
+  assert.equal(retry.player.width, PLAYER_SIZE);
+  assert.equal(retry.airport.boss, null);
+  assert.equal(retry.state.score, 12300);
+  assert.equal(retry.attempts, s.attempts - 1);
+});
+
+test("boarding retires a live smart bomb and takeoff unlocks the jet's recharging drops", () => {
+  const s = start();
+  s.sectorFrame = BOARD - 125;
+  advance(s, 1, true);
+  assert.ok(s.bomb && !onPlane(s));
+  advance(s, 4);
+  assert.equal(s.bomb, null);
+  assert.ok(!bombReady(s));
+  advance(s, TAKEOFF - s.sectorFrame);
+  assert.ok(bombReady(s) && onPlane(s));
+  advance(s, 1, true);
+  assert.equal(s.airport.drops.length, 1);
+  assert.equal(s.bomb, null);
+  advance(s, RELOAD - 1);
+  assert.ok(!bombReady(s));
+  advance(s, 1);
+  assert.ok(bombReady(s));
+});
+
+test("the runway sight accounts for fall time and a red case chains through the entire train", () => {
+  for (const altitude of [150, 420]) {
+    const s = start();
+    airportCheckpoint(s, 2);
+    s.player.y = altitude;
+    let fired = false;
+    for (let frame = 0; frame < 380; frame++) {
+      const sight = dropSight(s.airport, s.player);
+      const red = s.airport.carts.find(u => u.kind === "case");
+      if (red && sight.locked && Math.abs(red.x - sight.x) < 4) {
+        advance(s, 45, true);
+        fired = true;
+        break;
+      }
+      advance(s, 1);
+    }
+    assert.ok(fired);
+    assert.equal(s.airport.bestBlast, 3);
+    assert.equal(s.airport.destroyed, 3);
+    assert.equal(s.state.kills, 3);
+  }
+});
+
+test("destroying the pyramid before it powers up prevents its UFO formation", () => {
+  for (const fire of [true, false]) {
+    const s = start();
+    s.sectorFrame = UNDERGROUND + 639;
+    advance(s, 1);
+    const eye = s.airport.raiders[0];
+    assert.equal(eye.kind, "eye");
+    s.player.y = eye.y;
+    const input = { keys: new Set(fire ? [" "] : []), fireRequested: false };
+    for (let i = 0; i < 112; i++) stepSim(s, input);
+    assert.equal(s.airport.raiders.some(u => u.kind === "ufo"), !fire);
+    assert.equal(s.airport.raiders.includes(eye), !fire);
+  }
+});
