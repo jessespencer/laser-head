@@ -11,7 +11,7 @@ import { snowfall } from "./denver-snow-view";
 import { landscapeView, boarding, exitProgress, clipOpenTrack } from "./train-landscape-view";
 import { drawEngines } from "./locomotive-view";
 import { drawRaiders } from "./train-enemies-view";
-import { exposed, clamp, duckUnder, holdJump, slideSurging, smashable, smashSpeed, downhill, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, railDistance, type Train } from "./train";
+import { exposed, clamp, duckUnder, rollOver, railTarget, WEAPON_RANGE, jumpCue, slideSurging, smashable, smashSpeed, downhill, HILLS, CLIMB, SLIDE, TUNNEL, CHASE, railDistance, type Train } from "./train";
 import { reducedMotion } from "./flatirons-view";
 
 const cream = "#ffe5a1", aqua = "#91fbff", panel = "#070c28ed";
@@ -131,42 +131,38 @@ function instruments(c: Context, sim: Sim) {
       rect(c, "#394368", W - 92 + i * 30, 88, 24, 7);
       rect(c, car.flash ? "#ff845d" : "#71fbab", W - 92 + i * 30, 88, car.hp * 8, 7);
     }
-    const next = t.hazards.find(h => !h.cleared && railDistance(t, h) >= 0 &&
-      railDistance(t, h) < Math.max(h.kind === "leap" ? 480 : 330, t.speed * 70));
+    const next = t.hazards.find(h => !h.cleared && !rollOver(h.kind) && railDistance(t, h) >= 0 &&
+      railDistance(t, h) <= (railTarget(h.kind) ? WEAPON_RANGE : Math.max(h.kind === "leap" ? 480 : 330, t.speed * 70)));
     if (f < 410) tip = touch ? "DRAG RIGHT TO ACCELERATE" : "HOLD D TO ACCELERATE";
     if (next) {
       const k = next.kind;
       if (duckUnder(k)) tip = touch ? "DRAG DOWN TO DUCK" : "DOWN   DUCK";
+      else if (k === "sentry") tip = touch ? "FIRE AT SENTRY" : "SPACE   SHOOT SENTRY";
+      else if (k === "barricade") tip = touch ? "BOMB BARRICADE" : "X   BOMB BARRICADE";
       else if (k === "snowball") tip = touch ? "BRAKE OR ACCELERATE" : "A OR D   CHANGE SPEED";
       else if (k === "ice") tip = "ICE   SLOW BRAKING";
       else if (smashable(k)) {
         if (k === "waterfall" && t.speed < smashSpeed(k))
           tip = bombReady(sim) ? (touch ? "BOMB THE ICE" : "X   BOMB THE ICE") : "JUMP THE ICE";
         else tip = touch ? "DRAG RIGHT TO SMASH" : "HOLD D TO SMASH";
-      } else {
-        const leap = k === "leap";
-        const combo = t.hazards.some(h => duckUnder(h.kind) && h.at > next.at && h.at - next.at < 100);
-        const ready = railDistance(t, next) < t.speed * (leap ? 38 : 32);
-        const hold = holdJump(k, t.speed);
-        if (t.jump) tip = combo ? "LAND AND DUCK!" : "";
-        else if (leap && t.speed < 6 && t.steam >= 90 && t.gear < 2)
-          tip = touch ? "HOLD WHISTLE TO BOOST" : "HOLD SPACE TO BOOST";
-        else if (leap && t.speed < 6) tip = touch ? "DRAG RIGHT TO ACCELERATE" : "HOLD D TO ACCELERATE";
-        else if (!ready && leap) tip = "CANYON   HOLD AT GOLD";
-        else if (!ready) tip = hold ? "HOLD AT GOLD" : combo ? "TAP THEN DUCK" : "TAP AT GOLD";
-        else if (hold) tip = touch ? "HOLD JUMP!" : "HOLD UP!";
-        else tip = touch ? "TAP JUMP!" : "TAP UP!";
+      } else if (k === "leap") {
+        const ready = railDistance(t, next) <= jumpCue(t.speed);
+        const action = touch ? "HOLD JUMP" : "HOLD UP";
+        if (t.jump) tip = "";
+        else if (t.steam < 30 && !ready) tip = "LOW STEAM   NEED 30 TO JUMP";
+        else if (ready) tip = action + " NOW!";
+        else tip = "CANYON   " + action + " AT GOLD";
       }
     }
     if (f >= SLIDE) {
       rect(c, panel, mid - width / 2, 93, width, 11);
       rect(c, "#ff6d4f", mid - width / 2 + 4, 94, (width - 8) * t.pressure, 6);
-      if (!next && !t.surge && f < TUNNEL - 160) tip = t.steam >= 60 && (t.gear < 3 || t.pressure > 0.55)
-        ? (touch ? "HOLD WHISTLE TO BOOST" : "HOLD SPACE TO BOOST")
+      if (!next && !t.surge && !t.jump && f < TUNNEL - 160) tip = t.steam >= 90 && (t.gear < 3 || t.pressure > 0.55)
+        ? (touch ? "HOLD WHISTLE TO BOOST" : "HOLD W TO BOOST")
         : (touch ? "DRAG RIGHT TO ESCAPE" : "HOLD D TO OUTRUN THE SNOW");
     } else if (!next && f > 550 && f < 1200) tip = "3 CLEAN CLEARS FOR OVERDRIVE";
     else if (!next && f >= 1500 && f < HILLS)
-      tip = touch ? "HOLD WHISTLE TO BOOST" : "HOLD SPACE TO BOOST";
+      tip = touch ? "HOLD WHISTLE TO BOOST" : "HOLD W TO BOOST";
   } else if (f < TUNNEL + 260) tip = touch ? "DRAG TO FLY AND FIRE" : "ARROWS   FLY     SPACE   FIRE";
   else if (t.phase === 1) tip = "SHOOT BOTH WHEELS";
   else if (t.phase === 2)
@@ -185,12 +181,12 @@ function instruments(c: Context, sim: Sim) {
     label(c, m.text, x, y, 12, cream, 198);
   }
 }
-export function drawTrain(c: Context, sim: Sim) {
+export function drawTrain(c: Context, sim: Sim, burstAge?: number) {
   const { train: t, sectorFrame: f } = sim;
   c.imageSmoothingEnabled = false;
   landscapeView(c, t, f);
   drawRaiders(c, t, f, !!sim.bomb || bombReady(sim));
-  drawEngines(c, sim);
+  drawEngines(c, sim, burstAge);
   if (t.detached) {
     drawLasers(c, 1);
     drawUltraLasers(c, 1);
@@ -212,5 +208,6 @@ export function drawTrain(c: Context, sim: Sim) {
     snowfall(c, (t.stationTick || KRAMPUS_TICK) + f, W, H, t.route >= SLIDE && !t.finish, 1);
     c.restore();
   }
-  instruments(c, sim);
+  if (burstAge === undefined) instruments(c, sim);
+  else drawHUD(c, sim);
 }

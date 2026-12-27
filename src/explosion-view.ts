@@ -55,3 +55,41 @@ export function drawFireball(c: CanvasRenderingContext2D, x: number, y: number, 
   c.drawImage(frame, x - r, y - r, r * 2, r * 2);
   c.globalCompositeOperation = "lighter";
 }
+
+export const HEAD_BURST_TICKS = 36;
+
+// Break up the actual portrait in local sprite coordinates. The same burst
+// fits a pilot in the cab, a skier in mid-spin and a full-size flying head.
+export function drawHeadBurst(c: CanvasRenderingContext2D, image: HTMLImageElement, age: number,
+  x: number, y: number, size: number) {
+  if (age >= HEAD_BURST_TICKS) return;
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.translate(x, y);
+  if (age < 0) {
+    // Still aboard the falling locomotive until impact.
+    c.drawImage(image, -size / 2, -size / 2, size, size);
+    c.restore();
+    return;
+  }
+  const t = age / HEAD_BURST_TICKS;
+  const travel = 1 - (1 - t) ** 3;
+  const tile = image.naturalWidth / 6;
+  const side = size * (1 - t * t) / 6;
+  c.globalAlpha = Math.min(1, (1 - t) * 3);
+  for (let i = 0; i < 36; i++) {
+    const col = i % 6, row = Math.floor(i / 6);
+    const dx = col - 2.5, dy = row - 2.5;
+    const angle = Math.atan2(dy, dx) + 0.22 * Math.sin(i * 41);
+    const radius = size * travel * (1.3 + (i * 17 % 19) / 16);
+    c.save();
+    c.translate(dx * size / 6 + Math.cos(angle) * radius,
+      dy * size / 6 + Math.sin(angle) * radius + size * (2.5 * t * t - t));
+    c.rotate((i % 2 ? 1 : -1) * (3 + i % 5) * t);
+    c.drawImage(image, col * tile, row * tile, tile, tile, -side / 2, -side / 2, side, side);
+    c.restore();
+  }
+  c.scale(size / 86, size / 86);
+  drawFireball(c, 0, 0, age, true);
+  c.restore();
+}

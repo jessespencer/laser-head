@@ -120,6 +120,8 @@ export interface SimInput {
   keys: Set<string>;
   /** A fire tap since the last tick, so a quick press between ticks still shoots. */
   fireRequested: boolean;
+  /** The train's touch cannon, independent of the steering drag. */
+  fireHeld?: boolean;
   bombRequested?: boolean;
   jumpHeld?: boolean;
   whistleHeld?: boolean;

@@ -1,4 +1,4 @@
-import { PHANTOM_CYCLE, railDistance, bossPart, duckUnder, gapWidth } from "./train";
+import { PHANTOM_CYCLE, railDistance, bossPart, duckUnder, jumpCue } from "./train";
 import { dropSight, onPlane } from "./airport";
 import { hoof, horseEye } from "./blucifer";
 import { onTrail } from "./ski-route";
@@ -245,9 +245,11 @@ export function driveScene(scene: SceneName, sim: Sim, input: SimInput, tick: nu
       if (next) {
         const d = railDistance(t, next);
         if (duckUnder(next.kind)) input.keys.add("s");
-        if (gapWidth(next.kind) && d < t.speed * 27) {
+        if (next.kind === "sentry" && d < 390) input.keys.add(" ");
+        if (next.kind === "barricade" && d < 350 && !sim.bomb && bombReady(sim)) input.bombRequested = true;
+        if (next.kind === "leap" && d <= jumpCue(t.speed)) {
           input.jumpRequested = !t.jump && d > 0;
-          if (next.kind === "leap") input.keys.add("arrowup");
+          input.keys.add("arrowup");
         }
       }
     }

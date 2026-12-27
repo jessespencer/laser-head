@@ -551,10 +551,18 @@ progress {
     touch-action: none;
   }
   #touch-controls:has(#jump:not([hidden])) button {
+    min-width: 44px;
     font-size: clamp(10px, 2.7vw, 14px);
     padding-inline: clamp(4px, 1.4vw, 14px);
   }
-  #jump:disabled {
+  #fire {
+    color: var(--ink);
+    background: var(--aqua);
+  }
+  #fire:hover:enabled {
+    background: var(--aqua-light);
+  }
+  #jump:disabled, #whistle:disabled, #fire:disabled {
     color: var(--muted);
     cursor: not-allowed;
     transform: none;
