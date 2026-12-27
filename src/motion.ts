@@ -11,6 +11,11 @@ export function setRenderBlend(value: number) { blend = Math.max(0, Math.min(1, 
 export function renderX(p: Position) { const old = previous.get(p); return old ? old.x + (p.x - old.x) * blend : p.x; }
 export function renderY(p: Position) { const old = previous.get(p); return old ? old.y + (p.y - old.y) * blend : p.y; }
 
+export function easeBetween(tick: number, start: number, end: number) {
+  const t = Math.max(0, Math.min(1, (tick - start) / (end - start)));
+  return t * t * (3 - 2 * t);
+}
+
 /** Relative swept point/AABB test: fast shots cannot skip a moving target.
  *
  * Called for every shot against every enemy, every tick, so it allocates

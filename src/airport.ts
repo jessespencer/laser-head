@@ -7,7 +7,7 @@ import { spawnBlastRing, spawnBombExplosion, spawnExplosion, triggerShake } from
 import { clearEnemyShots, clearShotsInRadius, enemyShotHits, spawnWingShot, updateEnemyShots } from "./enemy-shots";
 import { wingCount, wingPosition, type Wing } from "./formations";
 import { clearLasers, clearUltraLasers, getLasers, getUltraLasers } from "./laser";
-import { rememberPosition, shotHits } from "./motion";
+import { easeBetween, rememberPosition, shotHits } from "./motion";
 import { updatePlayer } from "./player";
 import { clearPowerUp, tryDropPowerUp } from "./powerup";
 import { BLAST_TICKS, BOMB_CAPACITY, FINALE_TICKS, type Sim, type SimInput } from "./sim";
@@ -15,6 +15,7 @@ import { CANVAS_H as H, CANVAS_W as W, PLAYER_HURT_FRACTION, PLAYER_SPEED, PLAYE
 
 export { runway };
 export const BOARD = 25 * 60;
+export const BOARDING = BOARD - 120;
 export const TAKEOFF = BOARD + 240;
 export const UNDERGROUND = 55 * 60;
 export const EXIT = 90 * 60;
@@ -58,7 +59,7 @@ export function onPlane(sim: Sim) {
   return sim.sectorFrame >= BOARD && sim.airport.boss?.pose.phase !== 3;
 }
 export function autopilot(sim: Sim) {
-  return (sim.sectorFrame >= BOARD - 120 && sim.sectorFrame < TAKEOFF) ||
+  return (sim.sectorFrame >= BOARDING && sim.sectorFrame < TAKEOFF) ||
     !!(sim.airport.boss && ejecting(sim.airport.boss));
 }
 const speed = () => (W + 140) / 310;
@@ -68,12 +69,13 @@ export function airportScroll(frame: number) {
   return speed() * (tick < 240 ? tick * tick / 480 : tick - 120);
 }
 
+export const parkedJet = () => ({ x: Math.max(132, W * 0.16), y: runway() - 65 });
+
 function positionPlane(p: Player, tick: number) {
-  const t = Math.min(1, Math.max(0, (tick - 120) / 120));
-  const lift = t * t * (3 - 2 * t);
+  const seat = parkedJet();
   p.width = p.height = 64;
-  p.x = Math.max(132, W * (0.16 + 0.11 * Math.min(1, tick / 240)));
-  p.y = (runway() - 65) * (1 - lift) + H * 0.4 * lift;
+  p.x = seat.x + (W * 0.27 - seat.x) * easeBetween(tick, 0, 240);
+  p.y = seat.y + (H * 0.4 - seat.y) * easeBetween(tick, 120, 240);
 }
 
 function fallTime(y: number) {
@@ -365,19 +367,23 @@ function clearField(sim: Sim) {
 function board(sim: Sim) {
   const { airport: a, player: p, sectorFrame: tick } = sim;
   rememberPosition(p);
-  if (tick === BOARD - 120) {
+  if (tick === BOARDING) {
     clearField(sim);
     a.from = { x: p.x, y: p.y };
   }
   if (tick === BOARD + 32) playSound("rumble", 0.6);
   if (tick === BOARD + 110) playSound("boost", 2);
-  positionPlane(p, Math.max(0, tick - BOARD));
-  if (tick < BOARD) {
-    const t = (BOARD - tick) / 120;
-    p.x += (a.from.x - p.x) * t;
-    p.y += (a.from.y - p.y) * t - Math.sin(t * Math.PI) * 60;
-    p.width = p.height = 64 + (PLAYER_SIZE - 64) * t;
-  }
+  if (tick >= BOARD) return positionPlane(p, tick - BOARD);
+
+  // Lead the glass when starting near the far wall. Keep the original
+  // glide shallow unless we need extra lift to clear the sill.
+  const seat = parkedJet();
+  const glide = easeBetween(tick, BOARDING, BOARD);
+  const t = glide + (a.from.x / W) * glide * (1 - glide);
+  const lift = Math.max(28, (a.from.y + seat.y) / 2 - H * 0.64);
+  p.x = a.from.x + (seat.x - a.from.x) * t;
+  p.y = a.from.y + (seat.y - a.from.y) * t - 4 * lift * t * (1 - t);
+  p.width = p.height = PLAYER_SIZE + (64 - PLAYER_SIZE) * t;
 }
 
 function eject(sim: Sim, b: Mustang, actions: Actions) {
@@ -459,7 +465,7 @@ function changePhase(sim: Sim, b: Mustang, actions: Actions) {
 export function stepAirport(sim: Sim, input: SimInput, activate: boolean, actions: Actions) {
   const { airport: a, player: p, sectorFrame: tick } = sim;
   if (a.boss && sim.stageCleared) return finish(sim, a.boss);
-  if (tick >= BOARD - 120 && tick <= TAKEOFF) {
+  if (tick >= BOARDING && tick <= TAKEOFF) {
     board(sim);
     input.fireRequested = false;
     return;
@@ -513,7 +519,7 @@ export const airportStops = ["Terminal", "Takeoff", "Baggage train", "Tunnel", "
   "Blucifer", "Charge", "Ejection", "Duel", "Sunrise"];
 export const airportKeys = "123456789kl";
 export function airportCheckpoint(sim: Sim, index: number) {
-  sim.sectorFrame = [0, BOARD - 121, BOARD + 859, UNDERGROUND - 90, UNDERGROUND + 650, BLACKOUT - 60][index] ?? MUSTANG - 1;
+  sim.sectorFrame = [0, BOARDING - 1, BOARD + 859, UNDERGROUND - 90, UNDERGROUND + 650, BLACKOUT - 60][index] ?? MUSTANG - 1;
   if (index < 2) return;
   positionPlane(sim.player, 240);
   if (index < 7) return;
