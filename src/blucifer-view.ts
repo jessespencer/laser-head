@@ -1,4 +1,4 @@
-import { horseEye, horseHoof, type HorsePose } from "./blucifer";
+import { horseEye, horseHoof, horseJoints, type HorsePose } from "./blucifer";
 import { glow, layer, rect, round, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
 import { pixelSprite } from "./guardians-view";
@@ -269,10 +269,11 @@ export function drawBlucifer(c: Context, p: HorsePose) {
   const stride = time * 0.32;
   const impact = phase === 2 ? run * 2 * Math.sin(stride * 2) : p.stomp;
   const bob = round((1 - run) * Math.sin(time / 14) + impact);
-  const shoulderX = -15 - 13 * run, shoulderY = -55 + 23 * run + bob;
-  const hipX = 5, hipY = -34 + 2 * run + bob;
   const eye = horseEye(p);
   const unit = p.scale * 4;
+  const joints = horseJoints(p);
+  const shoulderX = (joints.shoulder.x - p.x) / unit, shoulderY = (joints.shoulder.y - p.ground) / unit + bob;
+  const hipX = (joints.hip.x - p.x) / unit, hipY = (joints.hip.y - p.ground) / unit + bob;
   const eyeX = (eye.x - p.x) / unit, eyeY = (eye.y - p.ground) / unit;
   const crestX = eyeX + 10;
 
@@ -297,7 +298,7 @@ export function drawBlucifer(c: Context, p: HorsePose) {
   sprite.drawImage(head, round(eyeX) - 13, round(eyeY) - 14);
   if (p.hit) {
     sprite.globalCompositeOperation = "source-atop";
-    rect(sprite, reducedMotion.matches || phase === 3 ? "#ffc9ab52" : "#ffcab6b0", -76, -108, 136, 116);
+    rect(sprite, reducedMotion.matches || p.hit <= 3 ? "#ffc9ab52" : "#ffcab6b0", -76, -108, 136, 116);
   }
   sprite.restore();
 

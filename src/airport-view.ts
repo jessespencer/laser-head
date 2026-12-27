@@ -299,7 +299,7 @@ function chapter(tick: number) {
 
 function hint(tick: number, b: Mustang | null, touch: boolean) {
   if (b) {
-    if (b.pose.phase === 1) return b.age < 300 || b.age % 600 < 150 ? "BOMB THE GOLD HOOVES" : "";
+    if (b.pose.phase === 1) return b.age < 300 || b.age % 600 < 150 ? "SHOOT THE EYE  +  BOMB THE HOOVES" : "";
     if (b.pose.phase === 2) {
       const t = b.age % 340;
       return t >= 126 && t < 227 ? "FLY HIGH!" : t < 126 ? "BOMB TO STUN  +  SHOOT THE EYE" : "";

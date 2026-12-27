@@ -18,13 +18,13 @@ function start(stop: "Blucifer" | "Charge" | "Duel") {
   return { s, b: s.airport.boss!, p: s.player };
 }
 
-function shootEye(s: Sim) {
+function shoot(s: Sim, belowEye = 0) {
   const eye = horseEye(s.airport.boss!.pose);
   s.player.x = eye.x - 120;
-  s.player.y = eye.y;
+  s.player.y = eye.y + belowEye;
   advance(s, 1, { fireRequested: true });
-  assert.ok(getLasers().length);
-  advance(s, 5);
+  assert.equal(getLasers().length, 2);
+  advance(s, belowEye ? 12 : 5);
 }
 
 function drop(s: Sim) {
@@ -37,10 +37,8 @@ function drop(s: Sim) {
   assert.equal(s.airport.drops.length, 0);
 }
 
-test("armor shrugs off lasers and both gold hooves break under repeated drops", () => {
+test("bombs alone break both gold hooves and start the charge", () => {
   const { s, b } = start("Blucifer");
-  shootEye(s);
-  assert.equal(b.hp, MUSTANG_HP);
   for (let i = 1; i <= 14; i++) {
     advance(s, s.airport.reload);
     drop(s);
@@ -50,6 +48,39 @@ test("armor shrugs off lasers and both gold hooves break under repeated drops", 
   assert.equal(s.airport.boss!.pose.phase, 2);
   assert.equal(s.airport.boss!.pose.armor, 0);
   assert.ok(onPlane(s) && bombReady(s));
+});
+
+test("airborne lasers chip the body, but a volley to the eye deals double damage", () => {
+  for (const stop of ["Blucifer", "Charge"] as const) {
+    const { s, b } = start(stop);
+    const before = b.hp;
+    shoot(s, 140);
+    assert.equal(before - b.hp, 0.5);
+    shoot(s);
+    assert.equal(before - b.hp, 1.5);
+  }
+  const { s, b } = start("Duel");
+  shoot(s, 140);
+  assert.equal(b.hp, DUEL_HP);
+});
+
+test("a pilot can strip the armor and reach ejection using only normal lasers", () => {
+  const { s, b } = start("Blucifer");
+  let lostPlate = false;
+  for (let i = 0; i < 90 * 60 && !s.state.gameOver && onPlane(s); i++) {
+    const boss = s.airport.boss!;
+    if (boss.pose.armor === 1) lostPlate = true;
+    // Drag to track the eye, changing lanes for the beam and flying over the charge.
+    const beam = boss.beams.find(beam => beam.warning < 18);
+    let y = horseEye(boss.pose).y;
+    if (boss.pose.run > 0.6) y = 133;
+    else if (beam) y += beam.angle === Math.PI ? -80 : 80;
+    advance(s, 1, { target: { x: 750, y } });
+  }
+  assert.ok(lostPlate);
+  assert.equal(b.hp, CHARGE_HP);
+  assert.ok(autopilot(s) && !s.state.gameOver && !s.state.peakTier);
+  assert.equal(s.airport.boss!.hp, DUEL_HP);
 });
 
 test("the eye beam warns without hurting, then hits only in its forward lane", () => {
@@ -74,21 +105,21 @@ test("the eye beam warns without hurting, then hits only in its forward lane", (
   assert.equal(s.state.lives, lives - 1);
 });
 
-test("a direct drop interrupts the charging phase and briefly opens the eye to lasers", () => {
+test("a direct drop interrupts the charge and briefly doubles laser damage to the eye", () => {
   const { s, b } = start("Charge");
-  shootEye(s);
-  assert.equal(b.hp, CHARGE_HP);
+  shoot(s);
+  assert.equal(b.hp, CHARGE_HP - 1);
   drop(s);
   assert.ok(b.stun > 0);
   assert.equal(b.beams.length, 0);
   const after = b.hp;
-  assert.ok(after < CHARGE_HP);
-  shootEye(s);
-  assert.ok(b.hp < after);
+  assert.equal(after, CHARGE_HP - 1 - 9);
+  shoot(s);
+  assert.equal(b.hp, after - 2);
   advance(s, b.stun);
   const recovered = b.hp;
-  shootEye(s);
-  assert.equal(b.hp, recovered);
+  shoot(s);
+  assert.equal(b.hp, recovered - 1);
 });
 
 test("a low pass collides with the gallop while a high pass clears it", () => {
@@ -138,7 +169,7 @@ test("a smart bomb cannot land the killing blow, but an eye shot ends the campai
   advance(s, 5);
   assert.equal(b.hp, 1);
   assert.ok(!s.stageCleared);
-  shootEye(s);
+  shoot(s);
   assert.equal(b.hp, 0);
   assert.ok(s.stageCleared && !s.state.gameOver);
   assert.equal(s.state.kills, 1);
