@@ -1,10 +1,12 @@
-import { BOARD, EXIT, UNDERGROUND } from "./airport";
+import { BOARD, EXIT, parkedJet, UNDERGROUND } from "./airport";
+import { terminalExit } from "./airport-terminal-view";
 import { glow, rect, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
 import { pixelSprite } from "./guardians-view";
-import { renderX, renderY } from "./motion";
+import { easeBetween, renderX, renderY } from "./motion";
 import { drawPlayer } from "./player-view";
 import type { Sim } from "./sim";
+import { CANVAS_W } from "./types";
 
 const paint = {
   W: "#fffde5", L: "#c1e4ff", M: "#7393ce", S: "#3a4a83", D: "#201f48",
@@ -96,18 +98,22 @@ function exhaust(c: Context, tick: number, thrust: number) {
 }
 
 export function drawPlane(c: Context, sim: Sim, ground: number, empty?: { x: number; y: number }) {
-  const player = empty ?? sim.player;
+  const boarding = sim.sectorFrame < BOARD;
+  const player = empty ?? (boarding ? parkedJet() : sim.player);
   const tick = Math.max(0, sim.sectorFrame - BOARD);
-  const x = Math.round(renderX(player)), y = Math.round(renderY(player));
-  const altitude = Math.max(0, ground - y - 65);
   const motion = !reducedMotion.matches;
+  const reveal = boarding ? terminalExit(sim.sectorFrame) : 1;
+  const x = Math.round(renderX(player) + (motion ? (1 - reveal) * CANVAS_W : 0));
+  const y = Math.round(renderY(player));
+  const altitude = Math.max(0, ground - y - 65);
   const thrust = Math.min(1, tick / 95, Math.max(0.39, (246 - tick) / 62));
   const climb = tick > 120 && tick < 240 ? Math.sin((tick - 120) * Math.PI / 120) : 0;
-  const dive = (at: number) => Math.max(0, 1 - Math.abs(sim.sectorFrame - at) / 78);
+  const dive = (at: number) => 1 - easeBetween(Math.abs(sim.sectorFrame - at - 12), 0, 78);
   const pitch = motion ? sim.airport.bank * 0.13 - climb * 0.23 + 0.21 * (dive(UNDERGROUND) - dive(EXIT)) : 0;
   const light = document.documentElement.dataset.theme === "light";
   c.save();
   c.imageSmoothingEnabled = false;
+  if (!motion) c.globalAlpha *= reveal;
   if (altitude < 230) {
     c.save();
     c.translate(x - 14, Math.round(ground));
@@ -136,7 +142,12 @@ export function drawPlane(c: Context, sim: Sim, ground: number, empty?: { x: num
   }
   c.drawImage(jet, -36, 3);
   c.restore();
-  if (!empty) drawPlayer(c, sim);
+  if (!empty) {
+    c.save();
+    if (boarding && !motion) c.globalAlpha = 1;
+    drawPlayer(c, sim);
+    c.restore();
+  }
   airframe();
   c.drawImage(canopy, -11, 3);
   c.drawImage(wing, -29, 9);

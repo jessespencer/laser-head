@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOARD, TAKEOFF, UNDERGROUND, RELOAD, airportCheckpoint, dropSight, onPlane } from "./airport.ts";
+import {
+  BOARDING, BOARD, TAKEOFF, UNDERGROUND, RELOAD, airportCheckpoint, dropSight, onPlane, parkedJet,
+} from "./airport.ts";
 import { bombReady, createSim, retryLevel, startNextLevel, stepSim, type Sim } from "./sim.ts";
 import { PLAYER_SIZE, setCanvasSize } from "./types.ts";
 
@@ -34,6 +36,38 @@ test("Next level carries the Sand Dunes score and pilot to the terminal, includi
   assert.equal(retry.airport.boss, null);
   assert.equal(retry.state.score, 12300);
   assert.equal(retry.attempts, s.attempts - 1);
+});
+
+test("boarding glides straight into the cockpit and returns control after takeoff on wide and tall screens", () => {
+  for (const [w, h] of [[1280, 720], [520, 1126]]) {
+    setCanvasSize(w, h);
+    const jet = parkedJet();
+    for (const [x, y] of [[60, h / 2], [jet.x, 130], [w - 60, h * 0.75]]) {
+      const s = createSim({} as HTMLImageElement, 9);
+      const p = s.player;
+      s.sectorFrame = BOARDING - 1;
+      s.state.lives = 4;
+      p.x = x;
+      p.y = y;
+      const right = { keys: new Set(["d"]), fireRequested: false };
+      stepSim(s, right);
+      assert.deepEqual([p.x, p.y], [x, y]);
+      let travel = 0;
+      for (let tick = BOARDING; tick < BOARD; tick++) {
+        if (tick === BOARD - 1) assert.ok(Math.hypot(p.x - jet.x, p.y - jet.y) < 2, "no snap into the seat");
+        const prevX = p.x;
+        stepSim(s, right);
+        travel += Math.abs(p.x - prevX);
+      }
+      assert.ok(Math.abs(travel - Math.abs(x - jet.x)) < 1e-6, "pilot must not double back");
+      assert.deepEqual({ x: p.x, y: p.y }, jet);
+      advance(s, TAKEOFF - BOARD);
+      const airborneX = p.x;
+      stepSim(s, right);
+      assert.ok(onPlane(s) && p.x > airborneX);
+      assert.equal(s.state.lives, 4);
+    }
+  }
 });
 
 test("boarding retires a live smart bomb and takeoff unlocks the jet's recharging drops", () => {

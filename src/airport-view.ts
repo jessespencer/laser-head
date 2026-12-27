@@ -1,5 +1,5 @@
 import {
-  airportScroll, BOARD, BLACKOUT, dropSight, EXIT, muzzleY, MUSTANG,
+  airportScroll, BOARD, BOARDING, BLACKOUT, dropSight, EXIT, muzzleY, MUSTANG,
   onPlane, runway, TAKEOFF, UNDERGROUND, type GroundUnit,
 } from "./airport";
 import { drawAirportBunker } from "./airport-bunker-view";
@@ -15,7 +15,7 @@ import { spriteFor } from "./enemies-view";
 import { reducedMotion } from "./flatirons-view";
 import { wingGunner } from "./formations";
 import { mirror, pixelSprite } from "./guardians-view";
-import { renderX, renderY } from "./motion";
+import { easeBetween, renderX, renderY } from "./motion";
 import type { Sim } from "./sim";
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
 
@@ -141,7 +141,8 @@ export function drawAirportField(c: Context, sim: Sim) {
     c.drawImage(bomb, x - 10, y - 14, 20, 28);
   }
   const age = b?.age ?? 0;
-  if (onPlane(sim) || (b?.pose.phase === 3 && age < EJECT)) drawPlane(c, sim, runway());
+  if ((sim.sectorFrame >= BOARDING && sim.sectorFrame < BOARD) || onPlane(sim) ||
+      (b?.pose.phase === 3 && age < EJECT)) drawPlane(c, sim, runway());
   else {
     if (b && age < DUEL && !a.finish) {
       // The pilot leaves the cockpit on the very tick the beam connects.
@@ -169,19 +170,14 @@ export function drawAirportBackground(c: Context, sim: Sim) {
   const scroll = airportScroll(tick);
   const ground = runway();
   const still = reducedMotion.matches;
-  if (tick < BOARD - 120) return drawAirportTerminal(c, tick);
-  if (tick < BOARD) {
-    const left = still ? 0 : Math.round(W * (BOARD - tick) / 120);
-    drawAirportTerminal(c, tick, 1 - left / W);
-    drawPlane(c, sim, ground, { x: Math.max(132, W * 0.16) + left, y: ground - 65 });
-    return;
-  }
+  if (tick < BOARD) return drawAirportTerminal(c, tick);
 
   // The portal passes across the picture while combat carries on. Only the
   // scenery changes planes, leaving the sight and projectiles in world space.
-  const portal = tick < UNDERGROUND + 90 ? UNDERGROUND : EXIT;
-  const progress = still ? Number(tick >= portal) : clamp((tick - portal + 53) / 106);
+  const portal = tick < (UNDERGROUND + EXIT) / 2 ? UNDERGROUND : EXIT;
+  const progress = still ? easeBetween(tick, portal - 18, portal + 18) : (tick - portal + 53) / 106;
   const fraction = portal === UNDERGROUND ? progress : 1 - progress;
+  const edge = Math.round(W * (1 - progress));
   if (fraction < 1) {
     const night = portal === UNDERGROUND ? 0 : 1 - clamp((finish - 30) / 120);
     const red = !boss || boss.pose.phase === 1 ? 0 : boss.pose.phase === 2 ? clamp(boss.pose.tick / 63) : 1;
@@ -191,26 +187,36 @@ export function drawAirportBackground(c: Context, sim: Sim) {
     });
   }
   if (fraction > 0) {
-    const edge = Math.round(W * (1 - progress));
     c.save();
-    c.beginPath();
-    c.rect(portal === UNDERGROUND ? edge : 0, 0, Math.ceil(fraction * W), H);
-    c.clip();
+    if (still) c.globalAlpha *= fraction;
+    else if (fraction < 1) {
+      c.beginPath();
+      c.rect(portal === UNDERGROUND ? edge : 0, 0, portal === UNDERGROUND ? W - edge : edge, H);
+      c.clip();
+    }
     drawAirportBunker(c, Math.max(0, Math.min(EXIT, tick) - UNDERGROUND), scroll, ground);
     c.restore();
-    if (fraction < 1) {
-      const girder = Math.min(88, W * 0.08);
-      for (const side of [-1, 1]) {
-        const x = edge + side * girder / 2;
-        rect(c, ink, x - 9, 0, 18, H);
-        rect(c, "#516185", x - 6, 0, 9, H);
-        for (let y = 0; y < H; y += 32) rect(c, gold, x - 4, y, 6, 14);
-      }
-      rect(c, "#10102ef2", edge - girder / 2, 0, girder, H);
-      for (let y = 100; y < H; y += 100) {
-        glow(c, "#ff3c46bf", edge, y, 42);
-        rect(c, "#ff613c", edge - 12, y - 4, 24, 8);
-      }
+  }
+  // Let the outer rail travel offscreen instead of cutting it off at the seam.
+  const girder = Math.min(88, W * 0.08);
+  const reach = girder / 2 + 42;
+  if (!still && edge > -reach && edge < W + reach) {
+    for (const side of [-1, 1]) {
+      const x = edge + side * girder / 2;
+      for (let i = 1; i <= 6; i++)
+        rect(c, ink + "12", x + side * 8, 0, side * i * 5, H);
+      rect(c, ink, x - 9, 0, 18, H);
+      rect(c, "#516185", x - 6, 0, 9, H);
+      for (let y = 0; y < H; y += 32) rect(c, gold, x - 4, y, 6, 14);
+    }
+    rect(c, "#10102ef2", edge - girder / 2, 0, girder, H);
+    // One light travels down the column on entry and back up on exit.
+    const lit = fraction * H;
+    for (let y = 100; y < H; y += 100) {
+      const pulse = 1 - easeBetween(Math.abs(y - lit), 0, 125);
+      glow(c, "#ff3c46bf", edge, y, 42 + pulse * 18);
+      rect(c, "#ff613c", edge - 12, y - 4, 24, 8);
+      if (pulse > 0) rect(c, gold, edge - 9 * pulse, y - 2, 18 * pulse, 4);
     }
   }
   if (tick > BLACKOUT + 175 && tick < MUSTANG) {
@@ -286,7 +292,7 @@ function drawMustang(c: Context, b: Mustang, finish: number) {
 }
 
 function chapter(tick: number) {
-  if (tick < BOARD - 120) return "JEPPESEN TERMINAL";
+  if (tick < BOARDING) return "JEPPESEN TERMINAL";
   if (tick < TAKEOFF) return "CLEARED FOR TAKEOFF";
   if (tick < BOARD + 870) return "FLIGHT 2094";
   if (tick < UNDERGROUND) return "BAGGAGE TRAINS";

@@ -1,7 +1,8 @@
-import { BOARD, runway } from "./airport";
+import { BOARD, BOARDING, runway } from "./airport";
 import { drawAirportLandscape } from "./airport-landscape-view";
 import { glow, layer, rect, round, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
+import { easeBetween } from "./motion";
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
 
 const ink = "#171938", steel = "#8294bb", ice = "#b6ecfa", gold = "#ffcf79";
@@ -221,7 +222,13 @@ function baggageClaim(c: Context, bags: HTMLCanvasElement[], x: number, y: numbe
   for (let i = 0; i < 4; i++) rect(c, ink, x + 233, y - 16 + 3 * i, 16);
 }
 
-export function drawAirportTerminal(screen: Context, tick: number, leave = 0) {
+// The edge of the glass and the parked jet share the same camera movement.
+export function terminalExit(tick: number) {
+  return reducedMotion.matches ? easeBetween(tick, BOARDING, BOARDING + 30)
+    : easeBetween(tick, BOARDING, BOARD - 12);
+}
+
+export function drawAirportTerminal(screen: Context, tick: number) {
   const scale = Math.min(4, H / 360, W / 240);
   const w = Math.ceil(W / scale), h = Math.ceil(H / scale), floor = round(h * 0.8);
   const light = document.documentElement.dataset.theme === "light";
@@ -230,6 +237,7 @@ export function drawAirportTerminal(screen: Context, tick: number, leave = 0) {
   // The interior slides away from the same skyline we see on the runway.
   // Bring the distant concourse to the runway's starting position at boarding.
   drawAirportLandscape(screen, t, (tick / BOARD - 1) * W * 0.14, runway());
+  const leave = terminalExit(tick);
   if (leave >= 1) return;
   if (!cached || cached.w !== w || cached.h !== h || cached.light !== light)
     cached = terminal(w, h, floor, light);
@@ -266,7 +274,14 @@ export function drawAirportTerminal(screen: Context, tick: number, leave = 0) {
   for (let x = 62 - travel % 368; x < w + 35; x += 368) {
     if (x > -260) baggageClaim(c, bags, x, beltY, t + (x + travel) * 0.05);
   }
-  if (leave > 0) {
+  if (leave > 0 && !still) {
+    // Retract the two halves of the original slim rail along the glass.
+    const open = easeBetween(tick, BOARDING + 6, BOARDING + 40);
+    const center = round(h * 0.54);
+    const top = center - round(h * 0.23 * open);
+    const bottom = center + round((floor - center) * open);
+    c.save();
+    c.globalAlpha = easeBetween(tick, BOARDING, BOARDING + 8);
     rect(c, ink, w - 10, 0, 10, h);
     rect(c, steel, w - 8, 0, 5, h);
     rect(c, ice, w - 5, 0, 2, h);
@@ -274,9 +289,19 @@ export function drawAirportTerminal(screen: Context, tick: number, leave = 0) {
       rect(c, ink, w - 10, y, 10, 10);
       rect(c, gold, w - 7, y + 2, 4, 6);
     }
+    if (bottom > top) {
+      c.clearRect(w - 10, top, 10, bottom - top);
+      for (const y of [top - 8, bottom]) {
+        rect(c, ink, w - 13, y, 13, 8);
+        rect(c, open === 1 ? ice : gold, w - 11, y + 2, 9, 4);
+        glow(c, ice + "91", w - 6, y + 4, 12);
+      }
+    }
+    c.restore();
   }
   screen.save();
   screen.imageSmoothingEnabled = false;
-  screen.drawImage(c.canvas, -round(W * leave), 0, w * scale, h * scale);
+  if (still) screen.globalAlpha *= 1 - leave;
+  screen.drawImage(c.canvas, still ? 0 : -round(W * leave), 0, w * scale, h * scale);
   screen.restore();
 }
