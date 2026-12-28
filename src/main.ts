@@ -432,7 +432,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
         <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
       </div>
       <label class="remember-pilot">
-        <input type="checkbox" id="remember" ${savedEyes && remembered ? "checked" : ""}>
+        <input type="checkbox" id="remember" ${!savedEyes || remembered ? "checked" : ""}>
         Remember this pilot and laser positions in this browser
       </label>
       ${remembered ? "<p>Leaving this off removes the previously saved pilot.</p>" : ""}
