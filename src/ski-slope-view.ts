@@ -6,6 +6,8 @@ import { project, slopeAt, type Ski } from "./ski-route";
 const ink = "#132044",
   white = "#f3fcff";
 const flags = ["#028270", "#1651c8", "#141533", "#e34927", "#b82056"];
+const daySnow = { powder: "#effaff", bank: "#d0e9ff", deep: "#a1cafa" };
+const nightSnow = { powder: "#dceefe", bank: "#b3d3f6", deep: "#86addf" };
 const mod = (a: number, b: number) => ((a % b) + b) % b;
 
 function pine(near: boolean) {
@@ -96,7 +98,7 @@ function stone(c: Context, x: number, y: number) {
 function snow(width: number, light: boolean) {
   const c = layer(width, period);
   const rng = mulberry32(550);
-  rect(c, light ? "#effaff" : "#dceefe", 0, 0, width, period);
+  rect(c, (light ? daySnow : nightSnow).powder, 0, 0, width, period);
   // Paired impressions from earlier skiers. Their arcs cross the wrap
   // boundary at the same angle so the snow never jumps beneath the skis.
   for (let i = 0; i < 4; i++) {
@@ -137,6 +139,51 @@ function build(width: number, light: boolean) {
 
 let terrain: ReturnType<typeof build> | undefined;
 
+function trailFlag(c: Context, color: string) {
+  rect(c, "#7c9ccf", -4, 0, 9, 2);
+  rect(c, ink, -1, -22, 2, 23);
+  rect(c, ink, 0, -22, 14, 10);
+  rect(c, color, 1, -21, 12, 8);
+  rect(c, white, 1, -20, 12, 2);
+  rect(c, "#ffcb54", -1, -24, 2, 2);
+}
+
+// Looking downhill toward the resort in the map's 320 × 144 frame.
+export function drawTrailPreview(c: Context, light: boolean) {
+  const tree = terrain?.near ?? pine(true);
+  const { powder, bank, deep } = light ? daySnow : nightSnow;
+  for (let x = 0; x < 320; x++) {
+    const y = 91 - (x - 160) ** 2 / 900;
+    rect(c, deep, x, y, 1, 100);
+    rect(c, bank, x, y, 1, 4);
+  }
+  const rng = mulberry32(112);
+  for (let y = 90; y < 144; y++) {
+    const d = y - 90, center = 160 + Math.sin(d / 10) * 18;
+    const half = 12 + d * 2;
+    rect(c, bank, center - half - 6, y, half * 2 + 12);
+    rect(c, powder, center - half, y, half * 2);
+    for (const side of [-1, 1]) {
+      rect(c, deep, center + side * (2 + d / 12), y, 2);
+      rect(c, white, center + side * half * rng(), y, round(4 * rng()));
+      if (d % 7 === 0) {
+        for (const offset of [28, 53, 77]) {
+          const h = round((22 + d + offset / 3) * (0.5 + rng() * 0.6));
+          const x = round(center + side * (half + offset + 10 * rng()));
+          c.drawImage(tree, x - round(h / 4), y - h + 5, round(h / 2), h);
+        }
+      }
+    }
+  }
+  for (const [x, y, scale] of [[139, 104, 0.5], [205, 122, -0.75], [84, 138, 1]]) {
+    c.save();
+    c.translate(x, y);
+    c.scale(scale, Math.abs(scale));
+    trailFlag(c, scale > 0 ? flags[3] : flags[1]);
+    c.restore();
+  }
+}
+
 export function drawSlope(c: Context, s: Ski) {
   const p = project(s, 0, 0);
   const step = project(s, 0, 1).y - p.y;
@@ -163,8 +210,7 @@ export function drawSlope(c: Context, s: Ski) {
   const left = -p.x / pixel, right = (W - p.x) / pixel;
   const top = Math.floor(-origin / pixel), bottom = Math.ceil((H - origin) / pixel);
   const edges = (y: number) => slopeAt(y * pixel / step);
-  const bank = light ? "#d0e9ff" : "#b3d3f6";
-  const deep = light ? "#a1cafa" : "#86addf";
+  const { bank, deep } = light ? daySnow : nightSnow;
   for (let y = top; y <= bottom; y += 3) {
     const { inner, outer } = edges(y);
     const ripple = round(Math.sin(y * Math.PI / 128) * 4 + Math.cos(y * Math.PI / 32) * 2);
@@ -216,12 +262,7 @@ export function drawSlope(c: Context, s: Ski) {
       c.save();
       c.translate(round(p.x + side * outer * p.half), round(at * step + origin));
       c.scale(-side * pixel, pixel);
-      rect(c, "#7c9ccf", -4, 0, 9, 2);
-      rect(c, ink, -1, -22, 2, 23);
-      rect(c, ink, 0, -22, 14, 10);
-      rect(c, color, 1, -21, 12, 8);
-      rect(c, white, 1, -20, 12, 2);
-      rect(c, "#ffcb54", -1, -24, 2, 2);
+      trailFlag(c, color);
       c.restore();
     }
   }

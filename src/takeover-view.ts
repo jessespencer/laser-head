@@ -1,20 +1,21 @@
 import type { Sector } from "./campaign";
 import { encounterMs } from "./cinematic";
 import { CANVAS_W, CANVAS_H } from "./types";
-import { layer, rect, glow, round, disc, sceneSize, type Context } from "./denver-sky-view";
+import { layer, rect, glow, round, disc, sceneSize, crescent, dark, light as day, type Context } from "./denver-sky-view";
 import { drawFlatirons, drawNightRange } from "./flatirons-view";
 import { drawBoulder } from "./boulder-view";
 import { drawDenver } from "./denver-view";
 import { UNION_STATION_TICK } from "./denver";
 import { landscape } from "./train-landscape-view";
 import { bells } from "./aspen-bells-view";
+import { drawTrailPreview } from "./ski-slope-view";
 import { canyon, bridge } from "./river-canyon-view";
 import { createRiver, encounter, RIFTMAW, riverPoint } from "./river-route";
 import { drawDunesLandscape } from "./dunes-landscape-view";
 import { terminal } from "./airport-landscape-view";
 import { titan, stoneClaw, reactor } from "./boss-view";
 import { chest, helmet, sleigh, engine } from "./krampus-sprites-view";
-import { phantomEngine } from "./locomotive-view";
+import { drawTrainPreview, phantomEngine } from "./locomotive-view";
 import { drawYeti } from "./ski-yeti-view";
 import { red, blue } from "./sentinels-view";
 import { leviathan } from "./river-boss-view";
@@ -51,6 +52,19 @@ function stage(width: number, height: number, sector: Sector) {
 }
 type Stage = ReturnType<typeof stage>;
 
+function trestle(c: Context, width: number, height: number, ground: number) {
+  rect(c, steel, 0, ground, width, 5);
+  rect(c, ice, 0, ground, width, 2);
+  for (let i = 0; i < width; i += 14) rect(c, steel, i, ground + 4, 6, 3);
+  if (height - ground <= 30) return;
+  for (let x = 0; x < width; x += 68) {
+    rect(c, ink, x, ground + 7, 12, height);
+    rect(c, steel, x + 2, ground + 7, 3, height);
+    for (let i = 0; i < 6; i++) rect(c, steel, x - 13 + i * 2, ground + 7 + i * 2, 38 - i * 4, 2);
+    rect(c, gold, x + 3, ground + 18, 6, 2);
+  }
+}
+
 // Reframe the game's scenery once per shot, leaving the gameplay camera alone.
 function drawLocation(sector: Sector, light: boolean, view: Stage, detail: number) {
   const { width: W, height: H, ground } = view;
@@ -76,17 +90,7 @@ function drawLocation(sector: Sector, light: boolean, view: Stage, detail: numbe
       for (let x = 0; x < W; x += span) c.drawImage(sheet, x, 0, span, round(sheet.height * zoom));
     }
     if (sector === 4) {
-      rect(c, steel, 0, ground, W, 5);
-      rect(c, ice, 0, ground, W, 2);
-      for (let i = 0; i < W; i += 14) rect(c, steel, i, ground + 4, 6, 3);
-      if (H - ground > 30) {
-        for (let x = 0; x < W; x += 68) {
-          rect(c, ink, x, ground + 7, 12, H);
-          rect(c, steel, x + 2, ground + 7, 3, H);
-          for (let i = 0; i < 6; i++) rect(c, steel, x - 13 + i * 2, ground + 7 + i * 2, 38 - i * 4, 2);
-          rect(c, gold, x + 3, ground + 18, 6, 2);
-        }
-      }
+      trestle(c, W, H, ground);
     } else {
       rect(c, ice, 0, ground - 3, W, H);
       rect(c, white, 0, ground - 3, W, 11);
@@ -262,11 +266,11 @@ function invader(c: Context, sector: Sector, t: number, view: Stage) {
   return { source: point(x, y), twin: sector === 6 ? point(x + 76, 136 - y) : undefined };
 }
 
-function lifts(c: Context, view: Stage, t: number, lit = false) {
+function lifts(c: Context, view: Stage, t: number, lit = false, scale = 0.5) {
   c.save();
-  c.scale(0.5, 0.5);
-  for (let x = -64 + (40 * t) % 104; x < 2 * view.width + 20; x += 104) {
-    const y = 96 * view.ground / 119 - x / 8;
+  c.scale(scale, scale);
+  for (let x = -64 + (40 * t) % 104; x < view.width / scale + 20; x += 104) {
+    const y = 48 * view.ground / 119 / scale - x / 8;
     rect(c, ink, x, y, 3, 23);
     rect(c, ink, x - 16, y + 21, 35, 26);
     rect(c, crimson, x - 13, y + 24, 29, 20);
@@ -317,7 +321,7 @@ function beam(c: Context, source: Point, target: Point, t: number, color: string
   }
 }
 
-export function drawLandscape(c: Context, sector: Sector, light: boolean) {
+function drawBackdrop(c: Context, sector: Sector, light: boolean) {
   const { width: W, height: H, scale } = sceneSize(c);
   if (!shot || shot.sector !== sector || shot.light !== light ||
       shot.image.width !== c.canvas.width || shot.image.height !== c.canvas.height ||
@@ -327,8 +331,45 @@ export function drawLandscape(c: Context, sector: Sector, light: boolean) {
   return shot.view;
 }
 
+// The map's 320 × 144 postcards can fill the foreground that the films
+// leave open for the encounter and the portal closing.
+export function drawLandscape(c: Context, sector: Sector, light: boolean) {
+  if (sector !== 4 && sector !== 5) {
+    drawBackdrop(c, sector, light);
+    return;
+  }
+  const alpine = landscape(light);
+  c.save();
+  c.imageSmoothingEnabled = false;
+  if (sector === 4) {
+    c.drawImage(alpine.sky, 0, 0, 320, 160);
+    crescent(c, light ? day : dark, 320, 116);
+    c.drawImage(alpine.peaks, 0, 0, 480, 160);
+    c.drawImage(alpine.crags, -30, 0, 480, 160);
+    c.drawImage(alpine.woods, 0, 0, 600, 200);
+    c.drawImage(alpine.cabins, 0, 0, 600, 200);
+    trestle(c, 320, 144, 108);
+    c.translate(200, 108);
+    c.scale(2 / 3, 2 / 3);
+    drawTrainPreview(c);
+  } else {
+    c.drawImage(alpine.sky, 0, 0, 320, 144);
+    c.globalAlpha = light ? 1 : 0.56;
+    c.drawImage(alpine.dawn, 0, 0, 320, 144);
+    c.globalAlpha = 1;
+    glow(c, gold + "aa", 224, 43, 54);
+    disc(c, white, 224, 43, 17);
+    c.drawImage(alpine.peaks, -85, -25, 600, 200);
+    c.drawImage(alpine.park, -12, -10, 432, 144);
+    drawTrailPreview(c, light);
+    for (let x = 0; x < 320; x += 2) rect(c, ink, x, 48 - x / 8, 2, 2);
+    lifts(c, stage(320, 144, 5), 0, true, 0.75);
+  }
+  c.restore();
+}
+
 export function drawTakeover(c: Context, sector: Sector, t: number, light: boolean) {
-  const view = drawLandscape(c, sector, light);
+  const view = drawBackdrop(c, sector, light);
   const { target, width: W, height: H } = view;
   const hit = clamp((t - 0.68) / 0.27);
   c.save();
@@ -367,7 +408,7 @@ export function drawTakeover(c: Context, sector: Sector, t: number, light: boole
 }
 
 export function drawPortalClosure(c: Context, sector: Sector, t: number, light: boolean) {
-  const view = drawLandscape(c, sector, light);
+  const view = drawBackdrop(c, sector, light);
   c.save();
   c.imageSmoothingEnabled = false;
   if (sector === 2) pearlPower(c, t, view);

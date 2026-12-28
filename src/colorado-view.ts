@@ -233,7 +233,7 @@ export function drawColorado(c: CanvasRenderingContext2D, light: boolean, cleare
     shape(trim.white, [x - 8, 64], [x, i === 1 ? 43 : 51], [x + 8, 64]);
     box(water[1], x - 3, 65, 6, 2);
   }
-  // Gondola, steam train and the Royal Gorge bridge.
+  // Gondola, Ski Train and the Royal Gorge bridge.
   box(trim.edge, 70, 32, 40, 1);
   for (const [x, y] of [[74, 38], [97, 35]]) {
     box(trim.edge, x + 4, 32, 2, y - 32);
@@ -242,12 +242,19 @@ export function drawColorado(c: CanvasRenderingContext2D, light: boolean, cleare
     box(water[0], x + 1, y + 1, 8, 4);
   }
   box(trim.edge, 132, 94, 48, 2);
-  box(trim.wall, 135, 84, 45, 9);
-  box(trim.roof, 135, 89, 45, 2);
-  box(trim.edge, 136, 79, 5, 6);
-  box(trim.edge, 146, 78, 10, 8);
-  for (let x = 148; x < 180; x += 6) box(trim.light, x, 84, 4, 3);
-  for (let i = 0; i < 4; i++) box(snow[0], 137 + i * 4, 74 - i * 3, i + 3, i + 2);
+  for (const x of [132, 141, 150]) {
+    box(trim.edge, x, 85, 9, 9);
+    box(trim.white, x + 1, 85, 8, 1);
+    box(water[1], x + 1, 87, 7, 2);
+    box(trim.roof, x + 1, 90, 8, 1);
+    box(water[3], x + 1, 91, 8, 2);
+  }
+  shape(trim.edge, [159, 84], [167, 84], [180, 91], [180, 94], [159, 94]);
+  shape(trim.white, [160, 85], [167, 85], [178, 91], [160, 91]);
+  shape(water[3], [160, 86], [166, 86], [172, 89], [160, 89]);
+  box(trim.roof, 160, 90, 9, 1);
+  box(water[2], 160, 91, 18, 2);
+  box(water[0], 176, 91, 3, 1);
   box(trim.edge, 106, 143, 39, 3);
   for (let x = 107; x < 145; x += 4) box(trim.roof, x, 139, 1, 4);
   box(trim.wall, 106, 138, 39, 1);
