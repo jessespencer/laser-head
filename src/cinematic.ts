@@ -22,52 +22,43 @@ const opening = [
 ];
 
 const firstAttack = ["The Flatiron Titan rises from the peaks.", "Defeat it to close the portal."];
-// Each stop pairs the threat shown in the film with the aftermath on the map.
+// The map shows the location. Save the encounter captions for the film.
 export const stops = {
   1: {
     name: "Flatirons",
     encounter: firstAttack.join(" "),
-    cleared: "The Titan has fallen. The trails below the Flatirons are safe again.",
   },
   2: {
     name: "Boulder",
     encounter: "Helioforge drains the power from Pearl Street.",
-    cleared: "The lights come back on along Pearl Street.",
   },
   3: {
     name: "Denver",
     encounter: "Krampus Prime powers his portal with Denver’s Christmas lights.",
-    cleared: "The Christmas lights twinkle again at Union Station.",
   },
   4: {
     name: "Ski Train",
     encounter: "The Phantom Express drags the ski train toward its portal.",
-    cleared: "The ski train makes it through Moffat Tunnel.",
   },
   5: {
     name: "Winter Park",
     encounter: "The Yeti stops the lifts. Skiers dangle above the portal.",
-    cleared: "The lifts start moving again. Everyone makes it down the mountain.",
   },
   6: {
     name: "Aspen",
     encounter: "The Maroon Sentinels tear the sky apart over Aspen.",
-    cleared: "The Maroon Bells stand alone in the lake’s reflection.",
   },
   7: {
     name: "Arkansas River",
     encounter: "Riftmaw sends the rapids rushing backward through Royal Gorge.",
-    cleared: "The Arkansas River runs downstream again.",
   },
   8: {
     name: "Sand Dunes",
     encounter: "The Sandwyrm whips a sandstorm out of its portal.",
-    cleared: "The storm dies down. The dunes stretch to the horizon.",
   },
   9: {
     name: "Denver Airport",
     encounter: "Blucifer guards the original portal. Defeat him to save Colorado.",
-    cleared: "Blucifer has fallen. The last portal is closed. Colorado is safe.",
   },
 } as const;
 

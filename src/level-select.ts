@@ -1,7 +1,7 @@
 import { campaign, collection, route, type Sector } from "./campaign";
 import { drawColorado, width, height, stopPoint, journey } from "./colorado-view";
 import { drawTitleSky, reducedMotion } from "./flatirons-view";
-import { drawClearedLocation, drawTakeover } from "./takeover-view";
+import { drawLandscape } from "./takeover-view";
 import { stops, victoryFilm, type Film } from "./cinematic";
 import { playCinematic } from "./cinematic-view";
 import type { Pilot } from "./types";
@@ -69,10 +69,9 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
             <h3></h3>
           </div>
           <canvas width="320" height="144" aria-hidden="true"></canvas>
-          <p class="story"></p>
           <div class="map-actions">
             <button class="primary" id="map-play"></button>
-            <button id="replay-scene">Replay<br>scene</button>
+            <button id="replay-scene" hidden>Replay<br>scene</button>
           </div>
         </section>
       </div>
@@ -105,22 +104,6 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
     return button;
   });
 
-  let frame = 0;
-  function previewScene(animate: boolean) {
-    cancelAnimationFrame(frame);
-    if (current <= cleared) {
-      drawClearedLocation(scene, current, light());
-      return;
-    }
-    const began = performance.now();
-    const step = (now: number) => {
-      const t = !animate || reducedMotion.matches ? 1 : Math.max(0, Math.min(1, (now - began) / 3400));
-      drawTakeover(scene, current, t, light());
-      if (t < 1) frame = requestAnimationFrame(step);
-    };
-    step(began);
-  }
-
   // The title sky tiles to the viewport. Only its layers need rebuilding on
   // rotation. The map, route and pilot scale together on the same pixel grid.
   const resize = new ResizeObserver(() => {
@@ -130,7 +113,7 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
   function draw() {
     if (reducedMotion.matches) marker.getAnimations().forEach(animation => animation.cancel());
     drawColorado(terrain, light(), cleared);
-    previewScene(false);
+    drawLandscape(scene, current, light());
   }
   const themeChange = new MutationObserver(draw);
   themeChange.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -166,7 +149,6 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
   }
 
   function screenScene(film: Film) {
-    if (film.kind === "preview") previewScene(false);
     if (film.kind === "closure") placePilot(film.level);
     if (film.kind === "opening") marker.hidden = true;
     playCinematic(dialog, pilot, film, skipped => {
@@ -185,7 +167,6 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
     resize.disconnect();
     themeChange.disconnect();
     reducedMotion.removeEventListener("change", draw);
-    cancelAnimationFrame(frame);
     dialog.onkeydown = dialog.oncancel = null;
     dialog.close();
     dialog.classList.remove("campaign-map");
@@ -214,7 +195,6 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
     };
     // Direct playtest jumps still go straight to gameplay.
     if (preview && !win) return startLevel();
-    cancelAnimationFrame(frame);
     playCinematic(dialog, pilot, { kind: "launch", level }, startLevel);
   }
   action.onclick = () => playable() ? launch() : select(target);
@@ -234,10 +214,10 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
     dialog.querySelector(".level-meta strong")!.textContent = locked(level) ? `Locked · Beat 0${progress.destination}`
       : level <= cleared ? "Portal closed" : win && level === target ? "Up next" : "Portal open";
     dialog.querySelector("h3")!.textContent = stops[level].name;
-    dialog.querySelector(".story")!.textContent = level <= cleared ? stops[level].cleared : stops[level].encounter;
+    replay.hidden = level > cleared;
     action.classList.toggle("primary", playable());
     action.textContent = !playable() ? `Back to 0${target}` : win ? "Next level" : level <= cleared ? "Replay level" : "Play level";
-    previewScene(animate);
+    drawLandscape(scene, level, light());
   }
 
   // Let the pilot follow the pointer freely, then snap to the nearest stop.
