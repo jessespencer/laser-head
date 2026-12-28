@@ -139,7 +139,7 @@ and upcoming tags. This reads through `HEAD` and publishes nothing.
 | Drag on the field | In flight, move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
 | P | Pause / resume. Open **Controls and tips** while paused for level help. |
 | Enter or Space | Play the selected open level on the map, continue to the next level or retry |
-| ESC | Quit to menu |
+| Esc | Pause. Press Esc again to quit to the menu. |
 
 ## Tests and benchmarks
 
