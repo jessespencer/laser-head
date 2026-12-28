@@ -1,6 +1,5 @@
-import { glow, rect, type Context } from "./denver-sky-view";
+import { glow, rect, disc, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
-import { disc } from "./locomotive-view";
 
 const ink = "#090d23", steel = "#52678c", ice = "#b7e8f9", snow = "#f4ffff";
 const plasma = "#51faff", blue = "#176cf3", ruby = "#ff344e", rust = "#78213e", gold = "#ffba4d";

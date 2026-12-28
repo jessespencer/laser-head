@@ -25,6 +25,31 @@ export function layer(w: number, h: number) {
   return canvas.getContext("2d")!;
 }
 
+// Cinematics use a denser backing store than the map previews. Read
+// the logical bounds before applying the scene’s own camera moves.
+export function sceneSize(c: Context) {
+  const scale = c.getTransform().a;
+  return { width: c.canvas.width / scale, height: c.canvas.height / scale, scale };
+}
+
+// Cache the stepped outlines shared by steam, wheels, lights and obstacles.
+const discs: Path2D[] = [];
+export function disc(c: Context, color: string, x: number, y: number, r: number) {
+  let path = discs[r];
+  if (!path) {
+    path = discs[r] = new Path2D();
+    for (let i = -r; i < r; i += 2) {
+      const half = Math.round(Math.sqrt(r * r - (i + 1) ** 2));
+      path.rect(-half, i, half * 2, 2);
+    }
+  }
+  c.save();
+  c.translate(Math.round(x), Math.round(y));
+  c.fillStyle = color;
+  c.fill(path);
+  c.restore();
+}
+
 export function rect(c: Context, color: string, x: number, y: number, w = 1, h = 1) {
   c.fillStyle = color;
   c.fillRect(round(x), round(y), w, h);

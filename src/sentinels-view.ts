@@ -88,7 +88,7 @@ function palette(red: boolean) {
   };
 }
 
-const red = palette(true), blue = palette(false);
+export const red = palette(true), blue = palette(false);
 const material = (u: Sentinel) => u.kind === "crimson" ? red : blue;
 
 function guardian(c: Context, b: Sentinels, u: Sentinel) {

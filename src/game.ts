@@ -4,6 +4,7 @@ import { accessoryShelf, collectAccessory, dialogPortrait } from "./dialog-portr
 import { SLALOM, WYRM_TICK } from "./dunes";
 import { drawDunesLandscape } from "./dunes-landscape-view";
 import { drawDuneField, drawWyrm, drawDunesHUD, drawStorm } from "./dunes-view";
+import { showMap } from "./level-select";
 import { drawIntro, stages } from "./intro-view";
 import { LAKE_DEADLINE, SENTINEL_TICK } from "./aspen";
 import { FINAL_WAVE } from "./aspen-waves";
@@ -372,7 +373,7 @@ function showPanel(record = false) {
   overlay.showModal();
 }
 
-function openIntermission(content: string, record = false) {
+function freezeGame() {
   release();
   input.bombRequested = false;
   pauseAudio(true);
@@ -381,7 +382,10 @@ function openIntermission(content: string, record = false) {
   input.fireRequested = false;
   clock.reset();
   benchLastFrame = 0;
-  overlay.classList.toggle("boarding", sim.waitingForNextLevel && sim.sector === 3);
+}
+
+function openIntermission(content: string, record = false) {
+  freezeGame();
   overlay.innerHTML = `<div class="run-panel">${content}</div>`;
   overlay.oncancel = (e) => {
     e.preventDefault();
@@ -479,30 +483,27 @@ function showNextLevel() {
   const hearts = Math.min(2, MAX_HEARTS - sim.state.lives);
   const repair = hearts === 0 ? "Full health" : hearts === 1 ? "+1 heart" : "+2 hearts";
   controls.hidden = true;
-  const next = (sim.sector + 1) as Sim["sector"];
-  const [destination, route] = stages[next];
-  openIntermission(`<h2>Level 0${sim.sector} cleared</h2>
-    <p class="reward">${collectAccessory(sim.sector, playtest)}</p>
-    ${statPair("Score", sim.state.score, "Health", repair)}
-    <div class="destination">
-      <span>Up next · Level 0${next}</span>
-      <h3>${destination}</h3>
-      <p>${route}</p>
-    </div>
-    <div class="level-actions">
-      <button id="next-level" class="primary" autofocus>Next level</button>
-      <button id="menu">Menu</button>
-    </div>`);
-  document.getElementById("next-level")!.onclick = () => {
-    startNextLevel(sim);
-    controls.hidden = false;
-    resumeGame();
-  };
+  freezeGame();
+  showMap({
+    pilot: sim.player,
+    preview: playtest,
+    win: {
+      level: sim.sector,
+      score: sim.state.score,
+      repair,
+      reward: collectAccessory(sim.sector, playtest),
+    },
+    play() {
+      startNextLevel(sim);
+      controls.hidden = false;
+      resumeGame();
+    },
+    menu: () => leave(),
+  });
 }
 
 function resumeGame() {
   overlay.close();
-  overlay.classList.remove("boarding");
   canvas.focus();
   sim.state.paused = false;
   clock.reset();
@@ -518,7 +519,6 @@ function cleanup() {
   overlay.close();
   overlay.replaceChildren();
   controls.hidden = true;
-  overlay.classList.remove("boarding");
   canvas.onpointerdown = canvas.onpointermove = canvas.onlostpointercapture = null;
   pauseAudio(true);
   cancelAnimationFrame(animId);
@@ -608,7 +608,7 @@ async function endGame() {
     : "";
   const reward = stageCleared ? collectAccessory(sim.sector, playtest) : "";
   const result = `<h2>${title}</h2>
-    ${reward ? `<p class="reward">${reward}</p>` : ""}
+    ${reward ? `<p class="reward">Blucifer falls. The last portal closes.<br>${reward}</p>` : ""}
     <div class="destination"><span>Final score</span><h3>${state.score.toLocaleString()}</h3></div>
     <div class="run-stats">${statPair("Kills", state.kills, "Best chain", state.maxCombo)}${stats}</div>`;
   const actions = `<div class="level-actions">
@@ -756,7 +756,7 @@ function loop(now: number) {
     jump.hidden = whistle.hidden = fire.hidden = !train || sim.train.detached || sim.stageCleared;
     jump.disabled = whistle.disabled = fire.disabled = sim.train.route < DEPART;
     if (train && sim.train.detached && pointer !== undefined && !input.target) releaseSteering();
-    if (train || sim.sector >= 5) controls.hidden = sim.stageCleared;
+    controls.hidden = sim.stageCleared;
     if (!sim.stageCleared || restored)
       scoreMusic(sim.sector === 6 ? 1 : sim.sector,
         !!sim.boss || !!sim.train.phase || sim.ski.stage === 4 || sim.aspen.twins?.phase === 3 || !!sim.river.boss || !!sim.airport.boss,

@@ -132,7 +132,7 @@ function downtown(p: Palette) {
 
 // Jeppesen's fabric canopy has two staggered rows of white peaks. Each
 // panel droops between masts but arches up over the glass at its foot.
-function terminal() {
+export function terminal() {
   const c = layer(344, 140);
   rect(c, ink, 10, 94, 324, 47);
   for (let x = 12; x < 330; x += 6) {

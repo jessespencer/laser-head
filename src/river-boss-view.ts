@@ -25,7 +25,7 @@ function streamer(c: Context, t: number, outer: boolean) {
   }
 }
 
-function leviathan(c: Context, b: Encounter, t: number) {
+export function leviathan(c: Context, b: Encounter, t: number) {
   const open = eyeOpen(b);
   const charge = Math.max(0, 1 - b.untilShot / LOCK_TICKS);
   const pulse = 1 + Math.sin(t / 7);
