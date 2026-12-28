@@ -1,10 +1,13 @@
+import { closureMs } from "./cinematic";
 import { fireworks } from "./denver-fireworks-view";
 import { disc, glow, rect, round, type Context } from "./denver-sky-view";
+import { reducedMotion } from "./flatirons-view";
 import { pixelSprite } from "./guardians-view";
+import { drawSkiTrain, skiTrainBounds } from "./locomotive-view";
 import { drawPortal } from "./portal-view";
 
 type Stage = { width: number; height: number; ground: number };
-const ink = "#090b25", ice = "#a5dafa", white = "#fffdec", gold = "#ffbc44", red = "#ea384a";
+const ink = "#090b25", ice = "#a5dafa", white = "#fffdec", gold = "#ffbc44";
 const progress = (t: number, start: number, end: number) => Math.max(0, Math.min(1, (t - start) / (end - start)));
 
 // The two rooftop arcs meet at the portal. Power runs back down the
@@ -108,47 +111,23 @@ export function unionLights(c: Context, t: number, { width: w, height: h }: Stag
   c.drawImage(star, x - radius, round(lift - radius), radius * 2, radius * 2);
 }
 
-const boiler = pixelSprite([
-  ".............................#######......",
-  "..############...............#YYYYY#......",
-  ".#bbbbbbbbbbbb#...............#bbb#.......",
-  ".##############......###......#iii#.......",
-  "..#rrrrrrrrrr#......#YYY#.....#bbb#.......",
-  "..#R########R#......#rrr#.....#YYY#...##..",
-  "..#R#YYY#YY#R#########################YY#.",
-  "..#R#wwY#wY#R#bbb#Y#bbbb#Y#bbbbb#Y#bb#ww#.",
-  "..#R#wwY#wY#R#iii#Y#iiii#Y#iiiii#Y#ii#YY#.",
-  "..#R#YYY#YY#R#bbb#Y#bbbb#Y#bbbbb#Y#bb###..",
-  "..#R########R#BBB#Y#BBBB#Y#BBBBB#Y#BB#....",
-  "..#rRRRYYRRRr#BBB#Y#BBBB#Y#BBBBB#Y#BB#....",
-  ".######################################...",
-  ".#YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY#...",
-  "#######################################...",
-  ".................................#rYrrr#..",
-  "..................................#rrYrr#.",
-  "..................................#######.",
-], { Y: gold, i: ice, w: white, b: "#3885aa", B: "#173859", r: "#a01240", R: red });
-
-function wheel(c: Context, x: number, r: number, angle: number) {
-  disc(c, ink, x, -r, r);
-  disc(c, gold, x, -r, r - 1);
-  disc(c, ink, x, -r, r - 3);
-  for (let i = 0; i < 6; i++) {
-    const a = angle + i * Math.PI / 3;
-    rect(c, ice, x + 0.4 * r * Math.cos(a) - 1, -r + 0.4 * r * Math.sin(a) - 1, 2, 2);
-  }
-  disc(c, red, x, -r, 3);
-}
-
-// The last coach draws the mouth of the tunnel shut. Distance, exhaust
-// and wheel rotation share a single clock so their speeds stay in sync.
+// The rear coach pulls the portal shut as it clears the opening.
 export function freedomTrain(c: Context, t: number, { width: w, ground }: Stage) {
+  const { nose, tail } = skiTrainBounds;
+  const length = nose + tail;
+  if (reducedMotion.matches) {
+    // Hold the whole train on the trestle after the portal has closed.
+    const scale = Math.min((w - 24) / length, ground / 145);
+    c.translate(round((w + (tail - nose) * scale) / 2), ground);
+    c.scale(scale, scale);
+    drawSkiTrain(c);
+    return;
+  }
   if (t >= 0.88) return;
   const r = Math.min(w * 0.22, ground * 0.41);
-  const scale = Math.min(w / 220, ground / 110);
   const x = round(Math.max(r * 1.3, w * 0.22)), y = round(ground - r * 0.84);
-  const coaches = Math.ceil((w - x) / (80 * scale));
-  const length = 84 + 70 * coaches;
+  // Let the train fill the track, keeping a close view on narrow screens.
+  const scale = Math.min(ground / 145, Math.max(0.52, (w - x) / (length + 48)));
   const travel = length + (w - x) / scale;
   const distance = travel * progress(t, 0.05, 0.85);
   const pull = progress((distance - length) / travel, -0.15, 0.08);
@@ -175,37 +154,9 @@ export function freedomTrain(c: Context, t: number, { width: w, ground }: Stage)
   c.beginPath();
   c.rect(x, 0, w, ground);
   c.clip();
-  c.translate(round(x + (distance - 84) * scale), ground);
+  c.translate(round(x + (distance - nose) * scale), ground);
   c.scale(scale, scale);
-  for (let i = 0; i < 16; i++) {
-    const age = (i / 16 + distance / 104) % 1;
-    const radius = round(4 + age * 11);
-    const px = 64 - age * 104, py = -48 - age * 40 + Math.sin(i) * 4;
-    c.globalAlpha = 1 - age;
-    disc(c, ice, px, py, radius);
-    disc(c, white, px, py - 3, radius);
-  }
-  c.globalAlpha = 1;
-  for (let i = 1; i <= coaches; i++) {
-    const px = -i * 70;
-    rect(c, ink, px, -36, 66, 27);
-    rect(c, "#234573", px + 2, -35, 62, 3);
-    rect(c, red, px + 2, -30, 62, 19);
-    for (let j = 4; j < 60; j += 10) {
-      rect(c, ink, px + j, -29, 9, 12);
-      rect(c, gold, px + j + 1, -28, 7, 10);
-      rect(c, white, px + j + 1, -28, 7, 6);
-    }
-    rect(c, gold, px + 2, -15, 62, 2);
-    rect(c, ink, px + 3, -12, 68, 4);
-    for (const offset of [10, 55]) wheel(c, px + offset, 6, distance / 6);
-  }
-  c.drawImage(boiler, 0, -44, 84, 36);
-  glow(c, gold, 78, -29, 22);
-  const angle = distance / 9;
-  for (const axle of [12, 32, 52]) wheel(c, axle, 9, angle);
-  wheel(c, 70, 6, distance / 6);
-  rect(c, ice, 10 + 4 * Math.cos(angle), -11 + 4 * Math.sin(angle), 44, 3);
+  drawSkiTrain(c, distance, t * closureMs * 60 / 1000);
 }
 
 // The giant snowball packs the rift with ice before shattering into powder.

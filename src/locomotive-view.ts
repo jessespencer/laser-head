@@ -270,13 +270,15 @@ function cannon(c: Context, cooldown: number) {
   c.restore();
 }
 
-// The map shows the train on level track, just after leaving Union Station.
-export function drawTrainPreview(c: Context) {
+// On straight track the nose and rear coach sit on either side of the cab.
+// The map holds this pose while the victory scene rolls the wheels.
+export const skiTrainBounds = { nose: 139, tail: 279 };
+export function drawSkiTrain(c: Context, distance = 0, cheerFrame?: number) {
   rect(c, ink, -240, -22, 210, 6);
   for (let i = 2; i >= 0; i--) {
     c.save();
     c.translate(-80 * (i + 1), 0);
-    coachBody(c, i, 3, 0);
+    coachBody(c, i, 3, distance, cheerFrame);
     c.restore();
   }
   streamliner(c);
