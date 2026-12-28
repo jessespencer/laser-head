@@ -191,13 +191,13 @@ function reflect(c: Context, shore: number, top: number) {
     rect(c, "#b5bcfc2e", rand() * w, shore + rand() * water, 1 + round(rand() * 12));
 }
 
-export function bells(w: number, h: number) {
+export function bells(w: number, h: number, framing = 1) {
   const shore = round(h * 0.81);
   const pan = round(w * 0.19), sweep = round(w * 0.32);
   const peaks = layer(w + 2 * pan, h), hills = layer(w + 2 * sweep, h);
   const rand = mulberry32(917);
   // Leave space for the boss bar. Keep both summits in the gap on phones.
-  const top = round(Math.max(h * 0.24, shore - w * 0.84));
+  const top = round(shore - Math.min(shore - h * 0.24, w * 0.84) * framing);
   const scale = (shore - top) / 180;
   const wash = peaks.createLinearGradient(0, top - 50, 0, top + 85 * scale);
   wash.addColorStop(0, "#c13e7800");
@@ -210,7 +210,7 @@ export function bells(w: number, h: number) {
     rect(peaks, "#ffd1b424", x, y, round(rand() * 48 + 8), 1);
     rect(peaks, "#ff93a326", x - 8, y - 2, round(rand() * 73), 2);
   }
-  massif(peaks, peaks.canvas.width, shore, scale, Math.min(scale, w / 284));
+  massif(peaks, peaks.canvas.width, shore, scale, Math.min(scale, w * framing / 284));
   valley(hills, w, shore, sweep, top);
   rect(hills, "#9388ab", 0, shore - 1, hills.canvas.width);
   rect(peaks, "#202344", 0, shore, peaks.canvas.width, h - shore);
