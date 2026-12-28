@@ -1,5 +1,7 @@
 import { BOSS_ARRIVAL_TICK } from "./boss";
 import { drawEruption } from "./eruption-view";
+import { easeBetween } from "./motion";
+import { drawPortal } from "./portal-view";
 import { fxRandom } from "./rng";
 
 export const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -899,6 +901,19 @@ export function drawFlatirons(
   c.globalAlpha = 1;
   const blastX = Math.min(left + span * 0.61, width * 0.58);
   const blastWidth = Math.min(width * 1.16, height * (reducedMotion.matches ? 0.54 : 0.95));
+  // As the Titan falls away, reveal the portal behind the sandstone.
+  // Pull its rim down into the source of the existing eruption.
+  if (!reducedMotion.matches && defeat > 0 && blast < 0.22) {
+    const fall = easeBetween(blast, 0, 0.22);
+    const scale = blastWidth / 256;
+    c.save();
+    c.globalAlpha = easeBetween(defeat, 0, 0.25);
+    const center = Math.max(0.29 * height, base - blastWidth * 0.34);
+    c.translate(blastX, center + (base - center) * fall * 0.65);
+    c.scale(scale, scale * (1 - 0.6 * fall));
+    drawPortal(c, 0, 0, 55 * (1 - fall), defeat * 0.72 + fall, true);
+    c.restore();
+  }
   if (blast > 0) drawEruption(c, blastX, base, blastWidth, blast, reducedMotion.matches);
   const extension = Math.round((approachWidth * span) / W);
   const speeds = [0.18, 0.36, 0.66, 1.12];

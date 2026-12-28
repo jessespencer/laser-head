@@ -15,7 +15,9 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 
 ## Features
 
-- **Choose a starting level** — open the level dropdown on the title screen, choose Flatirons, Boulder, Denver, Ski Train, Winter Park, Aspen, Arkansas River, Sand Dunes or Denver Airport, then press **Start game**. In the dropdown, use ↑ and ↓ to browse, Enter to select or Esc to cancel. **Retry** keeps your selection.
+- **Opening story** — the first time you select **Start Quest** with no levels cleared, watch Blucifer unleash his armies of evil through a portal at Denver Airport. The 41-second opening pairs short captions with an original orchestral score. It ends on **Beat the bosses. Seal the sky.** and pulls back to the Colorado map. Use **Music** or **N** to turn it on or off. Choose **Story** on the title screen to watch it again with your selected pilot. Use **Pause** or **P** to hold a scene and **Skip to map** or **Esc** to skip it. Reduced motion shows stills with captions.
+- **Colorado map** — each of the nine bosses holds a portal open. Defeating the boss closes it automatically. The map sits against the title screen’s stars and pines, with a preview of each stop. It tracks closed portals and shows each cleared landscape. Cinematics and gameplay fill the browser window. Each boss has a different ending. The Flatirons eruption closes the first portal and Blucifer’s portal vanishes at sunrise. Between those fights, a short full-screen scene shows the local portal closing before the next boss appears. The camera pulls back to the map and your pilot flies to the next stop. Tap a stop, drag your pilot or use the arrow keys or WASD to scout the route. **Replay scene** shows that stop’s attack in full, even at locked destinations. **Play level** starts the selected fight. At the Flatirons, it plays the Titan’s introduction first. Use **Skip to level** or **Esc** to jump into the fight. **Retry** goes straight to gameplay.
+- **Unlock the route** — beat Flatirons to open Boulder, then clear each level in order. After your first win at the Flatirons, **Start Quest** changes to **Continue Quest** and opens the map at the next stop. Once you clear all nine levels, **Replay Quest** opens the map with every stop unlocked. You can preview locked stops. The map returns between fights. Choose **Next level** to keep your run going, or return to the title screen to start a fresh run at any open stop. This browser remembers wins through your accessory collection. Earlier wins count once you clear any gaps in the route. **Retry** keeps the starting level of your run.
 - **Pixel portraits** — keep the default head or select **Use my face**. Choose a photo or select **Use camera** on HTTPS or localhost. In the mirrored preview, fill the oval with your head, align your eyes with the side marks and look toward the pixel eyes on the right. Select **Take photo**. The camera turns off while you review the shot. Select **Retake** or **Use photo**. Your browser isolates hair and face locally. Frame your head with the photo, zoom, chin line and roundness controls. Drag each target onto an eye, or tap a target and then its destination. Tab to a target and use the arrow keys for pixel adjustments. The 44×44 preview shows where the lasers will fire on the title screen and in flight. If detection fails, retry or crop manually. After lock-in, **Edit eyes** reopens the exact crop in this tab. **Clear photo** removes the saved face and eye positions. Reloading the page also forgets the face.
 - **Pilot accessories** — clear each level to collect a piece of pixel gear. Pause and open **Accessories** to see your pilot wearing each one. This browser remembers your collection across runs. Set a new personal best and black pixel shades drop onto your pilot.
 - **Score portraits** — this browser saves a thumbnail with local scores, even when you skip initials. Choose **Hi score → Clear portraits** to remove all leaderboard photos without losing names or scores. You can also do this when clearing the current photo.
@@ -54,7 +56,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 - TypeScript + Vite
 - HTML5 Canvas for rendering
 - MediaPipe Tasks Vision and Selfie Multiclass for on-device head extraction. The first photo downloads the [16 MB model](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) from Google. See the [model comparison](docs/segmentation-audit.md) and [Apache 2.0 license](public/apache-2.0.txt).
-- Laser Circuit pixel font bundled locally, Web Audio synthesis, GitHub Pages hosting
+- Laser Circuit pixel font bundled locally, Web Audio synthesis and a locally hosted MP3 opening score, GitHub Pages hosting
 
 ## Setup
 
@@ -101,7 +103,7 @@ Run `git fetch --tags` before building locally to include recent releases.
 | M / N | Toggle sound effects / music |
 | Drag on the field | In flight, move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
 | P | Pause / resume. Open **Controls and tips** while paused for level help. |
-| Enter or Space | Confirm Next level or Retry level |
+| Enter or Space | Play the selected open level on the map, continue to the next level or retry |
 | ESC | Quit to menu |
 
 ## Tests and benchmarks
@@ -116,7 +118,7 @@ run replays exactly.
 - `pnpm bench [seed]` flies nine seeded scenes headless and prints the cost of a
   simulation tick, peak entity counts, and a digest of the run. A change that
   is meant to be behaviour-neutral should leave the digests unchanged.
-- On the dev server, `?playtest` preselects Denver and skips score submission. Use **1–6** for landmarks, **K** for Krampus, **L** for the fireworks and train departure, **0** for the campaign or **P** for the pause menu. Each jump resets the run.
+- On the dev server, `?playtest` opens all stops on the map and preselects Denver. Playtests skip score submission and leave your unlocks alone. Use **1–6** for landmarks, **K** for Krampus, **L** for the fireworks and train departure, **0** for the campaign or **P** for the pause menu. Each jump resets the run.
 - `?playtest=aspen` preselects Aspen and skips score submission on the dev server. Press **1–3** for downtown, the gondola approach or Maroon Creek, **4** for the hunter wave, **5** for the descent and final wave at Maroon Bells, **6** for the twins, **7** for the core or **8** for the finale. The same checkpoints are available from Pause.
 - `?playtest=ski` preselects Winter Park. Use **G** for green, **R** for blue, **I** for black, **J** for the terrain park and **Y** for the Yeti on the dev server. You can also jump to each run from the pause menu.
 - `?playtest=river` preselects Arkansas River. Jump to the put-in with **7**, Browns Canyon with **8**, Troutzilla with **9**, the falls with **H**, Royal Gorge with **O** or Riftmaw with **Q**. The pause menu offers the same checkpoints.

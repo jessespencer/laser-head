@@ -109,7 +109,7 @@ function forest(near: boolean, resort: boolean) {
   return c.canvas;
 }
 let sheets: ReturnType<typeof landscape> | undefined;
-function landscape(light: boolean) {
+export function landscape(light: boolean) {
   return { light, sky: alpineSky(false, light), dawn: alpineSky(true, light), peaks: range(false),
     crags: range(true), woods: forest(false, false), cabins: forest(true, false), park: forest(true, true) };
 }

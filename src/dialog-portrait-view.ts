@@ -1,3 +1,4 @@
+import { collection, recordWin } from "./campaign";
 import { spriteSize } from "./avatar-view";
 import { reducedMotion } from "./flatirons-view";
 import { getEyePositions } from "./player";
@@ -107,24 +108,8 @@ const gear = {
   ] },
 } satisfies Record<Sector, { name: string; pixels: string[] }>;
 
-const storageKey = "laserhead.accessories";
-let collected = 0;
-
-function collection() {
-  try {
-    collected |= Number(localStorage.getItem(storageKey)) & ((1 << Object.keys(gear).length) - 1);
-  } catch { /* Keep session progress when storage is blocked. */ }
-  return collected;
-}
-
 export function collectAccessory(level: Sector, preview: boolean) {
-  const bit = 1 << (level - 1);
-  if (preview || (collection() & bit)) return gear[level].name;
-  collected |= bit;
-  try {
-    localStorage.setItem(storageKey, String(collected));
-  } catch { /* The session still has the unlock. */ }
-  return `Unlocked · ${gear[level].name}`;
+  return recordWin(level, preview) ? `Unlocked · ${gear[level].name}` : gear[level].name;
 }
 
 export function accessoryShelf(player: Player) {

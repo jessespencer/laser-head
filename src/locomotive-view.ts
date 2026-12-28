@@ -2,7 +2,7 @@ import { CANVAS_W as W } from "./types";
 import { platformOffset, boarding } from "./train-landscape-view";
 import { drawPlayer } from "./player-view";
 import { drawHeadBurst } from "./explosion-view";
-import { rect, glow, layer, type Context } from "./denver-sky-view";
+import { disc, rect, glow, layer, type Context } from "./denver-sky-view";
 import { reducedMotion } from "./flatirons-view";
 import { scale, track, carriage, phantom, phantomFan, phantomCharging, exposed, railDistance, gapWidth, clamp, DEPART, type Train } from "./train";
 import type { Sim } from "./sim";
@@ -10,23 +10,6 @@ import type { Sim } from "./sim";
 const ink = "#090d23", gold = "#ffba4d", sun = "#fff3ac", red = "#e74043", rust = "#78213e";
 const steel = "#52678c", ice = "#b7e8f9", teal = "#208b99";
 
-// Cache the stepped outlines shared by steam, wheels, lights and obstacles.
-const discs: Path2D[] = [];
-export function disc(c: Context, color: string, x: number, y: number, r: number) {
-  let path = discs[r];
-  if (!path) {
-    path = discs[r] = new Path2D();
-    for (let i = -r; i < r; i += 2) {
-      const half = Math.round(Math.sqrt(r * r - (i + 1) ** 2));
-      path.rect(-half, i, half * 2, 2);
-    }
-  }
-  c.save();
-  c.translate(Math.round(x), Math.round(y));
-  c.fillStyle = color;
-  c.fill(path);
-  c.restore();
-}
 // Eight identical spokes repeat every eighth turn. Keep the pixel positions
 // for each wheel style on one small sheet instead of repainting ten wheels.
 const wheelSheets = new Map<string, HTMLCanvasElement>();
@@ -120,7 +103,7 @@ function car(c: Context, t: Train, i: number, f: number, burstAge?: number) {
   c.restore();
 }
 
-function phantomEngine(c: Context, t: Train, f: number) {
+export function phantomEngine(c: Context, t: Pick<Train, "distance">, f: number) {
   const paint = "#30243f", trim = "#ff5535";
   phantomSmoke(c, f);
   rect(c, ink, -39, -55, 60, 45);

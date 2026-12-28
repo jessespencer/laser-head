@@ -10,6 +10,7 @@ import { drawAirportTerminal } from "./airport-terminal-view";
 import { BEAM_RADIUS, DUEL, EJECT, hoof, horseEye, MUSTANG_HP, type Mustang } from "./blucifer";
 import { drawBlucifer } from "./blucifer-view";
 import { drawPlayer } from "./player-view";
+import { drawPortal } from "./portal-view";
 import { glow, rect, type Context } from "./denver-sky-view";
 import { spriteFor } from "./enemies-view";
 import { reducedMotion } from "./flatirons-view";
@@ -231,12 +232,50 @@ export function drawAirportBackground(c: Context, sim: Sim) {
   }
 }
 
+// Reverse the opening shot. The original portal winds back into the
+// statue’s eye, extinguishing just as the runway lights give way to dawn.
+function lastPortal(c: Context, eye: { x: number; y: number }, finish: number) {
+  const pull = easeBetween(finish, 24, 92);
+  const size = Math.min(W * 0.19, H * 0.22);
+  const x = W * 0.32, y = H * 0.32;
+  const scale = size / 56;
+  const arc = (f: number) => ({
+    x: x + (eye.x - x) * f,
+    y: y + (eye.y - y) * f - size * 0.88 * Math.sin(f * Math.PI),
+  });
+  c.save();
+  c.globalAlpha = easeBetween(finish, 0, 10) * (1 - easeBetween(finish, 93, 106));
+  // Successive coils travel along the same arc as the collapsing center.
+  for (let i = 0; i < 100; i++) {
+    const f = pull + (1 - pull) * i / 100;
+    const p = arc(f);
+    const wave = size * 0.32 * Math.sin(f * Math.PI) * Math.sin(18 * f - finish * 0.19);
+    for (const side of [-1, 1]) {
+      const d = scale * (1.6 + (1 - f) * 2.5);
+      rect(c, side > 0 ? "#ff385f" : "#fe9ffa", p.x, p.y + side * wave, d + 2, d);
+      rect(c, "#fffbd3", p.x, p.y + side * wave, d + 1);
+    }
+  }
+  const center = arc(pull);
+  c.save();
+  c.translate(center.x, center.y);
+  c.scale(scale * (1 - pull * 0.45), scale);
+  drawPortal(c, 0, 0, 56 * (1 - pull), -finish / 122 - pull * 0.8, true);
+  c.restore();
+  const flare = Math.max(0, 1 - Math.abs(finish - 92) / 14);
+  glow(c, "#ff1939", eye.x, eye.y, size * (0.22 + flare * 0.6));
+  glow(c, "#fff7d3", eye.x, eye.y, size * (0.08 + flare * 0.31));
+  c.restore();
+}
+
 function drawMustang(c: Context, b: Mustang, finish: number) {
   const pose = b.pose;
   if (finish) {
     const scale = pose.scale * (1 - 0.48 * clamp(finish / 106));
-    drawBlucifer(c, { ...pose, scale, phase: 1, run: 0, sleeping: finish < 379 || finish > 399,
-      charge: 0, tick: 0 });
+    const statue = { ...pose, scale, phase: 1 as const, run: 0, sleeping: finish < 379 || finish > 399,
+      charge: 0, tick: 0 };
+    drawBlucifer(c, statue);
+    if (finish < 106 && !reducedMotion.matches) lastPortal(c, horseEye(statue), finish);
     if (!reducedMotion.matches) {
       c.globalAlpha = Math.sin(Math.PI * clamp(finish / 122)) * 0.48;
       rect(c, "#70ddff", 0, 0, W, H);

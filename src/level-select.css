@@ -1,108 +1,580 @@
 :root {
-  --sun: #ffe083;
-  --stone: #ff836b;
-  --ridge: #a276cc;
-  --pine: #41dabd;
-  --glass: #6ad8ff;
+  --flag-blue: #224799;
+  --flag-red: #eb3443;
+  --road-ink: #16132f;
+  --road-type: #fffdf2;
+  --road-muted: #302950;
+  --road-rim: #ede0ff;
 }
-:root[data-theme="light"] {
-  --sun: #b54c00;
-  --stone: #dd5548;
-  --ridge: #684591;
-  --pine: #006559;
-  --glass: #07779c;
+
+#intermission.campaign-map {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  overflow: clip;
 }
-.level-preview {
+.campaign-map .backdrop {
+  z-index: 0;
+}
+.atlas {
+  --inset: clamp(12px, 2vw, 36px);
+  --top: max(var(--inset), env(safe-area-inset-top));
+  --right: max(var(--inset), env(safe-area-inset-right));
+  --bottom: max(var(--inset), env(safe-area-inset-bottom));
+  --left: max(var(--inset), env(safe-area-inset-left));
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+}
+.atlas header {
+  position: absolute;
+  inset: var(--top) var(--right) auto var(--left);
+  width: auto;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  justify-content: space-between;
+}
+#intermission .atlas button {
+  margin: 0;
+  font-size: clamp(11px, 1.2vw, 15px);
+}
+.atlas #menu {
+  justify-self: start;
+  padding-inline: clamp(10px, 1.5vw, 26px);
+  box-shadow: 0 0 0 3px var(--ink), 0 5px 0 3px var(--shadow);
+}
+.atlas h2 {
   display: flex;
   align-items: center;
-  width: 100%;
-  gap: 0.7em;
-  font: clamp(12px, 0.78em, 18px)/1.25 Circuit, monospace;
-  text-transform: uppercase;
+  gap: .55em;
+  margin: 0;
+  color: var(--gold);
+  font-size: clamp(24px, 3.1vw, 48px);
+  text-shadow: 0 4px var(--gold-edge);
+  filter: drop-shadow(3px 0 var(--ink)) drop-shadow(-3px 0 var(--ink)) drop-shadow(0 3px var(--ink)) drop-shadow(0 -3px var(--ink));
 }
-.level-number {
-  display: block;
-  margin-bottom: 3px;
-  font-size: max(10px, 0.68em);
-}
-.landmark,
-.chevron {
-  flex: none;
+.atlas h2 svg {
+  width: 1.45em;
   shape-rendering: crispEdges;
 }
-.landmark {
-  width: 4em;
-  padding: 3px;
+.atlas .progress {
+  justify-self: end;
+  font: clamp(10px, 1vw, 14px) Circuit, monospace;
+  text-transform: uppercase;
+  color: var(--road-type);
+  background: var(--road-ink);
+  padding: 10px 12px;
+  box-shadow: 0 3px 0 var(--shadow);
+}
+.atlas .progress div {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.atlas .progress i {
+  height: 6px;
+  flex: 1;
+  min-width: 7px;
+  background: var(--road-muted);
+  border: 1px solid var(--road-rim);
+}
+.atlas .progress .lit {
+  background: var(--aqua);
+  border-color: var(--aqua-light);
+}
+.atlas-layout {
+  width: min(100%, max(920px, 164dvh), 1640px);
+  height: 100%;
+  margin: 0 auto;
+  padding: max(calc(var(--top) + 78px), 13.5dvh) max(var(--right), min(6vw, 116px))
+    max(calc(var(--bottom) + 74px), 14dvh) max(var(--left), min(6vw, 116px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 436px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(24px, 3.25vw, 64px);
+}
+.atlas:has(.win-strip) .atlas-layout {
+  padding-bottom: max(calc(var(--bottom) + 104px), 14dvh);
+}
+.map-field {
+  display: grid;
+  place-items: center end;
+  grid-template: 100% / 100%;
+  container-type: size;
+  z-index: 0;
+}
+.terrain {
+  position: relative;
+  width: min(100cqw, 144cqh);
+  aspect-ratio: 336 / 232;
+  container-type: inline-size;
+  box-shadow: 0 0 0 4px var(--ink), 0 0 0 7px var(--edge), 0 0 0 11px var(--ink), 0 10px 0 11px var(--shadow);
+}
+.terrain canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#intermission .stop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  width: max(44px, 6.7cqw);
+  height: max(44px, 6.7cqw);
+  font-size: clamp(13px, 2.2cqw, 22px);
+  color: var(--road-type);
+  touch-action: manipulation;
+}
+.pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--road-muted);
+  border: 2px solid var(--road-rim);
+  box-shadow: 0 0 0 3px var(--road-ink), 0 4px 0 2px var(--road-ink);
+  width: clamp(24px, 4.8cqw, 62px);
+  aspect-ratio: 1;
+  border-radius: 40%;
+  transition: transform 150ms;
+}
+.pin svg {
+  position: absolute;
+  width: 66%;
+  padding: 2px;
+  bottom: -17%;
+  right: -36%;
+  background: var(--road-ink);
+  fill: var(--road-type);
+  shape-rendering: crispEdges;
+}
+.cleared .pin {
+  color: var(--ink);
+  background: var(--aqua);
+  border-color: var(--aqua-light);
+}
+.cleared svg {
+  fill: var(--aqua);
+}
+.ready .pin,
+.stop[aria-pressed=true] .pin {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--beam);
+}
+.stop .place {
+  position: absolute;
+  top: calc(50% + clamp(19px, 3.6cqw, 46px));
+  padding: .35em .5em;
+  white-space: nowrap;
+  background: var(--road-ink);
+  color: var(--road-type);
+  font-size: clamp(10px, 1.45cqw, 14px);
+  line-height: 1.1;
+}
+.stop[aria-pressed=true] .place {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--road-ink);
+}
+.stop:hover .pin {
+  transform: translateY(-3px);
+  border-color: var(--beam);
+}
+.stop:active .pin {
+  transform: translateY(2px);
+}
+#intermission .atlas button:focus-visible {
+  outline: 3px solid var(--beam);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px var(--road-ink);
+}
+#intermission .stop:focus-visible {
+  outline-offset: 0;
+  outline-color: var(--road-ink);
+  box-shadow: 0 0 0 6px var(--beam);
+}
+.marker {
+  position: absolute;
+  z-index: 1;
+  width: clamp(32px, 7.8cqw, 104px);
+  transform: translate(-50%, -128%);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.marker.on-train:not(:active) {
+  transform: translate(-110%, -85%);
+}
+.marker:active {
+  cursor: grabbing;
+}
+.marker:active img {
+  animation: none;
+}
+.marker img {
+  pointer-events: none;
+  width: 100%;
+  display: block;
+  filter: drop-shadow(0 2px var(--road-ink));
+  animation: hover-head 1.4s ease-in-out infinite alternate;
+}
+@keyframes hover-head {
+  to { transform: translateY(-6%); }
+}
+.briefing {
+  align-self: center;
+  position: relative;
+  display: grid;
   background: var(--surface);
-  border: 2px solid var(--ink);
+  border: 3px solid var(--edge);
+  box-shadow: 0 0 0 4px var(--ink), 0 8px 0 4px var(--shadow);
+  text-align: left;
+  padding: clamp(12px, 1.1vw, 18px);
+  gap: clamp(10px, 1vw, 14px);
 }
-.chevron {
-  margin-left: auto;
-  width: 1em;
-  min-width: 12px;
+.level-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: clamp(10px, .86vw, 13px)/1.4 Circuit, monospace;
+  color: var(--accent);
+  text-transform: uppercase;
 }
-@media (min-width: 481px) and (max-width: 740px) and (max-height: 570px) {
-  .level-preview {
-    font-size: 11px;
+.level-meta strong {
+  font-weight: normal;
+  color: var(--muted);
+}
+.briefing h3 {
+  font: clamp(17px, 1.6vw, 24px)/1.2 Circuit, monospace;
+  margin: 8px 0 0;
+  text-transform: uppercase;
+}
+.briefing canvas {
+  width: 100%;
+  display: block;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+#intermission .briefing p {
+  margin: 0;
+  text-wrap: pretty;
+  font: 500 clamp(15px, 1.16vw, 18px)/1.45 system-ui, sans-serif;
+}
+.story {
+  min-height: 3lh;
+}
+.map-actions {
+  display: flex;
+  gap: 12px;
+}
+#intermission #map-play {
+  flex: 1;
+  font-size: clamp(13px, 1.14vw, 18px);
+  padding: 12px 6px 16px;
+  border-width: 3px;
+}
+#intermission #replay-scene {
+  font-size: 11px;
+  padding-inline: 10px;
+}
+.atlas footer,
+.win-strip {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--inset));
+  bottom: var(--bottom);
+  z-index: 1;
+  box-shadow: 0 0 0 3px var(--ink), 0 3px 0 3px var(--shadow);
+}
+.win-strip {
+  background: var(--surface);
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  align-items: center;
+  gap: 4px 16px;
+  font: 600 15px/1.3 system-ui, sans-serif;
+}
+.win-strip span:first-of-type {
+  grid-area: 2 / 1;
+}
+.win-strip b {
+  color: var(--accent);
+  text-transform: uppercase;
+  font: 13px Circuit, monospace;
+}
+.atlas footer {
+  gap: 14px;
+  padding: 8px 12px;
+}
+@media (pointer: fine) {
+  #intermission .atlas .keys {
+    display: flex;
   }
-  .level-preview .landmark {
+}
+#intermission .atlas:has(.win-strip) footer {
+  display: none;
+}
+@container (max-width: 550px) {
+  .stop .place {
     display: none;
   }
 }
-.levels[aria-expanded="true"] .chevron {
-  transform: rotate(180deg);
+@media (max-width: 1220px) {
+  .atlas footer span:last-of-type {
+    display: none;
+  }
+  .win-strip {
+    padding: 8px;
+    gap: 4px 10px;
+    font-size: 13px;
+  }
+  .win-strip b {
+    font-size: 11px;
+  }
 }
-#level-menu {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  padding: 4px;
-  border: 4px solid var(--ink);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: inset 0 0 0 2px var(--edge), 0 6px var(--shadow);
-  overscroll-behavior: contain;
-  font: 14px/1.25 Circuit, monospace;
-  text-transform: uppercase;
+@media (max-width: 900px), (max-height: 580px) {
+  .atlas {
+    --inset: 14px;
+  }
+  .atlas .progress {
+    font-size: 9px;
+    padding: 8px;
+  }
+  .atlas .progress span {
+    display: none;
+  }
+  .atlas .progress div {
+    gap: 2px;
+  }
+  .atlas .progress i {
+    min-width: 5px;
+    height: 5px;
+  }
+  .atlas h2 {
+    font-size: clamp(15px, 4vw, 22px);
+    justify-self: center;
+  }
+  .atlas header {
+    gap: 4px;
+    grid-template-columns: auto 1fr auto;
+  }
+  .atlas footer {
+    font-size: 12px;
+  }
 }
-#level-menu [role="option"] {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 6px 10px;
-  cursor: pointer;
+@media (max-width: 370px) {
+  .atlas .progress {
+    font-size: 8px;
+    padding-inline: 6px;
+  }
+  .atlas h2 svg {
+    display: none;
+  }
 }
-#level-menu .landmark {
-  width: 60px;
-  border: 0;
+
+@media (max-width: 1100px), (max-height: 740px) {
+  .atlas-layout {
+    padding: calc(var(--top) + 70px) max(var(--right), 3vw) calc(var(--bottom) + 68px) max(var(--left), 3vw);
+    gap: 24px;
+  }
+  .terrain {
+    box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--edge), 0 0 0 7px var(--ink), 0 6px 0 7px var(--shadow);
+  }
 }
-#level-menu [aria-selected="true"] {
-  color: var(--accent);
+
+/* Short windows keep the play and replay buttons alongside the map. */
+@media (max-height: 680px), (max-width: 900px) {
+  .briefing {
+    padding: 10px;
+    gap: 8px;
+  }
+  .briefing h3 {
+    margin-top: 4px;
+  }
+  #intermission .briefing .story {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  #intermission #map-play, #intermission #replay-scene {
+    padding-block: 5px 9px;
+  }
 }
-#level-menu [data-active] {
-  background: var(--hover);
+@media (max-height: 680px) {
+  .briefing canvas {
+    max-height: clamp(72px, 42dvh - 140px, 152px);
+    object-fit: contain;
+    background: var(--ink);
+  }
+  #intermission .atlas .keys, .atlas .touch {
+    display: none;
+  }
 }
-#level-menu [data-active] {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+@media (max-height: 499px), (max-width: 800px) {
+  .atlas-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 33vw + 56px, 290px);
+  }
 }
-#level-menu [role="option"]:active {
-  background: var(--violet);
-  color: var(--ink);
+@media (max-height: 499px) {
+  .atlas {
+    --inset: 10px;
+  }
+  .atlas-layout {
+    padding: calc(var(--top) + 60px) max(var(--right), 16px) 0 max(var(--left), 16px);
+    gap: 18px;
+  }
+  .briefing {
+    gap: 6px;
+    padding: 8px;
+  }
+  .briefing h3 {
+    font-size: 15px;
+  }
+  #intermission #replay-scene {
+    font-size: 10px;
+    padding-inline: 6px;
+  }
 }
-#level-menu .check {
-  flex: none;
-  width: 14px;
-  margin-left: auto;
-  shape-rendering: crispEdges;
+
+@media (max-height: 350px) {
+  .briefing canvas {
+    max-height: 48px;
+  }
+  #intermission #map-play {
+    font-size: 11px;
+  }
 }
-#level-menu [aria-selected="false"] .check {
-  visibility: hidden;
+
+/* Stack a compact briefing at the foot of portrait displays. */
+@media (max-aspect-ratio: 6/5) {
+  .atlas-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: calc(var(--top) + 68px) max(var(--right), 5vw) calc(var(--bottom) + 63px) max(var(--left), 5vw);
+    gap: max(28px, 3.2dvh);
+  }
+  .map-field {
+    justify-items: center;
+  }
+  .briefing {
+    width: min(100%, 880px);
+    justify-self: center;
+    grid-template-columns: 38% 1fr;
+    gap: 8px 16px;
+  }
+  .briefing canvas {
+    grid-area: 1 / 1 / 4;
+    align-self: center;
+  }
+  .win-strip {
+    width: min(100%, 880px);
+  }
 }
-@media (max-height: 820px) {
-  #level-menu [role="option"] {
+@media (max-width: 580px) and (max-aspect-ratio: 6/5) {
+  .briefing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .briefing canvas {
+    grid-area: auto;
+    max-height: min(21dvh, 185px);
+    object-fit: contain;
+    background: var(--ink);
+  }
+}
+@media (max-width: 580px) and (max-height: 780px) and (max-aspect-ratio: 6/5) {
+  .briefing {
+    grid-template-columns: 1fr 44%;
+    gap: 8px;
+  }
+  .briefing canvas {
+    grid-area: 1 / 2;
+  }
+  .level-meta {
+    display: grid;
+    gap: 2px;
+  }
+  .caption {
+    align-self: center;
+    min-height: 76px;
+    display: grid;
+    align-content: center;
+  }
+  .story, .map-actions {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-aspect-ratio: 6/5) and (max-height: 540px) {
+  .atlas-layout {
+    gap: 22px;
+  }
+  .briefing canvas {
+    max-height: 48px;
+  }
+  .briefing {
+    padding: 8px;
+    gap: 4px;
+  }
+  .briefing h3 {
+    font-size: 14px;
+    margin-top: 2px;
+  }
+  .caption {
+    min-height: 68px;
+  }
+}
+@container (max-width: 260px) {
+  .marker {
+    width: 26px;
+  }
+}
+
+/* On small screens the win summary takes the heading's place. */
+@media (max-height: 680px) {
+  .atlas:has(.win-strip) header {
+    grid-template-columns: auto 1fr;
+  }
+  .atlas:has(.win-strip) :is(.progress, h2) {
+    display: none;
+  }
+  .atlas .atlas-layout, .atlas:has(.win-strip) .atlas-layout {
+    padding-bottom: max(20px, var(--bottom));
+  }
+  .win-strip {
+    inset: var(--top) var(--right) auto calc(var(--left) + clamp(92px, 10vw, 134px));
+    width: auto;
+    translate: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 5px 8px;
+    gap: 2px 12px;
     min-height: 44px;
-    padding-block: 3px;
+  }
+  .win-strip span:first-of-type {
+    order: 1;
+  }
+}
+@media (max-width: 520px) and (max-height: 680px) {
+  .win-strip {
+    left: calc(var(--left) + 74px);
+    font-size: 12px;
+    padding: 4px;
+  }
+  .win-strip b {
+    font-size: 10px;
   }
 }

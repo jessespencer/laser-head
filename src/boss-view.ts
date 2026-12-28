@@ -77,7 +77,7 @@ const claw = [
   ".......###BBBB###.....",
   "..........####........",
 ];
-const titan = pixelSprite(crown, { ...sandstone, x: sandstone.S });
+export const titan = pixelSprite(crown, { ...sandstone, x: sandstone.S });
 const moltenTitan = pixelSprite(crown, {
   ...sandstone,
   S: "#ae2641",
@@ -86,14 +86,14 @@ const moltenTitan = pixelSprite(crown, {
   R: "#ff5818",
   x: "#ffe576",
 });
-const stoneClaw = pixelSprite(claw, sandstone);
+export const stoneClaw = pixelSprite(claw, sandstone);
 
 function drawTitan(c: CanvasRenderingContext2D, exposed: boolean) {
   c.imageSmoothingEnabled = false;
   c.drawImage(exposed ? moltenTitan : titan, -17, -19);
 }
 
-function reactor(rect: Brush, tick: number, exposed: boolean) {
+export function reactor(rect: Brush, tick: number, exposed: boolean) {
   const edge = exposed ? "#ff754d" : "#64eccb";
   // A hollow torus with copper clamps and a rotating turbine.
   for (let y = -36; y <= 36; y++) {

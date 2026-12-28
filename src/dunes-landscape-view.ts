@@ -178,9 +178,9 @@ function panorama(w: number, h: number, light: boolean) {
 }
 let cached: ReturnType<typeof panorama> | undefined;
 
-export function drawDunesLandscape(c: Context, tick: number) {
-  const scale = Math.min(4, H / 320, W / 220);
-  const w = Math.ceil(W / scale), h = Math.ceil(H / scale);
+export function drawDunesLandscape(c: Context, tick: number, width = W, height = H) {
+  const scale = Math.min(4, height / 320, width / 220);
+  const w = Math.ceil(width / scale), h = Math.ceil(height / scale);
   const light = document.documentElement.dataset.theme === "light";
   if (!cached || cached.w !== w || cached.h !== h || cached.light !== light) cached = panorama(w, h, light);
   const t = reducedMotion.matches ? 0 : tick;

@@ -1,11 +1,10 @@
-import { rect, glow, type Context } from "./denver-sky-view";
+import { rect, glow, disc, type Context } from "./denver-sky-view";
 import { scale, track, railDistance, gapWidth, TUNNEL, smashable, duckUnder, smashSpeed, rollOver, railTarget, jumpCue, type Hazard, type Train } from "./train";
 import { drawCrosshair, drawRailTarget } from "./train-weapons-view";
 import { drawRaider } from "./train-sprites-view";
 import { spriteFor } from "./enemies-view";
 import { reducedMotion } from "./flatirons-view";
 import { venting } from "./train-tunnel";
-import { disc } from "./locomotive-view";
 import { renderX, renderY } from "./motion";
 import { CANVAS_W as W } from "./types";
 

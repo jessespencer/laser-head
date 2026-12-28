@@ -1,7 +1,8 @@
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent, bindClearPhotos } from "./portrait-consent";
 import { playtest, startGame } from "./game";
-import { bindLevelPicker } from "./level-select";
+import { showMap } from "./level-select";
+import { campaign, collection, route } from "./campaign";
 import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
@@ -16,6 +17,7 @@ const uploadScreen = document.getElementById("upload-screen")!;
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
 let selectedPilot: Pilot | null = null;
+let sawOpening = false;
 let uploaded: (Pilot & { preview: string; eyeOffsets: EyeOffsets }) | null = null;
 const preview = playtest ? new URLSearchParams(location.search).get("playtest") : null;
 let startingLevel: Sim["sector"] = preview === "airport" ? 9 : preview === "dunes" ? 8 : preview === "river" ? 7
@@ -52,7 +54,8 @@ const defaultSprite = original.decode().then(async () => {
 });
 
 function syncTitleMusic() {
-  titleMusic(!document.hidden && uploadScreen.style.display !== "none" && !!document.getElementById("play-btn"));
+  titleMusic(!document.hidden && uploadScreen.style.display !== "none" &&
+    !!document.getElementById("play-btn") && !document.getElementById("scene-music"));
 }
 document.addEventListener("visibilitychange", syncTitleMusic);
 uploadScreen.addEventListener("click", syncTitleMusic);
@@ -62,7 +65,7 @@ let paintTitle: ((t: number) => void) | null = null;
 
 function syncTitleAnimation() {
   clearInterval(titleTimer);
-  if (!paintTitle || document.hidden) return;
+  if (!paintTitle || document.hidden || document.querySelector(".campaign-map")) return;
   paintTitle(0);
   if (!reducedMotion.matches) {
     const start = performance.now();
@@ -79,6 +82,7 @@ function stopTitle() {
 }
 
 function showUploadScreen() {
+  const progress = campaign(collection());
   canvas.style.display = "none";
   uploadScreen.style.display = "grid";
   uploadScreen.innerHTML = `
@@ -87,6 +91,7 @@ function showUploadScreen() {
       <header>
         <button id="scores" aria-haspopup="dialog">HI SCORE 000000</button>
         <nav aria-label="Cabinet settings">
+          <button id="story" aria-haspopup="dialog">Story</button>
           <button id="about" aria-haspopup="dialog">About</button>
           <button id="sound"></button>
           <button id="music"></button>
@@ -105,10 +110,9 @@ function showUploadScreen() {
           <canvas id="logo" aria-hidden="true"></canvas>
         </h1>
         <div class="actions">
-          <button class="levels" role="combobox" aria-controls="level-menu" aria-expanded="false"></button>
-          <button class="primary" id="play-btn">
+          <button class="primary" id="play-btn" aria-haspopup="dialog">
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h1v1h2v1h2v1h2v2H6v1H4v1H2v1H1z"/></svg>
-            Start game
+            ${progress.cleared === route.length ? "Replay" : progress.cleared > 0 ? "Continue" : "Start"} Quest
           </button>
           <button id="drop-zone">
             <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M3 0h2v3h3v2H5v3H3V5H0V3h3z"/></svg>
@@ -274,22 +278,36 @@ function showUploadScreen() {
       ? "Drag right for speed or down to duck · Fire at sentries · Hold Jump for canyons"
       : "Drag to move and fire · Tap Bomb to launch";
   }
+  if (!playtest) startingLevel = progress.destination;
   showControls();
-  bindLevelPicker(uploadScreen.querySelector(".levels")!, startingLevel, (sector) => {
-    startingLevel = sector;
-    showControls();
-  });
-  start.onclick = () => {
+
+  const story = document.getElementById("story")!;
+  async function openCampaign(trigger: HTMLElement) {
     unlockAudio();
-    if (selectedPilot) launchGame();
-    else
-      defaultSprite.then((originalPilot) => {
-        if (start.isConnected) {
-          select(originalPilot);
-          launchGame();
-        }
-      });
-  };
+    const pilot = selectedPilot ?? await defaultSprite;
+    if (!start.isConnected || document.querySelector(".campaign-map")) return;
+    clearInterval(titleTimer);
+    const intro = trigger === story || (!sawOpening && !playtest && startingLevel === 1);
+    if (intro) sawOpening = true;
+    showMap({
+      pilot,
+      intro,
+      preview: playtest,
+      initial: startingLevel,
+      play(level) {
+        startingLevel = level;
+        launchGame();
+      },
+      menu() {
+        labels();
+        syncTitleMusic();
+        syncTitleAnimation();
+        trigger.focus();
+      },
+    });
+  }
+  start.onclick = () => openCampaign(start);
+  story.onclick = () => openCampaign(story);
   bindPortraitConsent(document.getElementById("drop-zone")!, handleFile);
   syncTitleMusic();
 }
@@ -592,7 +610,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
 }
 
 function launchGame() {
-  if (!selectedPilot) return;
+  if (!selectedPilot || (!playtest && !campaign(collection()).canPlay(startingLevel))) return;
   stopTitle();
   uploadScreen.style.display = "none";
   canvas.style.display = "block";

@@ -1,238 +1,291 @@
-import type { Sim } from "./sim";
+import { campaign, collection, route, type Sector } from "./campaign";
+import { drawColorado, width, height, stopPoint, journey } from "./colorado-view";
+import { drawTitleSky, reducedMotion } from "./flatirons-view";
+import { drawClearedLocation, drawTakeover } from "./takeover-view";
+import { stops } from "./cinematic";
+import { playCinematic } from "./cinematic-view";
+import type { Pilot } from "./types";
 import "./level-select.css";
 
-// Miniature landmarks on a 32 × 16 pixel grid.
-const levels = [
-  {
-    sector: 1,
-    name: "Flatirons",
-    icon: `
-      <path fill="var(--sun)" d="M21 2h5v1h1v1h1v5h-1v1h-1v1h-5v-1h-1V9h-1V4h1V3h1z"/>
-      <path fill="var(--ridge)" d="M0 15L8 6l1 6L18 1l1 10 5-4 6 8z"/>
-      <path fill="var(--stone)" d="M0 15L8 6l-4 9zm5 0L18 1l-6 14zm10 0l9-8-4 8z"/>
-      <path fill="var(--sun)" d="M5 15L18 1l-3 6zm10 0l9-8-2 3z"/>
-      <path fill="var(--pine)" d="M0 16v-2h8v-1h5v2h5v-2h3v-2h1V9h1v2h1v2h1v-2h1V9h1V6h1v3h1v2h1v2h1v2h1v1z"/>`,
-  },
-  {
-    sector: 2,
-    name: "Boulder",
-    icon: `
-      <path fill="var(--sun)" d="M4 1h2v1H4v3h3V4h1v2H7v1H3V6H2V3h1V2h1z"/>
-      <path fill="var(--ridge)" d="M1 16V9h10v7zm20 0V8h10v8zM11 16V5h10v11z"/>
-      <path fill="var(--stone)" d="M0 9h11v2H0zm21-1h11v2H21zM12 5h8v11h-8z"/>
-      <path fill="var(--pine)" d="M10 6V4h2V3h2V2h1V0h2v2h1v1h2v1h2v2zm0 7v-2h12v2z"/>
-      <path fill="var(--gold)" d="M14 6h4v1h1v3h-1v1h-4v-1h-1V7h1zM3 12h2v3H3zm4 0h2v3H7zm16-1h2v4h-2zm4 0h2v4h-2z"/>
-      <path fill="var(--ink)" d="M15 7h1v1h2v1h-3zm0 6h2v3h-2z"/>`,
-  },
-  {
-    sector: 3,
-    name: "Denver",
-    icon: `
-      <path fill="var(--glass)" d="M1 16V9h5V5h2V2h1v3h3v11zm18 0V6h3V3h5v7h4v6z"/>
-      <path fill="var(--ridge)" d="M0 16v-6h6v6zm8 0V6h5v10zm14 0V7h5v9z"/>
-      <path fill="var(--stone)" d="M12 16V4h1V2h1V1h5v1h1v2h1v12z"/>
-      <path fill="var(--ink)" d="M13 5h7v1h-7zm0 3h7v1h-7zm0 3h7v1h-7zm0 3h7v1h-7z"/>
-      <path fill="var(--gold)" d="M2 12h2v1H2zm7-4h1v2H9zm0 4h1v2H9zm15-7h2v1h-2zm3 2h1v3h-1zm-1 1h3v1h-3z"/>
-      <path fill="var(--pine)" d="M22 16v-1h1v-1h1v-2h1v-1h1V9h3v2h1v1h1v2h-1v1h2v1z"/>
-      <path fill="var(--gold)" d="M27 11h1v1h-1zm-2 3h1v1h-1zm3-1h1v1h-1z"/>`,
-  },
-  {
-    sector: 4,
-    name: "Ski Train",
-    icon: `
-      <path fill="var(--glass)" d="M0 12 9 1l4 5 3-4 12 10z"/>
-      <path fill="var(--stone)" d="M1 5h17l12 6v2H1z"/>
-      <path fill="var(--ink)" d="M2 6h4v3H2zm5 0h4v3H7zm6 0h5l7 4H13z"/>
-      <path fill="var(--sun)" d="M0 10h17l6 2H0zm26 0h3v1h-3z"/>
-      <path fill="var(--pine)" d="M2 13h7v2H2zm13 0h9v2h-9zM0 15h32v1H0z"/>`,
-  },
-  {
-    sector: 5,
-    name: "Winter Park",
-    icon: `
-      <path fill="var(--ridge)" d="M0 14 9 2l6 7 7-9 10 14z"/>
-      <path fill="var(--glass)" d="m4 9 5-7 4 5-4-2zm12-1 6-8 6 8-6-5z"/>
-      <path fill="var(--pine)" d="M0 16v-4h1v-2h1V8h1v2h1v2h1v2h22v-3h1V9h1V7h1v2h1v2h1v5z"/>
-      <path fill="var(--sun)" d="M13 3h5v1h2v5h-9V5h2z"/>
-      <path fill="var(--ink)" d="M11 6h10v3H11zM13 9h5v2h-5z"/>
-      <path fill="var(--glass)" d="M14 6h3v2h-3zm4 0h2v2h-2z"/>
-      <path fill="var(--stone)" d="M6 8h4v2h3v1h5v2H9v-3H6zm6 5h13v-1h2v2h-2v1H12z"/>`,
-  },
-  {
-    sector: 6,
-    name: "Aspen",
-    icon: `
-      <path fill="var(--sun)" d="M24 0h4v1h1v4h-1v1h-4v-1h-1V1h1z"/>
-      <path fill="var(--ridge)" d="M0 12 10 2l4 4 5-6 13 12z"/>
-      <path fill="var(--stone)" d="m0 12 10-10-4 8 5-3-3 5zm10 0L19 0l-3 9 4-2-3 5z"/>
-      <path fill="var(--glass)" d="M5 7l5-5 4 4 5-6 7 7-7-4-1 2-2-1-2 5-4-4zM0 13h32v1H0zm5 2h19v1H5z"/>`,
-  },
-  {
-    sector: 7,
-    name: "Arkansas River",
-    icon: `
-      <path fill="var(--glass)" d="M5 6h22v10H5z"/>
-      <path fill="var(--stone)" d="M0 0h7v3h3v2h3v4H9v2H7v5H0zM32 1h-9v3h-4v5h5v3h3v4h5z"/>
-      <path fill="var(--ridge)" d="M0 3h4v4h3v3H4v6H0zm32 1h-5v3h-4v2h5v4h4z"/>
-      <path fill="var(--sun)" d="M12 10h9v3h-2v1h-5v-1h-2zM14 2h3v3h-3z"/>
-      <path fill="currentColor" d="M9 14h3v1H9zm11 1h4v1h-4zm-5-8h3v2h-3z"/>`,
-  },
-  {
-    sector: 8,
-    name: "Sand Dunes",
-    icon: `
-      <path fill="var(--sun)" d="M5 1h5v1h1v1h1v5H3V3h1V2h1z"/>
-      <path fill="var(--ridge)" d="M7 12 18 2l3 3 4-5 7 10v3z"/>
-      <path fill="var(--glass)" d="m14 6 4-4 3 3-3-1zm7-1 4-5 4 6-4-3z"/>
-      <path fill="var(--sun)" d="M0 12 10 7l9 4 8-3 5 2v6H0z"/>
-      <path fill="var(--stone)" d="M0 15 10 7l-4 6 13-2 8-3-7 6 12-3v5H0z"/>
-      <path fill="var(--ridge)" d="m11 16 12-4-4 4zm11 0 10-4v4z"/>`,
-  },
-  {
-    sector: 9,
-    name: "Denver Airport",
-    icon: `
-      <path fill="var(--ridge)" d="M0 11 9 3l3 3 5-5 8 10z"/>
-      <path fill="var(--glass)" d="M1 10h22v5H1zm25-5h3v10h-3zm-2-2h7v3h-7z"/>
-      <path fill="var(--text)" d="M0 11 3 9l2-5 2 5 1 1 2-2 2-7 2 7 2 2 1-1 2-5 2 5 3 2-5-1-3 2-4-2-4 2-3-2z"/>
-      <path fill="var(--sun)" d="M0 15h32v1H0zm27-15h1v2h-1zm-2 6h5v1h-5z"/>
-      <path fill="var(--ink)" d="M5 12h1v3H5zm6-1h2v4h-2zm8 1h1v3h-1z"/>`,
-  },
-] as const;
-
-function levelLabel(sector: number) {
-  return "Level " + String(sector).padStart(2, "0");
+interface MapOptions {
+  pilot: Pilot;
+  intro?: boolean;
+  preview: boolean;
+  initial?: Sector;
+  win?: { level: Sector; score: number; repair: string; reward: string };
+  play: (level: Sector) => void;
+  menu: () => void;
 }
 
-function levelArt(index: number) {
-  const { sector, name, icon } = levels[index];
-  return `
-    <svg class="landmark" viewBox="0 0 32 16" aria-hidden="true">${icon}</svg>
-    <span><span class="level-number">${levelLabel(sector)}</span> ${name}</span>`;
+const lock = '<path d="M2 5V2h1V1h1V0h4v1h1v1h1v3h1v7H1V5zm2 0h4V2H4zm1 2v3h2V7z" fill-rule="evenodd"/>';
+const check = '<path d="M0 5h2v1h1v1h2V6h1V5h1V4h1V3h1V2h3v3h-1v1h-1v1H9v1H8v1H7v1H6v1H3v-1H2V9H1V8H0z"/>';
+
+function position([x, y]: [number, number]) {
+  return { left: x * 100 / width + "%", top: y * 100 / height + "%" };
 }
 
-export function bindLevelPicker(
-  trigger: HTMLButtonElement,
-  selected: Sim["sector"],
-  onChange: (sector: Sim["sector"]) => void,
-) {
-  const menu = document.createElement("div");
-  menu.id = "level-menu";
-  menu.popover = "auto";
-  menu.setAttribute("role", "listbox");
-  menu.setAttribute("aria-label", "Starting level");
-  trigger.after(menu);
-  trigger.popoverTargetElement = menu;
+export function showMap({ pilot, intro = false, preview, initial, win, play, menu }: MapOptions) {
+  const dialog = document.querySelector<HTMLDialogElement>("#intermission")!;
+  const progress = campaign(collection());
+  const start = intro ? 1 : preview && initial ? initial : progress.destination;
+  const target = win && win.level !== 9 ? route[win.level] : start;
+  const cleared = preview ? win?.level ?? 0 : progress.cleared;
+  const locked = (level: Sector) => !preview && !progress.canPlay(level);
+  let current = target;
+  dialog.classList.add("campaign-map");
+  dialog.setAttribute("aria-label", "Colorado level map");
+  dialog.innerHTML = `
+    <div class="backdrop" aria-hidden="true"></div>
+    <div class="atlas">
+      <header>
+        <button id="menu">Menu</button>
+        <h2>
+          <svg viewBox="0 0 30 20" aria-hidden="true">
+            <path fill="var(--flag-blue)" d="M0 0h30v20H0z"/>
+            <path fill="var(--shade-glint)" d="M0 7h30v6H0z"/>
+            <path fill="var(--flag-red)" d="M20 7h-5v6h5v2h-2v2h-3v1H9v-1H7v-2H5v-2H4V7h1V5h2V3h2V2h6v1h3v2h2z"/>
+            <path fill="var(--gold)" d="M10 6h4v1h2v6h-2v1h-4v-1H8V7h2z"/>
+          </svg>
+          Colorado
+        </h2>
+        <div class="progress">${preview ? "Playtest" : cleared === route.length ? "Colorado saved" : `${cleared}/${route.length} <span>portals </span>closed`}
+          <div aria-hidden="true">${route.map(level => `<i class="${level <= cleared ? "lit" : ""}"></i>`).join("")}</div>
+        </div>
+      </header>
+      ${win ? `<div class="win-strip" role="status">
+        <b>Portal 0${win.level} closed</b> <span>${win.reward}</span>
+        <span>${win.score.toLocaleString()} pts</span> <span>${win.repair}</span>
+      </div>` : ""}
+      <div class="atlas-layout">
+        <div class="map-field">
+          <div class="terrain" role="group" aria-label="Levels in route order">
+            <canvas width="${width}" height="${height}" aria-hidden="true"></canvas>
+            <div class="marker"><img alt=""></div>
+          </div>
+        </div>
+        <section class="briefing">
+          <div class="caption" aria-live="polite" aria-atomic="true">
+            <div class="level-meta"><span></span><strong></strong></div>
+            <h3></h3>
+          </div>
+          <canvas width="320" height="144" aria-hidden="true"></canvas>
+          <p class="story"></p>
+          <div class="map-actions">
+            <button class="primary" id="map-play"></button>
+            <button id="replay-scene">Replay<br>scene</button>
+          </div>
+        </section>
+      </div>
+      <footer class="keys"><span><kbd>← →</kbd> Move head</span><span><kbd>Enter</kbd> Play</span><span><kbd>Esc</kbd> Menu</span></footer>
+      <footer class="touch">Tap a stop or drag your head</footer>
+    </div>`;
+  const backdrop = dialog.querySelector<HTMLElement>(".backdrop")!;
+  const board = dialog.querySelector<HTMLElement>(".terrain")!;
+  const marker = board.querySelector<HTMLElement>(".marker")!;
+  marker.querySelector("img")!.src = pilot.image.src;
+  const terrain = board.querySelector("canvas")!.getContext("2d")!;
+  const scene = dialog.querySelector<HTMLCanvasElement>(".briefing canvas")!.getContext("2d")!;
+  const light = () => document.documentElement.dataset.theme === "light";
+  const action = dialog.querySelector<HTMLButtonElement>("#map-play")!;
+  const replay = dialog.querySelector<HTMLButtonElement>("#replay-scene")!;
 
-  let current = levels.findIndex(({ sector }) => sector === selected);
-  let active = current;
-  const options = levels.map(({ sector }, index) => {
-    const option = document.createElement("div");
-    option.id = "level-" + sector;
-    option.setAttribute("role", "option");
-    option.innerHTML = `
-      ${levelArt(index)}
-      <svg class="check" viewBox="0 0 7 5" aria-hidden="true">
-        <path fill="currentColor" d="M0 2h2v1h1V2h1V1h1V0h2v2H6v1H5v1H4v1H2V4H1V3H0z"/>
-      </svg>`;
-    option.onpointermove = (event) => {
-      if (event.pointerType === "mouse" && active !== index) highlight(index, false);
-    };
-    option.onmousedown = (event) => event.preventDefault();
-    option.onclick = () => choose(index);
-    menu.append(option);
-    return option;
+  const buttons = route.map(level => {
+    const button = document.createElement("button");
+    const done = level <= cleared;
+    button.className = "stop" + (done ? " cleared" : locked(level) ? " locked" : " ready");
+    const name = stops[level].name;
+    const status = done ? "cleared" : locked(level) ? "locked" : "open";
+    button.setAttribute("aria-label", `Level ${level}, ${name}, ${status}`);
+    button.innerHTML = `<span class="pin">${level}
+      ${done || locked(level) ? `<svg aria-hidden="true" viewBox="0 0 12 12">${done ? check : lock}</svg>` : ""}
+      </span><span class="place">${name}</span>`;
+    Object.assign(button.style, position(stopPoint(level)));
+    button.onclick = () => select(level);
+    board.append(button);
+    return button;
   });
 
-  function showSelection() {
-    const { sector, name } = levels[current];
-    trigger.setAttribute("aria-label", `Starting level, ${levelLabel(sector)} ${name}`);
-    trigger.innerHTML = `
-      <span class="level-preview">
-        ${levelArt(current)}
-        <svg class="chevron" viewBox="0 0 9 5" aria-hidden="true">
-          <path fill="currentColor" d="M0 0h3v1h1v1h1V1h1V0h3v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/>
-        </svg>
-      </span>`;
-    options.forEach((option, i) => option.setAttribute("aria-selected", String(i === current)));
-  }
-
-  function choose(index: number) {
-    current = index;
-    showSelection();
-    onChange(levels[index].sector);
-    menu.hidePopover();
-    trigger.focus({ preventScroll: true });
-  }
-
-  function highlight(index: number, scroll = true) {
-    options[active].removeAttribute("data-active");
-    active = index;
-    options[active].setAttribute("data-active", "");
-    trigger.setAttribute("aria-activedescendant", options[active].id);
-    if (scroll) options[active].scrollIntoView({ block: "nearest" });
-  }
-
-  // Prefer opening below the button. In short windows, use the roomier
-  // side and let the list scroll without pushing the controls around.
-  function position() {
-    const rect = trigger.getBoundingClientRect();
-    const width = Math.min(innerWidth - 24, Math.max(272, rect.width));
-    menu.style.width = width + "px";
-    const above = rect.top - 24;
-    const below = innerHeight - rect.bottom - 24;
-    const up = below < menu.scrollHeight + 8 && above > below;
-    menu.style.left = Math.min(rect.left, innerWidth - width - 12) + "px";
-    menu.style.maxHeight = (up ? above : below) + "px";
-    menu.style.top = up ? "auto" : rect.bottom + 12 + "px";
-    menu.style.bottom = up ? innerHeight - rect.top + 12 + "px" : "auto";
-  }
-
-  menu.onbeforetoggle = (event) => {
-    const open = event.newState === "open";
-    trigger.setAttribute("aria-expanded", String(open));
-    if (open) {
-      trigger.focus({ preventScroll: true });
-      active = current;
-      window.addEventListener("resize", position);
-      requestAnimationFrame(() => {
-        if (!menu.matches(":popover-open")) return;
-        position();
-        highlight(active);
-      });
-    } else {
-      window.removeEventListener("resize", position);
-      trigger.removeAttribute("aria-activedescendant");
-      options[active].removeAttribute("data-active");
-    }
-  };
-  trigger.onkeydown = (event) => {
-    const open = menu.matches(":popover-open");
-    const { key } = event;
-    if (key === "Tab" || key === "Escape") {
-      if (open) menu.hidePopover();
+  let frame = 0;
+  function previewScene(animate: boolean) {
+    cancelAnimationFrame(frame);
+    if (current <= cleared) {
+      drawClearedLocation(scene, current, light());
       return;
     }
-    if (key === "Enter" || key === " ") {
-      if (open) {
-        event.preventDefault();
-        choose(active);
-      }
-      return;
+    const began = performance.now();
+    const step = (now: number) => {
+      const t = !animate || reducedMotion.matches ? 1 : Math.max(0, Math.min(1, (now - began) / 3400));
+      drawTakeover(scene, current, t, light());
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    step(began);
+  }
+
+  // The title sky tiles to the viewport. Only its layers need rebuilding on
+  // rotation. The map, route and pilot scale together on the same pixel grid.
+  const resize = new ResizeObserver(() => {
+    backdrop.replaceChildren();
+    drawTitleSky(backdrop)(0);
+  });
+  function draw() {
+    if (reducedMotion.matches) marker.getAnimations().forEach(animation => animation.cancel());
+    drawColorado(terrain, light(), cleared);
+    previewScene(false);
+  }
+  const themeChange = new MutationObserver(draw);
+  themeChange.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  reducedMotion.addEventListener("change", draw);
+  function placePilot(level: Sector) {
+    marker.classList.toggle("on-train", level === 4);
+    Object.assign(marker.style, position(stopPoint(level)));
+  }
+
+  function travel(from: Sector, to: Sector, afterWin = false) {
+    marker.getAnimations().forEach(animation => animation.cancel());
+    // The pilot parks to the left of the train to clear the nearby pins.
+    const train = from === 4 || to === 4;
+    const origin = train ? getComputedStyle(marker).transform : "";
+    placePilot(to);
+    if (reducedMotion.matches || from === to) return;
+    const points = journey(from, to);
+    const distances = [0];
+    for (let i = 1; i < points.length; i++) {
+      const [x, y] = points[i - 1];
+      distances.push(distances[i - 1] + Math.hypot(points[i][0] - x, points[i][1] - y));
     }
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    let next = levels.findIndex((_, i) =>
-      levels[(i + active + 1) % levels.length].name[0].toLowerCase() === key.toLowerCase(),
-    );
-    if (next >= 0) next = (next + active + 1) % levels.length;
-    if (key === "ArrowDown") next = Math.min(levels.length - 1, (open ? active : current) + 1);
-    if (key === "ArrowUp") next = Math.max(0, (open ? active : current) - 1);
-    if (key === "Home") next = 0;
-    if (key === "End") next = levels.length - 1;
-    if (next === -1) return;
+    const length = distances[distances.length - 1];
+    const frames: Keyframe[] = points.map((point, i) => ({ ...position(point), offset: distances[i] / length }));
+    if (train) {
+      frames[0].transform = origin;
+      frames[frames.length - 1].transform = getComputedStyle(marker).transform;
+    }
+    marker.animate(frames, {
+      duration: afterWin ? 800 + length * 3 : Math.min(900, 220 + length * 2),
+      easing: "ease-in-out",
+    });
+  }
+
+  function screenScene(opening: boolean, from?: Sector) {
+    if (!opening && !from) previewScene(false);
+    if (from) placePilot(from);
+    if (opening) marker.hidden = true;
+    playCinematic(dialog, pilot, { level: current, intro: opening, from }, skipped => {
+      marker.hidden = false;
+      if (skipped || reducedMotion.matches) placePilot(current);
+      else if (from) travel(from, current, true);
+      else if (opening) marker.animate([
+        { translate: "0 -150%", opacity: 0 }, { translate: "0 0", opacity: 1 },
+      ], { duration: 460, easing: "ease-out" });
+      buttons[current - 1].focus({ preventScroll: true });
+    });
+  }
+  replay.onclick = () => screenScene(false);
+
+  function closeMap() {
+    resize.disconnect();
+    themeChange.disconnect();
+    reducedMotion.removeEventListener("change", draw);
+    cancelAnimationFrame(frame);
+    dialog.onkeydown = dialog.oncancel = null;
+    dialog.close();
+    dialog.classList.remove("campaign-map");
+    dialog.setAttribute("aria-label", "Game options");
+    dialog.replaceChildren();
+  }
+  function back() {
+    closeMap();
+    menu();
+  }
+  dialog.oncancel = (event) => {
     event.preventDefault();
-    if (!open) menu.showPopover();
-    highlight(next);
+    back();
   };
-  showSelection();
+  dialog.querySelector<HTMLButtonElement>("#menu")!.onclick = back;
+
+  function playable() {
+    return !locked(current) && (!win || current === target);
+  }
+  function launch() {
+    if (!playable()) return;
+    const level = current;
+    const startLevel = () => {
+      closeMap();
+      play(level);
+    };
+    if (level === 1 && !preview) {
+      cancelAnimationFrame(frame);
+      playCinematic(dialog, pilot, { level, launch: true }, startLevel);
+    } else startLevel();
+  }
+  action.onclick = () => playable() ? launch() : select(target);
+  function select(level: Sector, animate = true) {
+    if (animate) travel(current, level);
+    else placePilot(level);
+    current = level;
+    for (const [i, node] of buttons.entries()) {
+      const selected = i + 1 === current;
+      node.tabIndex = selected ? 0 : -1;
+      node.setAttribute("aria-pressed", String(selected));
+    }
+    const button = buttons[level - 1];
+    if (dialog.open) button.focus({ preventScroll: true });
+    else button.autofocus = true;
+    dialog.querySelector(".level-meta span")!.textContent = `Level 0${level}`;
+    dialog.querySelector(".level-meta strong")!.textContent = locked(level) ? `Locked · Beat 0${progress.destination}`
+      : level <= cleared ? "Portal closed" : win && level === target ? "Up next" : "Portal open";
+    dialog.querySelector("h3")!.textContent = stops[level].name;
+    dialog.querySelector(".story")!.textContent = level <= cleared ? stops[level].cleared : stops[level].encounter;
+    action.classList.toggle("primary", playable());
+    action.textContent = !playable() ? `Back to 0${target}` : win ? "Next level" : level <= cleared ? "Replay level" : "Play level";
+    previewScene(animate);
+  }
+
+  // Let the pilot follow the pointer freely, then snap to the nearest stop.
+  marker.onpointerdown = down => {
+    if (!down.isPrimary || down.button !== 0) return;
+    const bounds = board.getBoundingClientRect();
+    marker.setPointerCapture(down.pointerId);
+    marker.getAnimations().forEach(animation => animation.cancel());
+    let nearest = current;
+    marker.onpointermove = move => {
+      if (move.pointerId !== down.pointerId) return;
+      if (Math.hypot(move.clientX - down.clientX, move.clientY - down.clientY) < 4) return;
+      const x = Math.max(0, Math.min(1, (move.clientX - bounds.left) / bounds.width)) * width;
+      const y = Math.max(0, Math.min(1, (move.clientY - bounds.top) / bounds.height)) * height;
+      Object.assign(marker.style, position([x, y + 18]));
+      let distance = Infinity;
+      for (const level of route) {
+        const [a, b] = stopPoint(level);
+        const delta = Math.hypot(x - a, y - b);
+        if (delta < distance) {
+          distance = delta;
+          nearest = level;
+        }
+      }
+    };
+    marker.onpointercancel = () => { nearest = current; };
+    marker.onlostpointercapture = () => {
+      marker.onpointermove = marker.onpointercancel = null;
+      select(nearest, false);
+    };
+  };
+  dialog.onkeydown = event => {
+    if (dialog.querySelector(".cinema") || event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const direction = ["arrowleft", "arrowup", "a", "w"].includes(key) ? -1
+      : ["arrowright", "arrowdown", "d", "s"].includes(key) ? 1 : 0;
+    if (direction || key === "home" || key === "end") {
+      event.preventDefault();
+      const next = key === "home" ? 1 : key === "end" ? 9 : route[current - 1 + direction];
+      if (next && next !== current) select(next);
+    } else if (board.contains(event.target as Node) && (key === "enter" || key === " ")) {
+      event.preventDefault();
+      if (!event.repeat) launch();
+    }
+  };
+  select(current, false);
+  dialog.showModal();
+  drawColorado(terrain, light(), cleared);
+  resize.observe(backdrop);
+  if (intro || win) screenScene(intro, win?.level);
 }

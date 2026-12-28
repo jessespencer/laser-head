@@ -413,6 +413,50 @@ export function titleMusic(active: boolean) {
   };
 }
 
+// The opening uses the unlocked context even after a run has paused the
+// gameplay buses. Read the film position *after* loading or resuming so the
+// orchestral accents stay attached to the action on a slow connection.
+export function openingMusic(positionMs: () => number) {
+  let decoded: Promise<AudioBuffer | null> | undefined;
+  let stop: (() => void) | undefined;
+  let revision = 0;
+
+  return async (playing: boolean) => {
+    const request = ++revision;
+    stop?.();
+    stop = undefined;
+    if (!playing || silent || !context) return;
+
+    const ctx = context;
+    decoded ??= fetch(`${import.meta.env.BASE_URL}blucifer-opening.mp3`)
+      .then(response => response.arrayBuffer())
+      .then(data => ctx.decodeAudioData(data))
+      .catch(() => {
+        // A temporary network failure shouldn't silence every later resume.
+        decoded = undefined;
+        return null;
+      });
+    const buffer = await decoded;
+    const offset = positionMs() / 1000;
+    if (!buffer || request !== revision || offset >= buffer.duration) return;
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const bus = ctx.createGain();
+    source.connect(bus).connect(limiter);
+    const now = ctx.currentTime;
+    bus.gain.setValueAtTime(0, now);
+    bus.gain.setTargetAtTime(0.45, now, 0.008);
+    source.onended = () => bus.disconnect();
+    source.start(now, offset);
+    stop = () => {
+      const time = ctx.currentTime;
+      bus.gain.setTargetAtTime(0, time, 0.012);
+      source.stop(time + 0.08);
+    };
+  };
+}
+
 // Schedule sixteenths against the audio clock, never against display FPS.
 // Skip missed beats after suspending the tab instead of playing a backlog.
 export function scoreMusic(sector: number, boss: boolean, combo: number, finale = false, trainSpeed = 0) {
