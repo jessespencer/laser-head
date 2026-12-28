@@ -1,13 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { airportCuts, closureMs, filmFrame, pullbackMs, stops } from "./cinematic.ts";
+import { airportCuts, closureMs, filmFrame, pullbackMs, stops, victoryFilm } from "./cinematic.ts";
 import { route } from "./campaign.ts";
 import { journey, stopPoint } from "./colorado-view.ts";
+
+const opening = { kind: "opening", level: 1 } as const;
 
 test("the prologue ends on the pilot’s mission and pulls back without revealing the Titan", () => {
   const scenes = new Set<number>();
   for (let elapsed = 0; elapsed <= 41_000; elapsed += 100) {
-    const frame = filmFrame({ level: 1, intro: true }, elapsed);
+    const frame = filmFrame(opening, elapsed);
     assert.ok(typeof frame.shot === "number");
     assert.doesNotMatch(frame.caption, /Titan|Flatiron/);
     scenes.add(frame.shot);
@@ -21,7 +23,7 @@ test("the prologue ends on the pilot’s mission and pulls back without revealin
 });
 
 test("the score cues the eye, portal, laser charge and return to the map at 41 seconds", () => {
-  const at = (ms: number) => filmFrame({ level: 1, intro: true }, ms);
+  const at = (ms: number) => filmFrame(opening, ms);
   assert.match(at(3749).caption, /Airport/);
   assert.equal(at(3750).caption, "Blucifer awakens.");
   assert.equal(airportCuts.impact, 7520);
@@ -42,9 +44,9 @@ test("the score cues the eye, portal, laser charge and return to the map at 41 s
 
 test("each caption allows at least half a second per word without restarting the shot", () => {
   let start = 0;
-  let previous = filmFrame({ level: 1, intro: true }, 0);
+  let previous = filmFrame(opening, 0);
   for (let ms = 50; ms <= 39_850; ms += 50) {
-    const frame = filmFrame({ level: 1, intro: true }, ms);
+    const frame = filmFrame(opening, ms);
     if (frame.shot === previous.shot) assert.ok(frame.t >= previous.t);
     if (frame.caption !== previous.caption || ms === 39_850) {
       const words = previous.caption.split(/\s+/).length;
@@ -56,7 +58,7 @@ test("each caption allows at least half a second per word without restarting the
 });
 
 test("starting the Flatirons plays both Titan captions and skips the replay’s map pullback", () => {
-  const film = { level: 1, launch: true } as const;
+  const film = { kind: "launch", level: 1 } as const;
   const first = filmFrame(film, 0);
   assert.equal(first.shot, null);
   assert.equal(first.caption, "The Flatiron Titan rises from the peaks.");
@@ -64,31 +66,36 @@ test("starting the Flatirons plays both Titan captions and skips the replay’s 
   assert.equal(filmFrame(film, 3450).caption, "Defeat it to close the portal.");
   assert.equal(filmFrame(film, 6650).t, 1);
   assert.equal(filmFrame(film, 6700).zoom, 0);
-  assert.ok(filmFrame({ level: 1 }, 6700).zoom > 0);
+  assert.ok(filmFrame({ kind: "preview", level: 1 }, 6700).zoom > 0);
 });
 
 test("reduced motion holds a representative frame for each caption on the same clock", () => {
-  let previous = filmFrame({ level: 1, intro: true }, 0, true);
+  let previous = filmFrame(opening, 0, true);
   for (let ms = 0; ms < 41_000; ms += 50) {
-    const still = filmFrame({ level: 1, intro: true }, ms, true);
-    assert.equal(still.caption, filmFrame({ level: 1, intro: true }, ms).caption);
+    const still = filmFrame(opening, ms, true);
+    assert.equal(still.caption, filmFrame(opening, ms).caption);
     assert.ok(still.t >= 0 && still.t <= 1);
     if (previous.caption === still.caption) assert.equal(still.t, previous.t);
     previous = still;
   }
 });
 
-test("every level can replay just its own attack, then hold the portal during pullback", () => {
+test("every level opens with its own attack and only a scene preview returns to the map", () => {
   for (const level of route) {
-    const first = filmFrame({ level }, 0);
+    const launch = { kind: "launch", level } as const;
+    const preview = { kind: "preview", level } as const;
+    const first = filmFrame(launch, 0);
     const duration = level === 1 ? 6650 : 4200;
     assert.equal(first.shot, null);
     assert.equal(first.t, 0);
     assert.ok(stops[level].encounter.startsWith(first.caption));
-    const mid = filmFrame({ level }, duration + pullbackMs / 2);
+    assert.deepEqual(filmFrame(preview, 0), first);
+    assert.equal(filmFrame(launch, duration).t, 1);
+    assert.equal(filmFrame(launch, duration + pullbackMs).zoom, 0);
+    const mid = filmFrame(preview, duration + pullbackMs / 2);
     assert.equal(mid.t, 1);
     assert.equal(mid.zoom, 0.5);
-    assert.equal(filmFrame({ level }, duration + pullbackMs).zoom, 1);
+    assert.equal(filmFrame(preview, duration + pullbackMs).zoom, 1);
   }
 });
 
@@ -101,23 +108,24 @@ test("each flight starts at the completed stop and follows the road to the next 
   }
 });
 
-test("each win closes the defeated boss’s portal once before the next encounter", () => {
-  for (const [i, level] of route.slice(1).entries()) {
-    const from = route[i], film = { level, from };
-    // The eruption has already closed the first portal.
-    const cut = from === 1 ? 0 : closureMs;
-    if (cut) {
-      const closing = filmFrame(film, 0);
-      assert.equal(closing.shot, "closure");
-      assert.equal(closing.sector, from);
-      assert.equal(closing.t, 0);
-      assert.ok(closing.caption.split(" ").length <= 5);
-      assert.equal(filmFrame(film, cut / 2).t, 0.5);
-      assert.equal(filmFrame(film, cut - 1).zoom, 0);
-      assert.equal(filmFrame(film, 0, true).t, 1);
+test("the eruption and sunrise already close their portals in gameplay", () => {
+  assert.equal(victoryFilm(1), null);
+  assert.equal(victoryFilm(9), null);
+});
+
+test("a victory holds the cleared stop all the way back to the map", () => {
+  for (const level of route.slice(1, -1)) {
+    const film = victoryFilm(level);
+    assert.ok(film);
+    const closing = filmFrame(film, 0);
+    assert.equal(closing.shot, "closure");
+    assert.equal(closing.sector, level);
+    assert.equal(closing.t, 0);
+    assert.ok(closing.caption.split(" ").length <= 5);
+    assert.equal(filmFrame(film, closureMs / 2).t, 0.5);
+    assert.equal(filmFrame(film, 0, true).t, 1);
+    for (const zoom of [0, 0.5, 1]) {
+      assert.deepEqual(filmFrame(film, closureMs + zoom * pullbackMs), { ...closing, t: 1, zoom });
     }
-    assert.deepEqual(filmFrame(film, cut), filmFrame({ level }, 0));
-    assert.equal(filmFrame(film, cut + 4200).zoom, 0);
-    assert.equal(filmFrame(film, cut + 4200 + pullbackMs).zoom, 1);
   }
 });
