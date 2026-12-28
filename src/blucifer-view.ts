@@ -263,6 +263,17 @@ function drawLeg(
   sprite.restore();
 }
 
+// Resolve the joints once at a fixed scale so a half-pixel hoof can't
+// flip between rows during a zoom. Keep the runway's narrow-screen tail.
+export function drawStatue(c: Context, pose: HorsePose, baseScale = 0.25) {
+  const zoom = pose.scale / baseScale;
+  c.save();
+  c.translate(pose.x, pose.ground);
+  c.scale(zoom, zoom);
+  drawBlucifer(c, { ...pose, x: 0, ground: 0, scale: baseScale });
+  c.restore();
+}
+
 export function drawBlucifer(c: Context, p: HorsePose) {
   const { run, phase } = p;
   const time = reducedMotion.matches || p.sleeping ? 0 : p.tick;

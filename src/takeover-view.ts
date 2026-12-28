@@ -154,10 +154,13 @@ function drawLocation(sector: Sector, light: boolean, view: Stage, detail: numbe
 let shot: ReturnType<typeof drawLocation> | undefined;
 
 function socket(c: Context, x: number, y: number) {
-  disc(c, ink, x, y, 10);
-  disc(c, gold, x, y, 6);
-  rect(c, ink, x - 1, y - 4, 2, 8);
-  rect(c, white, x - 4, y - 4, 3, 2);
+  c.save();
+  c.translate(x, y);
+  disc(c, ink, 0, 0, 10);
+  disc(c, gold, 0, 0, 6);
+  rect(c, ink, -1, -4, 2, 8);
+  rect(c, white, -4, -4, 3, 2);
+  c.restore();
 }
 
 // Pose each boss in the foreground and return the source of its attack.
@@ -170,14 +173,16 @@ function invader(c: Context, sector: Sector, t: number, view: Stage) {
   c.translate(view.x, view.y);
   c.scale(scale, scale);
   c.translate(-224, -64);
-  const frame = round(t * 190);
+  const frame = t * 190;
   const approach = (1 - clamp((t - 0.12) / 0.42)) ** 2;
-  const bob = round(3 * Math.sin(t * 16));
-  let x = 224 + round(entry * approach), y = 64 + bob;
+  // Keep the moving anchors fractional, even for gameplay sprites that
+  // snap their internal parts to a whole pixel.
+  const bob = 3 * Math.sin(t * 16);
+  let x = 224 + entry * approach, y = 64 + bob;
   switch (sector) {
     case 1:
       x = 222;
-      y += round((155 + extra) * approach);
+      y += (155 + extra) * approach;
       c.drawImage(titan, x - 51, y - 57, 102, 117);
       for (const side of [-1, 1]) {
         const a = x + side * 63, b = y + 24 - bob * 2;
@@ -187,18 +192,18 @@ function invader(c: Context, sector: Sector, t: number, view: Stage) {
       break;
     case 2:
       x = 217;
-      y -= round((145 + extra) * approach);
-      c.save();
+      y -= (145 + extra) * approach;
       c.translate(x, y);
+      c.save();
       c.scale(1.5, 1.5);
       reactor((a, b, w, h, color) => rect(c, color, a, b, w, h), frame, false);
       c.restore();
       for (let i = 0; i < 4; i++) {
         const angle = i * Math.PI / 2 + t * 4;
-        socket(c, x + 34 * Math.cos(angle), y + 49 * Math.sin(angle));
+        socket(c, 34 * Math.cos(angle), 49 * Math.sin(angle));
       }
-      disc(c, ink, x, y, 16);
-      disc(c, plasma, x, y, 11);
+      disc(c, ink, 0, 0, 16);
+      disc(c, plasma, 0, 0, 11);
       break;
     case 3:
       y += 18;
@@ -217,8 +222,9 @@ function invader(c: Context, sector: Sector, t: number, view: Stage) {
       y = 80;
       break;
     case 5:
-      y = 76 - round(30 * Math.sin(Math.PI * approach));
-      drawYeti(c, x, y + 47, 96, frame, false, t < 0.5 ? "run" : "throw");
+      y = 76 - 30 * Math.sin(Math.PI * approach);
+      c.translate(x, y);
+      drawYeti(c, 0, 47, 96, frame, false, t < 0.5 ? "run" : "throw");
       break;
     case 6:
       for (const [i, twin] of [red, blue].entries()) {
@@ -231,37 +237,40 @@ function invader(c: Context, sector: Sector, t: number, view: Stage) {
       break;
     case 7:
       x = 224 - round(40 * clamp((W - 192) / 128));
-      y += round((140 + extra) * approach);
+      y += (140 + extra) * approach;
       c.save();
       c.translate(x, y);
       c.scale(2, 2);
-      leviathan(c, encounter("riftmaw"), frame);
+      // The whole encounter is already bobbing with the beam's source.
+      leviathan(c, encounter("riftmaw"), frame, 0);
       c.restore();
       break;
     case 8: {
       x = 211;
-      y += round((154 + extra) * approach);
-      const wyrm = { ...createWyrm(W, H), x, y, tick: frame, scale: 0.5 };
+      y += (154 + extra) * approach;
+      c.translate(x, y);
+      const wyrm = { ...createWyrm(W, H), x: 0, y: 0, tick: frame, scale: 0.5 };
       wyrm.parts.forEach((p, i) => {
-        p.x = x - (i ? 26 : 0);
-        p.y = y + (i === 1 ? -40 : i === 2 ? 40 : 0);
+        p.x = i ? -26 : 0;
+        p.y = i === 1 ? -40 : i === 2 ? 40 : 0;
       });
       drawWyrm(c, wyrm);
-      socket(c, x, y);
+      socket(c, 0, 0);
       break;
     }
     case 9:
-      x = 216 + round(entry * approach);
+      x -= 8;
       y = 41;
+      c.translate(x, y);
       drawBlucifer(c, {
-        x: x + 25, ground: y + 85, scale: 0.25, tick: frame, phase: 1, run: 0,
+        x: 25, ground: 85, scale: 0.25, tick: frame, phase: 1, run: 0,
         stomp: 0, charge: clamp(t * 2 - 0.4), hit: 0, sleeping: false, armor: 2,
       });
   }
   c.restore();
   const point = (a: number, b: number) => ({
-    x: view.x + round((a - 224) * scale),
-    y: view.y + round((b - 64) * scale),
+    x: view.x + (a - 224) * scale,
+    y: view.y + (b - 64) * scale,
   });
   return { source: point(x, y), twin: sector === 6 ? point(x + 76, 136 - y) : undefined };
 }
@@ -271,12 +280,15 @@ function lifts(c: Context, view: Stage, t: number, lit = false, scale = 0.5) {
   c.scale(scale, scale);
   for (let x = -64 + (40 * t) % 104; x < view.width / scale + 20; x += 104) {
     const y = 48 * view.ground / 119 / scale - x / 8;
-    rect(c, ink, x, y, 3, 23);
-    rect(c, ink, x - 16, y + 21, 35, 26);
-    rect(c, crimson, x - 13, y + 24, 29, 20);
-    rect(c, lit ? gold : ice, x - 11, y + 26, 25, 10);
-    rect(c, ink, x, y + 25, 3, 12);
-    if (lit) glow(c, gold + "99", x, y + 31, 19);
+    c.save();
+    c.translate(x, y);
+    rect(c, ink, 0, 0, 3, 23);
+    rect(c, ink, -16, 21, 35, 26);
+    rect(c, crimson, -13, 24, 29, 20);
+    rect(c, lit ? gold : ice, -11, 26, 25, 10);
+    rect(c, ink, 0, 25, 3, 12);
+    if (lit) glow(c, gold + "99", 0, 31, 19);
+    c.restore();
   }
   c.restore();
 }
@@ -306,18 +318,21 @@ function beam(c: Context, source: Point, target: Point, t: number, color: string
   const dx = source.x - target.x, dy = source.y - target.y;
   const vertical = Math.abs(dy) > Math.abs(dx);
   const length = Math.max(Math.abs(dx), Math.abs(dy));
-  for (let i = 0; i < length * fire; i++) {
-    const d = i / length;
-    const jitter = Math.sin(d * Math.PI) * Math.sin(i / 5 + round(t * 24)) * 3;
+  if (!fire || !length) return;
+  c.beginPath();
+  c.moveTo(source.x, source.y);
+  for (let i = 1; i <= Math.ceil(length * fire); i++) {
+    const d = Math.min(fire, i / length);
+    const jitter = Math.sin(d * Math.PI) * Math.sin(i / 5 + t * 24) * 3;
     const x = source.x - d * dx + (vertical ? jitter : 0);
     const y = source.y - d * dy + (vertical ? 0 : jitter);
-    if (vertical) {
-      rect(c, color, x - 3, y, 7, 1);
-      rect(c, white, x - 1, y, 3, 1);
-    } else {
-      rect(c, color, x, y - 3, 1, 7);
-      rect(c, white, x, y - 1, 1, 3);
-    }
+    c.lineTo(x, y);
+  }
+  c.lineJoin = "round";
+  for (const [stroke, width] of [[color, 7], [white, 3]] as const) {
+    c.strokeStyle = stroke;
+    c.lineWidth = width;
+    c.stroke();
   }
 }
 
@@ -384,8 +399,11 @@ export function drawTakeover(c: Context, sector: Sector, t: number, light: boole
   const { x, y } = source;
   const charge = clamp((t - 0.42) / 0.16);
   if (charge) {
-    glow(c, crimson, x, y, 24 * charge);
-    disc(c, white, x, y, round(4 * charge));
+    c.save();
+    c.translate(x, y);
+    glow(c, crimson, 0, 0, 24 * charge);
+    disc(c, white, 0, 0, round(4 * charge));
+    c.restore();
   }
   beam(c, source, target, t, crimson);
   if (twin) beam(c, twin, target, t, plasma);

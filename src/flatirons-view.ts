@@ -863,7 +863,7 @@ export function drawFlatirons(
   // Keep the summit at 86% on desktop, allowing for the crop on phones.
   const opening = width * 0.86 + (span - width) * 0.1 - (span * 456) / W;
   const left = centered + (opening - centered) * remaining ** 2;
-  const tilt = reducedMotion.matches ? 0 : Math.round(terrainH * 0.23 * defeat * defeat * (3 - 2 * defeat));
+  const tilt = reducedMotion.matches ? 0 : terrainH * 0.23 * defeat * defeat * (3 - 2 * defeat);
   // Shift the whole landscape together, including the blast behind the ridge.
   const terrainTop = height - terrainH + Math.round(terrainH * 0.04) + tilt;
   const base = terrainTop - lift + terrainH * 0.31;
@@ -936,7 +936,7 @@ export function drawFlatirons(
   cache.layers.forEach((strip, i) => {
     // Lift the distant range on phones, keeping the nearest meadow grounded.
     const offset = lift * Math.max(0, 1 - (i + 1) / 3);
-    blend(strip, (layer) => scroll(layer, speeds[i], Math.round(terrainTop - offset), terrainH));
+    blend(strip, (layer) => scroll(layer, speeds[i], terrainTop - Math.round(offset), terrainH));
   });
   if (blast > 0) {
     const r = blastWidth * 0.65;

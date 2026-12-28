@@ -69,7 +69,7 @@ function maroonLake(c: Context, t: number, w: number, h: number) {
         const f = 1 - Math.max(0, (t - j * 0.006) / hit) ** 2;
         const a = x + side * w * 0.387 * f, b = y + side * r * Math.sin(f * 2.6);
         glow(c, twin.E + "8a", a, b, s * (1 - j * 0.08));
-        if (!j) c.drawImage(twin.heart, round(a - s / 2), round(b - s / 2), s, s);
+        if (!j) c.drawImage(twin.heart, a - s / 2, b - s / 2, s, s);
       }
     }
     for (let i = 0; i < 12; i++) {
@@ -202,13 +202,15 @@ function sandstorm(c: Context, t: number, w: number, h: number) {
   const gust = ease((t - 0.16) / 0.78);
   const span = Math.max(h * 0.78, w * 0.87);
   const crest = x + (w + span * 0.65) * (0.5 - gust);
-  const rim = round(h * (1.05 - 0.55 * Math.sin(gust * Math.PI)));
-  for (let i = rim; i < h; i++) {
-    const f = (i - rim) / (0.5 * h);
+  const rim = h * (1.05 - 0.55 * Math.sin(gust * Math.PI));
+  c.save();
+  c.translate(crest, rim);
+  for (let i = 0; i < h - rim; i++) {
+    const f = i / (0.5 * h);
     const bend = Math.sin(f * Math.PI);
-    const left = round(crest - span * (0.37 * Math.sqrt(f) + 0.61 * f + 0.12 * bend));
-    const fold = round(crest + span * (0.14 * Math.sin(f * 3.4) - 0.49 * f));
-    const right = round(crest + span * (0.55 * f + 0.46 * f * f - 0.064 * bend));
+    const left = round(-span * (0.37 * Math.sqrt(f) + 0.61 * f + 0.12 * bend));
+    const fold = round(span * (0.14 * Math.sin(f * 3.4) - 0.49 * f));
+    const right = round(span * (0.55 * f + 0.46 * f * f - 0.064 * bend));
     rect(c, "#732744", left, i, right - left + 1);
     rect(c, "#ac3445", fold, i, round((right - fold) * (1 - f * 0.47)));
     rect(c, sand[1], left, i, fold - left);
@@ -217,6 +219,7 @@ function sandstorm(c: Context, t: number, w: number, h: number) {
     if (f < 0.48) rect(c, gold, fold - 1, i, 2);
     if (i % 4 === 0 && f > 0.16) rect(c, sand[1], left + 5, i, round((fold - left) * (0.48 + 0.27 * Math.cos(i * 7))));
   }
+  c.restore();
   c.globalAlpha = 1 - ease((t - 0.6) * 3);
   for (let i = 0; i < 165; i++) {
     const dx = w * (i * 0.618 + 4 - t * (1 + i % 3)) % w;
