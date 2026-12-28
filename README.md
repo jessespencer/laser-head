@@ -99,9 +99,23 @@ commit since the last stable tag and picks one version for the deployment.
   (`chore:`) when no feature is included.
 
 Major releases require an explicit version bump in `package.json`, even for `feat!:`.
-After deployment, Pages tags the commit and publishes [release notes](https://github.com/jessespencer/laser-head/releases)
-with the merged PRs and comparison. Retrying keeps the version and notes.
+After deployment, Pages tags the commit and publishes [release notes](https://github.com/jessespencer/laser-head/releases).
+Every release links to the merged PRs and comparison. Retrying keeps the version and notes.
 Run `git fetch --tags` before building locally to include recent releases.
+
+### Named minor releases
+
+Feature PRs include a new `docs/releases/<feature-slug>.md` file. Its first
+line names the update (for example, `# The Portal Update`). The rest is
+Markdown for players, with a short introduction, highlights and how to play.
+Pages adds the version and a link to the game. If several features ship
+together, the first file by name supplies the title and the rest get their
+own sections. Only files added since the last stable tag count.
+
+Without a release file, Pages builds a name and highlights from the feature
+subjects and changes to **Features** above. Preview a committed change locally
+with `node scripts/release-notes.mjs v3.1.1 v3.2.0`, substituting the previous
+and upcoming tags. This reads through `HEAD` and publishes nothing.
 
 ## Controls
 
