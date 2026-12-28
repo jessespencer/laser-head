@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+export const featurePrefix = /^feat(?:\([^)]+\))?!?:\s/;
+
 // Only shipped versions count. A retry of a tagged commit keeps its number.
 export function gameVersion(base, cwd = process.cwd()) {
   if (!existsSync(join(cwd, ".git"))) return base;
@@ -19,7 +21,7 @@ export function gameVersion(base, cwd = process.cwd()) {
 
   // Pages can ship several PRs together. A later fix must not hide a feature.
   const subjects = git("log", "--format=%s", `${latest}..HEAD`).split("\n");
-  if (subjects.some(subject => /^feat(?:\([^)]+\))?!?:\s/.test(subject))) {
+  if (subjects.some(subject => featurePrefix.test(subject))) {
     return `${major}.${minor + 1}.0`;
   }
   return `${major}.${minor}.${patch + 1}`;
