@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  BOARDING, BOARD, TAKEOFF, UNDERGROUND, RELOAD, airportCheckpoint, dropSight, onPlane, parkedJet,
+  BLACKOUT, BOARDING, BOARD, MUSTANG, TAKEOFF, UNDERGROUND, RELOAD,
+  airportCheckpoint, airportScroll, dropSight, onPlane, parkedJet,
 } from "./airport.ts";
 import { bombReady, createSim, retryLevel, startNextLevel, stepSim, type Sim } from "./sim.ts";
 import { PLAYER_SIZE, setCanvasSize } from "./types.ts";
@@ -109,6 +110,22 @@ test("the runway sight accounts for fall time and a red case chains through the 
     assert.equal(s.airport.bestBlast, 3);
     assert.equal(s.airport.destroyed, 3);
     assert.equal(s.state.kills, 3);
+  }
+});
+
+test("the runway scroll slows to a stop over the first 90 ticks of blackout", () => {
+  for (const [w, h] of [[1280, 720], [520, 1126]]) {
+    setCanvasSize(w, h);
+    const cruise = airportScroll(BLACKOUT) - airportScroll(BLACKOUT - 1);
+    let previous = cruise;
+    for (let t = BLACKOUT + 1; t <= BLACKOUT + 90; t++) {
+      const distance = airportScroll(t) - airportScroll(t - 1);
+      assert.ok(distance > 0 && distance < previous);
+      previous = distance;
+    }
+    const stopped = airportScroll(BLACKOUT + 90);
+    assert.ok(Math.abs(stopped - airportScroll(BLACKOUT) - 45 * cruise) < 1e-8);
+    assert.equal(airportScroll(MUSTANG), stopped);
   }
 });
 

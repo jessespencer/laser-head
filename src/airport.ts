@@ -63,10 +63,13 @@ export function autopilot(sim: Sim) {
     !!(sim.airport.boss && ejecting(sim.airport.boss));
 }
 const speed = () => (W + 140) / 310;
+const coastTicks = 90;
 export function airportScroll(frame: number) {
   const tick = Math.max(0, Math.min(frame, BLACKOUT) - BOARD);
-  // Accelerate down the runway, then match the speed of the rolling carts.
-  return speed() * (tick < 240 ? tick * tick / 480 : tick - 120);
+  if (tick < 240) return speed() * (tick * tick / 480);
+  // Keep pace with the carts, then brake evenly as the runway lights go out.
+  const coast = Math.min(coastTicks, Math.max(0, frame - BLACKOUT));
+  return speed() * (tick - 120 + coast * (1 - coast / (2 * coastTicks)));
 }
 
 export const parkedJet = () => ({ x: Math.max(132, W * 0.16), y: runway() - 65 });
@@ -448,13 +451,13 @@ function changePhase(sim: Sim, b: Mustang, actions: Actions) {
     finish(sim, b);
   } else if (b.pose.phase === 1 && b.hp === CHARGE_HP) {
     clearField(sim);
-    a.boss = createBlucifer(2);
+    a.boss = createBlucifer(2, b.pose);
     updatePose(a.boss);
     actions.offerHeart(sim, p, true);
     playSound("neigh");
   } else if (b.pose.phase === 2 && b.hp === DUEL_HP) {
     clearField(sim);
-    a.boss = createBlucifer(3);
+    a.boss = createBlucifer(3, b.pose);
     a.from = { x: p.x, y: p.y };
     a.boss.wreck = { x: W * 0.28, y: H * 0.49 };
     updatePose(a.boss);
