@@ -15,7 +15,7 @@ import { drawDunesLandscape } from "./dunes-landscape-view";
 import { terminal } from "./airport-landscape-view";
 import { titan, stoneClaw, reactor } from "./boss-view";
 import { chest, helmet, sleigh, engine } from "./krampus-sprites-view";
-import { drawTrainPreview, phantomEngine } from "./locomotive-view";
+import { drawSkiTrain, phantomEngine } from "./locomotive-view";
 import { drawYeti } from "./ski-yeti-view";
 import { red, blue } from "./sentinels-view";
 import { leviathan } from "./river-boss-view";
@@ -351,7 +351,7 @@ export function drawLandscape(c: Context, sector: Sector, light: boolean) {
     trestle(c, 320, 144, 108);
     c.translate(200, 108);
     c.scale(2 / 3, 2 / 3);
-    drawTrainPreview(c);
+    drawSkiTrain(c);
   } else {
     c.drawImage(alpine.sky, 0, 0, 320, 144);
     c.globalAlpha = light ? 1 : 0.56;
