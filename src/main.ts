@@ -251,8 +251,9 @@ function showUploadScreen() {
 
   const start = document.getElementById("play-btn")!;
   function showControls() {
+    const movementKeys = "<kbd>WASD</kbd> / <kbd>Arrows</kbd>";
     if (startingLevel === 9) {
-      document.getElementById("move-keys")!.innerHTML = "<kbd>WASD</kbd> Fly";
+      document.getElementById("move-keys")!.innerHTML = `${movementKeys} Fly`;
       document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Lasers";
       document.getElementById("touch-help")!.textContent = "Drag to fly and fire · Tap Bomb when the sight turns green";
       return;
@@ -271,7 +272,7 @@ function showUploadScreen() {
     }
     const train = startingLevel === 4;
     document.getElementById("move-keys")!.innerHTML = train
-      ? "<kbd>A/D</kbd> Speed <kbd>Down</kbd> Duck" : "<kbd>WASD</kbd> Move";
+      ? "<kbd>A/D</kbd> Speed <kbd>Down</kbd> Duck" : `${movementKeys} Move`;
     document.getElementById("action-keys")!.innerHTML = train
       ? "<kbd>Up</kbd> Jump <kbd>Space</kbd> Fire <kbd>W</kbd> Boost" : "<kbd>Space</kbd> Fire";
     document.getElementById("touch-help")!.textContent = train
