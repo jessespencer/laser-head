@@ -454,6 +454,10 @@ function pauseGame() {
       <button id="menu">Menu</button>
     </div>`);
   overlay.querySelector(".level-help")!.after(accessoryShelf(sim.player));
+  overlay.oncancel = (event) => {
+    event.preventDefault();
+    resumeGame();
+  };
   document.getElementById("resume")!.onclick = resumeGame;
   if (playtest && !bench) {
     if (sim.sector === 6 || sim.sector === 8 || sim.sector === 9) {

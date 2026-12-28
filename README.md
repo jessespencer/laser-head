@@ -137,9 +137,8 @@ and upcoming tags. This reads through `HEAD` and publishes nothing.
 | X | Launch a charged bomb, then optionally press again to detonate early |
 | M / N | Toggle sound effects / music |
 | Drag on the field | In flight, move and fire together. On touchscreens tap Bomb to launch and Burst to detonate early. |
-| P | Pause / resume. Open **Controls and tips** while paused for level help. |
+| P or Esc | Pause / resume. Choose **Menu** to quit. Open **Controls and tips** while paused for level help. |
 | Enter or Space | Play the selected open level on the map, continue to the next level or retry |
-| Esc | Pause. Press Esc again to quit to the menu. |
 
 ## Tests and benchmarks
 
