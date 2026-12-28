@@ -317,7 +317,7 @@ function beam(c: Context, source: Point, target: Point, t: number, color: string
   }
 }
 
-export function drawClearedLocation(c: Context, sector: Sector, light: boolean) {
+export function drawLandscape(c: Context, sector: Sector, light: boolean) {
   const { width: W, height: H, scale } = sceneSize(c);
   if (!shot || shot.sector !== sector || shot.light !== light ||
       shot.image.width !== c.canvas.width || shot.image.height !== c.canvas.height ||
@@ -328,7 +328,7 @@ export function drawClearedLocation(c: Context, sector: Sector, light: boolean) 
 }
 
 export function drawTakeover(c: Context, sector: Sector, t: number, light: boolean) {
-  const view = drawClearedLocation(c, sector, light);
+  const view = drawLandscape(c, sector, light);
   const { target, width: W, height: H } = view;
   const hit = clamp((t - 0.68) / 0.27);
   c.save();
@@ -367,7 +367,7 @@ export function drawTakeover(c: Context, sector: Sector, t: number, light: boole
 }
 
 export function drawPortalClosure(c: Context, sector: Sector, t: number, light: boolean) {
-  const view = drawClearedLocation(c, sector, light);
+  const view = drawLandscape(c, sector, light);
   c.save();
   c.imageSmoothingEnabled = false;
   if (sector === 2) pearlPower(c, t, view);
