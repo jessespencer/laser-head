@@ -8,7 +8,7 @@ old scores. Remembering a playable pilot separately saves only the finished
 sprite and two eye positions in browser storage. Forgetting a pilot, clearing
 score thumbnails and removing a public portrait are separate actions.
 
-The Local / World switch opens the public board on demand. A direct link ending
+Hi score opens World first. Local remains available even when World is offline. A direct link ending
 in `#world` opens World without signing in. Benchmarks and playtests never offer
 posting. Public scores are casual, client-reported results across all starting
 levels. The Worker validates positive integers, initials and the sprite format.
@@ -24,7 +24,12 @@ It does not verify gameplay or guarantee one entry per human.
   best score, achievement time, post time, consent version and, only when opted
   in, the latest portrait and sharing time. Higher scores replace lower ones.
   Ties go to the earlier achievement, then the earlier row. The public API exposes
-  initials, score, optional sprite and a flag indicating ownership to that browser.
+  initials, score, default head flag, optional sprite and a flag indicating ownership to that browser.
+- New posts without a loaded photo set `defaultHead` and use the bundled game
+  sprite. Both the default head and initials-only options omit image bytes.
+  A loaded but unshared pilot shows initials even after switching to the default
+  pilot. Existing entries without a flag retain their previous appearance.
+  No upload history is tracked.
 - Notice v1 in `src/world-view.ts` asks players to confirm they are at least 13
   and old enough to consent locally. The optional portrait control starts off.
   Players affirm permission to share the displayed portrait and are told anyone
@@ -61,7 +66,10 @@ npx wrangler@4 deploy
 curl --fail https://laser-scores.jessespencer.dev/board
 ```
 
-The initial schema is idempotent. Use an explicit migration for future changes.
+For a pre-existing database, check `PRAGMA table_info(pilots)`. If `default_head`
+is missing, run `npx wrangler@4 d1 execute laser-head-world --remote --file worker/add-default-head.sql`
+once **before** deploying the Worker. The initial schema includes the column
+for fresh databases. Older clients can keep posting without a flag.
 For local testing see the [README](../README.md#local-world-board). The test
 suite runs the same SQL against in-memory SQLite. To check a release, use two
 independent browser profiles to verify the opt-in, public display, one-time

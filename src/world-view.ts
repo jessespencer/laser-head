@@ -1,4 +1,4 @@
-import { pilotCanvas, pilotPixels } from "./avatar-view";
+import { defaultSprite, pilotCanvas, pilotPixels, spriteSize } from "./avatar-view";
 import type { Pilot } from "./types";
 import { validInitials, worldNotice, type WorldBoard, type WorldEntry } from "./world";
 import "./world.css";
@@ -41,8 +41,19 @@ function failure(error: unknown) {
   return error instanceof Error && error.name === "Error" ? error.message : "Couldn’t reach World. Please try again.";
 }
 
-function editor(host: HTMLElement, pilot: Pilot | null, name: string, score: number, cancel: () => void, current?: WorldEntry) {
-  const pixels = pilot?.eyeOffsets ? pilotPixels(pilot.image) : current?.portrait;
+// A player who switched away from an uploaded pilot (null) keeps initials.
+export type WorldPilot = "default" | Pilot | null;
+
+function defaultBadge() {
+  const badge = new Image(spriteSize, spriteSize);
+  badge.alt = "Default pilot";
+  void defaultSprite.then(({ image }) => { badge.src = image.src; });
+  return badge;
+}
+
+function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: number, cancel: () => void, current?: WorldEntry) {
+  const useDefault = pilot === "default" && (!current || current.defaultHead);
+  const pixels = pilot && pilot !== "default" ? pilotPixels(pilot.image) : current?.portrait;
   host.innerHTML = `
     <form class="world-editor">
       <h2>${current ? "Edit entry" : "Post to World"}</h2>
@@ -55,7 +66,9 @@ function editor(host: HTMLElement, pilot: Pilot | null, name: string, score: num
         I’m at least 13 and old enough to consent where I live.</label>
       <label class="world-check" ${pixels ? "" : "hidden"}><input type="checkbox" name="share">
         <span><strong>Show my pixel portrait.</strong> I have permission to share it. Anyone can see and copy it.</span></label>
-      <p>Posting initials alone removes any previous portrait. Your original photo stays here.</p>
+      <p>${useDefault
+        ? "The default pilot will appear beside your initials and replace any previous portrait."
+        : "Posting initials alone removes any previous portrait. Your original photo stays here."}</p>
       <details><summary>Privacy &amp; removal</summary>
         <p>Laser Head stores your best score, initials, sharing choices and any shared portrait on Cloudflare until you delete your entry. A cookie lets anyone using this browser manage your entry.</p>
         <p>Save a recovery code in World before clearing cookies. Removing a portrait keeps your score. Recovery backups may last seven days.</p>
@@ -69,6 +82,7 @@ function editor(host: HTMLElement, pilot: Pilot | null, name: string, score: num
   const submit = form.querySelector("button")!;
   field.value = (name.replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
   field.oninput = () => { field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+  if (useDefault) form.querySelector(".world-preview")!.prepend(defaultBadge());
   if (pixels) {
     const preview = pilotCanvas(pixels)!;
     preview.setAttribute("aria-label", "Your pixel portrait");
@@ -93,7 +107,7 @@ function editor(host: HTMLElement, pilot: Pilot | null, name: string, score: num
     }
     const post = {
       name: field.value, score, eligible: true, notice: worldNotice,
-      ...(pixels && share.checked ? { share: true, pixels } : { share: false }),
+      ...(pixels && share.checked ? { share: true, pixels } : { share: false, defaultHead: useDefault }),
     };
     const controls = form.querySelectorAll("input,button");
     controls.forEach(control => control.setAttribute("disabled", ""));
@@ -102,7 +116,8 @@ function editor(host: HTMLElement, pilot: Pilot | null, name: string, score: num
       await api("/session", {});
       if (!form.isConnected) return;
       const saved = await api("/score", post);
-      const note = post.share ? "Score and portrait posted." : "Score posted with initials only.";
+      const note = useDefault ? "Score posted with the default pilot."
+        : post.share ? "Score and portrait posted." : "Score posted with initials only.";
       const best = saved.score > score ? " Kept your higher score." : "";
       if (form.isConnected) void renderWorld(host, pilot, note + best);
     } catch (error) {
@@ -119,7 +134,7 @@ function entryRow(entry: WorldEntry, rank: string) {
   position.textContent = rank;
   const score = document.createElement("b");
   score.textContent = entry.score.toLocaleString();
-  const face = pilotCanvas(entry.portrait ?? "");
+  const face = entry.defaultHead ? defaultBadge() : pilotCanvas(entry.portrait ?? "");
   const badge = document.createElement("span");
   badge.className = "world-badge";
   if (face) badge.append(face);
@@ -128,7 +143,7 @@ function entryRow(entry: WorldEntry, rank: string) {
   return row;
 }
 
-async function renderWorld(host: HTMLElement, pilot: Pilot | null, note = "") {
+async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
   host.innerHTML = '<p role="status">Loading World…</p><div class="world-list"></div><div class="world-actions"></div>';
   const list = host.querySelector<HTMLElement>(".world-list")!;
   const actions = host.querySelector<HTMLElement>(".world-actions")!;
@@ -220,11 +235,11 @@ async function renderWorld(host: HTMLElement, pilot: Pilot | null, note = "") {
   }
 }
 
-export function bindWorldBoard(dialog: HTMLDialogElement, pilot: () => Pilot | null) {
+export function bindWorldBoard(dialog: HTMLDialogElement, pilot: () => WorldPilot) {
   const world = dialog.querySelector<HTMLElement>(".world")!;
   const local = dialog.querySelector<HTMLElement>("#leaderboard")!;
   const clear = dialog.querySelector<HTMLButtonElement>("#clear-scores-photos")!;
-  const [here, global] = dialog.querySelectorAll<HTMLButtonElement>(".board-switch button");
+  const [global, here] = dialog.querySelectorAll<HTMLButtonElement>(".board-switch button");
   function select(showWorld: boolean) {
     here.setAttribute("aria-pressed", String(!showWorld));
     global.setAttribute("aria-pressed", String(showWorld));
@@ -240,14 +255,16 @@ export function bindWorldBoard(dialog: HTMLDialogElement, pilot: () => Pilot | n
   here.onclick = () => select(false);
   global.onclick = () => select(true);
   dialog.addEventListener("close", () => select(false));
-  if (location.hash === "#world") {
+  function open() {
     select(true);
     dialog.showModal();
     global.focus();
   }
+  if (location.hash === "#world") open();
+  return open;
 }
 
-export function bindWorldPost(dialog: HTMLDialogElement, pilot: Pilot, name: string, score: number) {
+export function bindWorldPost(dialog: HTMLDialogElement, pilot: WorldPilot, name: string, score: number) {
   const run = dialog.querySelector<HTMLElement>(".run-panel")!;
   const post = button("Post to World", () => {
     const host = document.createElement("div");

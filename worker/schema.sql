@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS pilots (
   notice INTEGER NOT NULL,
   portrait TEXT,
   consented INTEGER,
+  default_head INTEGER NOT NULL DEFAULT 0 CHECK (default_head IN (0, 1)),
   CHECK (portrait IS NULL OR consented IS NOT NULL)
 ) STRICT;
 CREATE INDEX IF NOT EXISTS standings ON pilots(score DESC, achieved, id);

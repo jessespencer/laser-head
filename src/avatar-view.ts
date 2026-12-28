@@ -3,6 +3,15 @@ import type { EyeOffsets } from "./types";
 import { palette, spriteSize, packPixels, unpackPixels } from "./pilot-pixels";
 
 export { spriteSize };
+
+const original = new Image();
+original.src = `${import.meta.env.BASE_URL}default-head.png`;
+export const defaultSprite = original.decode().then(async () => {
+  const img = spriteImage(portrait(original));
+  await img.decode();
+  return { image: img };
+});
+
 const colors = palette.map((rgb) => [rgb >> 16, (rgb >> 8) & 255, rgb & 255]);
 
 export function pilotPixels(sprite: HTMLCanvasElement | HTMLImageElement) {
