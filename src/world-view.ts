@@ -61,7 +61,7 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
         <label>Initials<input name="initials" maxlength="3" autocapitalize="characters" autocomplete="off" required></label>
         <b>${score.toLocaleString()}</b>
       </div>
-      <p>Anyone can see your initials and best posted score. Remove your entry anytime in Hi score → World.</p>
+      <p>Anyone can see your initials and best posted score. Remove your entry anytime in Leaderboard → World.</p>
       <label class="world-check"><input type="checkbox" name="eligible" required>
         I’m at least 13 and old enough to consent where I live.</label>
       <label class="world-check" ${pixels ? "" : "hidden"}><input type="checkbox" name="share">

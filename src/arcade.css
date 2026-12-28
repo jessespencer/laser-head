@@ -68,7 +68,7 @@ img {
   image-rendering: pixelated;
 }
 button,
-.insert-coin,
+.tip-jar,
 kbd,
 h1,
 h2 {
@@ -78,7 +78,7 @@ h2 {
   text-transform: uppercase;
 }
 button,
-.insert-coin {
+.tip-jar {
   cursor: pointer;
   color: var(--text);
   background: var(--surface);
@@ -89,18 +89,18 @@ button,
   transition: transform 120ms;
 }
 button:hover,
-.insert-coin:hover,
+.tip-jar:hover,
 button.drag {
   background: var(--hover);
   transform: translateY(-2px);
 }
 button:active,
-.insert-coin:active {
+.tip-jar:active {
   transform: translateY(2px);
   box-shadow: none;
 }
 :focus-visible,
-.insert-coin:focus-visible {
+.tip-jar:focus-visible {
   outline: 3px solid var(--beam);
   outline-offset: 4px;
   box-shadow: 0 0 0 8px var(--shadow);
@@ -194,7 +194,7 @@ header {
   justify-content: space-between;
 }
 header button,
-header .insert-coin {
+header .tip-jar {
   min-height: 48px;
   font-size: 13px;
   box-shadow: 0 4px var(--shadow);
@@ -202,7 +202,7 @@ header .insert-coin {
 #scores {
   color: var(--accent);
 }
-.insert-coin {
+.tip-jar {
   margin-right: auto;
   white-space: nowrap;
   padding-block: 4px;
@@ -211,17 +211,17 @@ header .insert-coin {
   gap: 12px;
   text-decoration: none;
 }
-.insert-coin svg {
+.tip-jar svg {
   width: 32px;
   height: 32px;
 }
-.insert-coin small {
+.tip-jar small {
   display: block;
   font: bold 12px/1.25 ui-monospace, monospace;
   text-transform: none;
   color: var(--muted);
 }
-.insert-coin .glint {
+.tip-jar .glint {
   animation: coin-glint 4s steps(2) infinite;
 }
 @keyframes coin-glint {
@@ -496,7 +496,7 @@ progress {
 }
 @media (max-width: 800px) {
   header button,
-  header .insert-coin {
+  header .tip-jar {
     min-height: 44px;
     padding: 4px 6px;
     font-size: 10px;
@@ -504,12 +504,12 @@ progress {
   .icon-button {
     width: 44px;
   }
-  .insert-coin,
+  .tip-jar,
   nav,
   header {
     gap: 6px;
   }
-  .insert-coin svg {
+  .tip-jar svg {
     width: 24px;
     height: 24px;
   }
@@ -533,13 +533,8 @@ progress {
     gap: 4px;
   }
   header button,
-  header .insert-coin {
+  header .tip-jar {
     padding-inline: 3px;
-  }
-  #scores {
-    padding-inline: 0;
-    min-width: 7.2em;
-    max-width: 9em;
   }
 }
 @media (max-width: 480px) {
@@ -547,7 +542,7 @@ progress {
     flex-wrap: wrap;
     row-gap: 12px;
   }
-  .insert-coin {
+  .tip-jar {
     margin-right: 0;
   }
   nav {
