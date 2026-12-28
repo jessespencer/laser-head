@@ -37,7 +37,7 @@ const ice = [
 
 function lettering() {
   const canvas = document.createElement("canvas");
-  canvas.width = 368;
+  canvas.width = 372;
   canvas.height = 66;
   const ctx = canvas.getContext("2d")!;
   const pixels: { x: number; y: number; row: number; hot: boolean }[] = [];
@@ -46,7 +46,8 @@ function lettering() {
       for (let col = 0; col < 8; col++) {
         if (bits & (128 >> col))
           pixels.push({
-            x: 6 + i * 38 + (i >= 5 ? 12 : 0) + col * 4 + (10 - row),
+            // The outer shadow reaches eight pixels left of the L.
+            x: 9 + i * 38 + (i >= 5 ? 12 : 0) + col * 4 + (10 - row),
             y: 6 + row * 4,
             row,
             hot: i < 5,
@@ -77,7 +78,7 @@ function lettering() {
   return canvas;
 }
 
-const glints = [[23, 7], [141, 33], [223, 7], [342, 44]];
+const glints = [[26, 7], [144, 33], [226, 7], [345, 44]];
 
 export function drawMarquee(canvas: HTMLCanvasElement) {
   const wordmark = lettering();
