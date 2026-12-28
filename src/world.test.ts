@@ -1,0 +1,153 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import worker from "../worker/index.ts";
+import { packPixels, unpackPixels, spriteSize } from "./pilot-pixels.ts";
+import { readPilot, savePilot } from "./saved-pilot.ts";
+import { worldNotice } from "./world.ts";
+
+const pixels = btoa("\x01\x20\0" + "\x03".repeat(spriteSize ** 2 - 3));
+const post = { name: "ACE", score: 1200, notice: worldNotice, eligible: true, share: false };
+const origin = "https://jessespencer.dev";
+
+function setup(t) {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../worker/schema.sql", import.meta.url), "utf8"));
+  t.after(() => db.close());
+  const env = {
+    DB: {
+      prepare(query) {
+        const statement = db.prepare(query);
+        return {
+          bind(...args) {
+            return {
+              first: () => statement.get(...args) ?? null,
+              run: () => ({ meta: statement.run(...args) }),
+              all: () => ({ results: statement.all(...args) }),
+            };
+          },
+        };
+      },
+    },
+    WRITES: { limit: () => ({ success: true }) },
+  };
+  function guest() {
+    let cookie = "";
+    return async (path, input?, status = 200, source = origin) => {
+      const body = JSON.stringify(input);
+      const headers = new Headers({ origin: source, cookie });
+      if (body) {
+        headers.set("Content-Type", "application/json");
+        headers.set("Content-Length", String(Buffer.byteLength(body)));
+      }
+      const response = await worker.fetch(new Request("https://laser-scores.jessespencer.dev/" + path,
+        { method: body ? "POST" : "GET", body, headers }), env);
+      assert.equal(response.status, status, path);
+      const updated = response.headers.get("set-cookie");
+      if (updated) {
+        assert.match(updated, /^__Host-laser-pilot=.*Path=\/; HttpOnly; SameSite=Strict;.*Secure$/);
+        cookie = updated.split(";")[0];
+      }
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+      return response.json();
+    };
+  }
+  return { db, guest, env };
+}
+
+test("the fixed grid preserves exact visible colors and transparency across visits", t => {
+  const rgba = unpackPixels(pixels);
+  assert.deepEqual([...rgba.slice(0, 12)], [20, 15, 41, 255, 178, 119, 243, 255, 0, 0, 0, 0]);
+  assert.equal(packPixels(rgba), pixels);
+  let data = "";
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: () => data,
+    setItem: (_, value) => { data = value; },
+    removeItem: () => { data = ""; },
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, "localStorage", previous) : delete globalThis.localStorage);
+  const pilot = { pixels, eyes: [{ x: -0.125, y: 0 }, { x: 0.25, y: -0.125 }] };
+  assert.ok(savePilot(pilot));
+  assert.deepEqual(readPilot(), pilot);
+  for (const bad of ["{", JSON.stringify({ ...pilot, eyes: [{ x: 9, y: 0 }, pilot.eyes[1]] }),
+    JSON.stringify({ ...pilot, pixels: "data:image/png;base64,invalid" })]) {
+    data = bad;
+    assert.equal(readPilot(), null);
+  }
+  savePilot(pilot);
+  assert.ok(savePilot(null));
+  assert.equal(readPilot(), null);
+});
+
+test("World requires a guest, valid consent and exact palette bytes before accepting a portrait", async t => {
+  const { guest, env } = setup(t);
+  const api = guest();
+  await api("score", post, 401);
+  await api("session", {}, 403, "https://other.example");
+  await api("session", {});
+  for (const extra of [{ score: 0 }, { score: 1.5 }, { score: "2" }, { name: "<i>" },
+    { notice: 0 }, { eligible: false }, { pixels }, { share: true }, { share: true, pixels: "a" },
+    { share: true, pixels: btoa("\xff".repeat(1936)) }, { share: true, pixels: btoa("\0".repeat(1936)) }]) {
+    await api("score", { ...post, ...extra }, 400);
+  }
+  await api("score", { ...post, pixels: "x".repeat(4100) }, 413);
+  env.WRITES.limit = () => ({ success: false });
+  await api("score", post, 429);
+  assert.deepEqual(await api("board"), { top: [], own: null });
+});
+
+test("World exposes only public fields, keeps one best and can forget just the portrait", async t => {
+  const { guest, db } = setup(t);
+  const mine = guest(), other = guest();
+  await mine("session", {});
+  await mine("score", { ...post, share: true, pixels });
+  const first = db.prepare("SELECT achieved FROM pilots").get().achieved;
+  await other("session", {});
+  await other("delete", {});
+  assert.deepEqual(await other("board"), { top: [{ name: "ACE", score: 1200, portrait: pixels, mine: false }], own: null });
+  await mine("remove", {});
+  assert.equal((await mine("board")).top[0].portrait, null);
+  await mine("score", { ...post, name: "BEE", score: 10, share: true, pixels });
+  assert.equal(db.prepare("SELECT achieved FROM pilots").get().achieved, first);
+  assert.deepEqual((await mine("board")).top, [{ name: "BEE", score: 1200, portrait: pixels, mine: true }]);
+  await mine("score", { ...post, score: 2400 });
+  assert.deepEqual((await mine("board")).top, [{ name: "ACE", score: 2400, portrait: null, mine: true }]);
+});
+
+test("one-time recovery rotates ownership and prevents old codes or cookies from editing the entry", async t => {
+  const { guest } = setup(t);
+  const first = guest(), second = guest();
+  await first("session", {});
+  await first("score", { ...post, share: true, pixels });
+  const expired = await first("recovery", {});
+  const current = await first("recovery", {});
+  await second("session", {});
+  await second("restore", expired, 404);
+  await second("restore", current);
+  await first("restore", current, 404);
+  assert.equal((await first("board")).top[0].mine, false);
+  await first("remove", {});
+  assert.deepEqual((await second("board")).top, [{ name: "ACE", score: 1200, mine: true, portrait: pixels }]);
+  await second("delete", {});
+  assert.deepEqual(await first("board"), { top: [], own: null });
+});
+
+test("an off-board guest sees their own best below the public ten, with stable earlier ties", async t => {
+  const { guest } = setup(t);
+  const first = guest();
+  await first("session", {});
+  await first("score", post);
+  for (let i = 0; i < 11; i++) {
+    const other = guest();
+    await other("session", {});
+    await other("score", { ...post, name: String(100 + i), score: 1500 });
+  }
+  const board = await first("board");
+  assert.equal(board.top.length, 10);
+  assert.equal(board.top[0].name, "100");
+  assert.equal(board.top[9].name, "109");
+  assert.equal(board.own.score, 1200);
+  assert.equal((await guest()("board")).own, null);
+});

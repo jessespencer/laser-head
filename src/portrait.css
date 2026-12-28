@@ -100,6 +100,19 @@
 .portrait-editor label:hover {
   color: var(--accent);
 }
+.portrait-editor .remember-pilot {
+  grid-template-columns: 22px 1fr;
+  gap: 12px;
+  margin-top: 12px;
+  min-height: 44px;
+  font: 16px/1.4 system-ui, sans-serif;
+}
+.remember-pilot input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+#pilot-error:empty { display: none; }
 .portrait-editor .portrait-actions {
   margin-top: 14px;
 }

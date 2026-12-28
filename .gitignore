@@ -2,3 +2,7 @@ node_modules
 dist
 src/*.js
 .claude/launch.json
+
+.wrangler/
+.dev.vars*
+.env*
