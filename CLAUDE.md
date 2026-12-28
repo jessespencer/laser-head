@@ -26,6 +26,12 @@ Global preferences apply. This file records only what is specific to this repo.
   such as a new level, campaign or gameplay system. Use `fix:` for fixes and
   `chore:` for polish or maintenance. Any feature since the last stable tag
   triggers one minor release. Other deployments get a patch.
+- For each `feat:` PR, write `docs/releases/<feature-slug>.md` in the same PR.
+  Choose a short, distinctive name for its `#` heading. Follow it with a hook,
+  what changed for players, how to try it and any effect on saved progress.
+  Use [The Portal Update](https://github.com/jessespencer/laser-head/releases/tag/v3.1.0)
+  as the style guide. Pages adds the version, play link, PRs and comparison.
+  Leave previous release files alone. Patches need no file.
 - Only raise the version in `package.json` for an explicit override. Fetch
   tags before building locally. About and `dist/version.txt` share the same value.
 - Never call `Math.random` in game code. Use `random()` from `src/rng.ts` for
