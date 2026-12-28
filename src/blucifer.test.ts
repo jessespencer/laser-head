@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { airportCheckpoint, airportStops, autopilot, dropSight, onPlane } from "./airport.ts";
-import { BEAM_RADIUS, CHARGE_HP, DUEL, DUEL_HP, EJECT, MUSTANG_HP, hoof, horseEye } from "./blucifer.ts";
-import { getLasers } from "./laser.ts";
+import { BEAM_RADIUS, CHARGE_HP, DUEL, DUEL_HP, EJECT, MUSTANG_HP, hoof, horseEye, horseHits } from "./blucifer.ts";
+import { getLasers, spawnLaser } from "./laser.ts";
 import { bombReady, createSim, FINALE_TICKS, stepSim, type Sim, type SimInput } from "./sim.ts";
 import { PLAYER_HURT_FRACTION, PLAYER_SIZE, setCanvasSize } from "./types.ts";
 
@@ -133,6 +133,37 @@ test("a low pass collides with the gallop while a high pass clears it", () => {
   p.y = horseEye(b.pose).y;
   advance(s);
   assert.equal(s.state.lives, lives - 1);
+});
+
+test("a laser ending a stomp or gallop preserves the pose and the ejection beam tracks the jet", () => {
+  for (const stop of ["Blucifer", "Charge"] as const) {
+    const { s, b, p } = start(stop);
+    p.y = 133;
+    b.age = 194;
+    b.hp = (stop === "Blucifer" ? CHARGE_HP : DUEL_HP) + 0.25;
+    advance(s);
+    const eye = horseEye(b.pose);
+    spawnLaser(eye.x - 20, eye.y);
+    advance(s);
+    const next = s.airport.boss!;
+    assert.equal(next.pose.phase, b.pose.phase + 1);
+    assert.ok(b.pose.run > 0.7);
+    assert.deepEqual(horseEye(next.pose), horseEye(b.pose));
+    if (next.pose.phase === 2) {
+      assert.ok(next.pose.run > 0.85);
+      assert.equal(horseHits(next, { ...p, ...horseEye(next.pose) }), false);
+    }
+    advance(s, 10);
+    assert.ok(next.pose.run > 0 && next.pose.run < b.pose.run);
+    if (next.pose.phase === 3) {
+      const risingEye = horseEye(next.pose);
+      assert.equal(next.beams[0].angle, Math.atan2(next.wreck.y - risingEye.y, next.wreck.x - risingEye.x));
+      advance(s, EJECT - 10);
+      const origin = horseEye(next.pose);
+      assert.equal(next.beams[0].angle, Math.atan2(p.y - origin.y, p.x - origin.x));
+      assert.equal(next.beams[0].warning, 0);
+    }
+  }
 });
 
 test("the last plane hit ejects the pilot safely and restores normal controls", () => {

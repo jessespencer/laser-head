@@ -1,7 +1,7 @@
 import { playSound } from "./audio";
 import { spawnBlastRing, spawnExplosion, spawnSparks, triggerShake } from "./effects";
 import { getLasers, getUltraLasers } from "./laser";
-import { shotHits } from "./motion";
+import { easeBetween, shotHits } from "./motion";
 import { CANVAS_W as W, CANVAS_H as H, PLAYER_HURT_FRACTION, type Player } from "./types";
 
 export type HorsePose = {
@@ -17,19 +17,21 @@ export const DUEL_HP = 108;
 export const EJECT = 48;
 export const DUEL = 144;
 export const BEAM_RADIUS = 11;
+const chargeStart = 125;
 export const runway = () => Math.round(H * 0.86);
 
 export function horseEye(p: HorsePose) {
   return { x: p.x - (100 + 80 * p.run) * p.scale, y: p.ground - (340 - 150 * p.run) * p.scale };
 }
 
-export function createBlucifer(phase: HorsePose["phase"] = 1) {
+export function createBlucifer(phase: HorsePose["phase"] = 1, previous?: HorsePose) {
   const pose: HorsePose = {
     x: 0, ground: runway(), scale: 1, tick: 0, phase, run: 0, stomp: 0, charge: 0,
     hit: 0, sleeping: false, armor: phase === 1 ? 2 : 0,
   };
   return {
     pose, age: 0, hp: phase === 1 ? MUSTANG_HP : phase === 2 ? CHARGE_HP : DUEL_HP,
+    entry: previous && { x: previous.x, run: previous.run },
     stun: 0, motion: 0, beams: [] as Beam[], waves: [] as Point[], wreck: { x: 0, y: 0 },
   };
 }
@@ -64,12 +66,20 @@ export function updatePose(b: Mustang) {
   } else if (p.phase === 2) {
     // Gather, gallop through the pilot's lane, then circle back from the right.
     const t = age % 340;
-    p.run = clamp(Math.min((t - 125) / 47, (315 - t) / 55));
+    p.run = clamp(Math.min((t - chargeStart) / 47, (315 - t) / 55));
     const travel = W + 210 * s;
     if (t >= 170 && t < 254) p.x -= travel * (t - 170) / 84;
     if (t >= 254) p.x += (1 - clamp((t - 254) / 72)) * (W - p.x + 230 * s);
   } else if (age >= DUEL) {
     p.run = 0.45 * (1 - Math.cos(b.motion / 26));
+  }
+  // A final hit can land mid-stomp or mid-gallop. Rear up from that pose
+  // before the first attack in the next phase.
+  const settle = p.phase === 2 ? 16 : 32;
+  if (b.entry && age < settle) {
+    const weight = 1 - easeBetween(age, 0, settle);
+    p.x += (b.entry.x - p.x) * weight;
+    p.run = b.entry.run * weight;
   }
 }
 
@@ -108,7 +118,12 @@ export function stepBlucifer(b: Mustang, p: Player) {
     if (t === 99) fire(b, aimed, 29);
     if (t === 144) playSound("neigh");
   } else if (pose.phase === 3) {
-    if (age === 1) fire(b, Math.atan2(b.wreck.y - eye.y, b.wreck.x - eye.x), EJECT, 12);
+    if (age <= EJECT) {
+      // Keep the scripted warning on the jet's impact point as the eye rises.
+      const angle = Math.atan2(b.wreck.y - eye.y, b.wreck.x - eye.x);
+      if (age === 1) fire(b, angle, EJECT, 12);
+      else if (beams[0]) beams[0].angle = angle;
+    }
     if (age >= DUEL) {
       const t = (age - DUEL) % 224;
       if (t === 30 || t === 92) fire(b, aimed, 27, 17, t === 30 ? 0.003 : -0.003);
@@ -148,7 +163,8 @@ export function horseHits(b: Mustang, p: Player) {
   }
   if (b.waves.some(w => Math.abs(w.x - p.x) < half + 12 && p.y + half > w.y)) return true;
   const { run, phase, x, scale } = b.pose;
-  return phase === 2 && !b.stun && run > 0.85 && p.x > eye.x - half &&
+  // A stomp carried over from phase one isn't a charge.
+  return phase === 2 && b.age >= chargeStart && !b.stun && run > 0.85 && p.x > eye.x - half &&
     p.x < x + 54 * scale && p.y + half > eye.y - 25 * scale;
 }
 

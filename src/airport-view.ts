@@ -184,7 +184,7 @@ export function drawAirportBackground(c: Context, sim: Sim) {
     const red = !boss || boss.pose.phase === 1 ? 0 : boss.pose.phase === 2 ? clamp(boss.pose.tick / 63) : 1;
     drawAirportLandscape(c, tick, scroll, ground, {
       night, red, outage: tick - BLACKOUT, sunrise: finish > 60,
-      remaining: portal === EXIT ? airportScroll(BLACKOUT) - scroll : undefined,
+      remaining: portal === EXIT ? airportScroll(MUSTANG) - scroll : undefined,
     });
   }
   if (fraction > 0) {
