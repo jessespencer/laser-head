@@ -8,7 +8,7 @@ old scores. Remembering a playable pilot separately saves only the finished
 sprite and two eye positions in browser storage. Forgetting a pilot, clearing
 score thumbnails and removing a public portrait are separate actions.
 
-Hi score opens World first. Local remains available even when World is offline. A direct link ending
+Leaderboard opens World first. Local remains available even when World is offline. A direct link ending
 in `#world` opens World without signing in. Benchmarks and playtests never offer
 posting. Public scores are casual, client-reported results across all starting
 levels. The Worker validates positive integers, initials and the sprite format.

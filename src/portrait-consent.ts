@@ -81,7 +81,7 @@ export function bindClearPhotos(board: HTMLDialogElement, refreshBoard: () => Pr
         <p>${scoresOnly
           ? "Remove all portraits from this browser’s leaderboard? Names and scores will stay."
           : "Forget this pilot and its laser positions in this browser? You can choose the photo again later."}</p>
-        <p>To remove a public portrait, open Hi score → World.</p>
+        <p>To remove a public portrait, open Leaderboard → World.</p>
         ${!scoresOnly && hasScorePortraits() ? `
           <label><input type="checkbox">Also clear all portraits from local scores. Keep names and scores.</label>` : ""}
       </div>

@@ -68,6 +68,7 @@ img {
   image-rendering: pixelated;
 }
 button,
+.tip-jar,
 kbd,
 h1,
 h2 {
@@ -76,7 +77,8 @@ h2 {
     monospace;
   text-transform: uppercase;
 }
-button {
+button,
+.tip-jar {
   cursor: pointer;
   color: var(--text);
   background: var(--surface);
@@ -87,15 +89,18 @@ button {
   transition: transform 120ms;
 }
 button:hover,
+.tip-jar:hover,
 button.drag {
   background: var(--hover);
   transform: translateY(-2px);
 }
-button:active {
+button:active,
+.tip-jar:active {
   transform: translateY(2px);
   box-shadow: none;
 }
-:focus-visible {
+:focus-visible,
+.tip-jar:focus-visible {
   outline: 3px solid var(--beam);
   outline-offset: 4px;
   box-shadow: 0 0 0 8px var(--shadow);
@@ -188,13 +193,38 @@ header {
   width: 100%;
   justify-content: space-between;
 }
-header button {
+header button,
+header .tip-jar {
   min-height: 48px;
   font-size: 13px;
   box-shadow: 0 4px var(--shadow);
 }
+#scores,
+.tip-jar {
+  white-space: nowrap;
+  padding-block: 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 #scores {
   color: var(--accent);
+}
+.tip-jar {
+  margin-right: auto;
+  text-decoration: none;
+}
+#scores svg,
+.tip-jar svg {
+  width: 32px;
+  height: 32px;
+}
+.tip-jar .glint {
+  animation: coin-glint 4s steps(2) infinite;
+}
+@keyframes coin-glint {
+  0%, 88%, 100% { opacity: 0; }
+  94% { opacity: 1; }
 }
 #credits a {
   display: inline-flex;
@@ -228,12 +258,12 @@ dialog :focus-visible,
   width: 48px;
   padding: 0;
 }
-#theme svg,
+.icon-button svg,
 .actions svg {
   fill: currentColor;
   shape-rendering: crispEdges;
 }
-#theme svg {
+.icon-button svg {
   width: 24px;
   height: 24px;
 }
@@ -462,16 +492,29 @@ progress {
     padding-bottom: 6vh;
   }
 }
-@media (max-width: 740px) {
-  header button {
+@media (max-width: 800px) {
+  header button,
+  header .tip-jar {
     min-height: 44px;
-    padding: 6px;
+    padding: 4px 6px;
     font-size: 10px;
   }
+  .icon-button {
+    width: 44px;
+  }
+  #scores,
+  .tip-jar,
   nav,
   header {
-    gap: 5px;
+    gap: 6px;
   }
+  #scores svg,
+  .tip-jar svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-width: 740px) {
   footer {
     gap: 8px 16px;
     flex-wrap: wrap;
@@ -484,20 +527,38 @@ progress {
     width: min(100%, 150vh);
   }
 }
+@media (min-width: 481px) and (max-width: 530px) {
+  #scores,
+  .tip-jar,
+  header,
+  nav {
+    gap: 4px;
+  }
+  header button,
+  header .tip-jar {
+    padding-inline: 2px;
+  }
+  header :focus-visible {
+    outline-offset: 0;
+    box-shadow: 0 0 0 4px var(--shadow);
+  }
+  #scores svg,
+  .tip-jar svg {
+    width: 16px;
+    height: 16px;
+  }
+}
 @media (max-width: 480px) {
   header {
-    flex-direction: column-reverse;
-    gap: 12px;
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  .tip-jar {
+    margin-right: 0;
   }
   nav {
     width: 100%;
     justify-content: space-between;
-  }
-  #scores {
-    font-size: 12px;
-  }
-  #theme [role="tooltip"] {
-    top: calc(100% + 68px);
   }
 }
 @media (max-height: 620px) {
