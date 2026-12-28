@@ -13,8 +13,14 @@ export function gameVersion(base, cwd = process.cwd()) {
   const version = latest.slice(1);
   if (git("rev-parse", `${latest}^{commit}`) === git("rev-parse", "HEAD")) return version;
 
-  // A higher package version starts a new release line.
+  // An explicit release (for example, a new major) takes precedence.
   if (base.localeCompare(version, "en", { numeric: true }) > 0) return base;
   const [major, minor, patch] = version.split(".").map(Number);
+
+  // Pages can ship several PRs together. A later fix must not hide a feature.
+  const subjects = git("log", "--format=%s", `${latest}..HEAD`).split("\n");
+  if (subjects.some(subject => /^feat(?:\([^)]+\))?!?:\s/.test(subject))) {
+    return `${major}.${minor + 1}.0`;
+  }
   return `${major}.${minor}.${patch + 1}`;
 }

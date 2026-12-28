@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gameVersion } from "./version.mjs";
 
-test("only a successful release tag advances the next Pages version", t => {
+function releaseRepo(t) {
   const cwd = mkdtempSync(join(tmpdir(), "laser-version-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", [
@@ -14,9 +14,13 @@ test("only a successful release tag advances the next Pages version", t => {
     "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
     "-c", "core.hooksPath=/dev/null", ...args,
   ], { cwd });
-  const commit = () => git("commit", "--allow-empty", "-m", "test");
+  const commit = (message = "test") => git("commit", "--allow-empty", "-m", message);
   const version = (base = "3.0.0") => gameVersion(base, cwd);
+  return { git, commit, version };
+}
 
+test("only a successful release tag advances the next Pages version", t => {
+  const { git, commit, version } = releaseRepo(t);
   strictEqual(version(), "3.0.0");
   git("init", "-q", "-b", "main");
   commit();
@@ -41,4 +45,35 @@ test("only a successful release tag advances the next Pages version", t => {
   git("tag", "v3.0.10");
   commit();
   strictEqual(version(), "3.0.11");
+});
+
+test("a feature anywhere in the unshipped commits starts one minor release", t => {
+  const { git, commit, version } = releaseRepo(t);
+  git("init", "-q", "-b", "main");
+  commit();
+  git("tag", "v3.0.24");
+  commit("feat: add the Colorado quest map and full-screen boss cinematics (#218)");
+  commit("fix: ease the airport blackout and smooth Blucifer combat (#219)");
+  strictEqual(version(), "3.1.0");
+  commit("feat(map): add a new stop");
+  strictEqual(version(), "3.1.0");
+  strictEqual(version("4.0.0"), "4.0.0");
+
+  git("tag", "v3.1.0");
+  strictEqual(version(), "3.1.0");
+  commit("fix(map): smooth the camera\n\nfeat: quoted from an earlier commit");
+  commit("chore: document the feat: convention");
+  strictEqual(version(), "3.1.1");
+});
+
+test("scoped features and breaking feature subjects never bump the major automatically", t => {
+  const { git, commit, version } = releaseRepo(t);
+  git("init", "-q", "-b", "main");
+  commit();
+  git("tag", "v3.1.9");
+  commit("feat(pilot): add a new flight mode");
+  strictEqual(version(), "3.2.0");
+  git("tag", "v3.2.0");
+  commit("feat(quest)!: replace the campaign map");
+  strictEqual(version(), "3.3.0");
 });
