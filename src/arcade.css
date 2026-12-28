@@ -68,6 +68,7 @@ img {
   image-rendering: pixelated;
 }
 button,
+.insert-coin,
 kbd,
 h1,
 h2 {
@@ -76,7 +77,8 @@ h2 {
     monospace;
   text-transform: uppercase;
 }
-button {
+button,
+.insert-coin {
   cursor: pointer;
   color: var(--text);
   background: var(--surface);
@@ -87,15 +89,18 @@ button {
   transition: transform 120ms;
 }
 button:hover,
+.insert-coin:hover,
 button.drag {
   background: var(--hover);
   transform: translateY(-2px);
 }
-button:active {
+button:active,
+.insert-coin:active {
   transform: translateY(2px);
   box-shadow: none;
 }
-:focus-visible {
+:focus-visible,
+.insert-coin:focus-visible {
   outline: 3px solid var(--beam);
   outline-offset: 4px;
   box-shadow: 0 0 0 8px var(--shadow);
@@ -338,7 +343,7 @@ dialog :focus-visible,
 .face-actions #edit-eyes {
   color: var(--accent);
 }
-@media (max-width: 740px) {
+@media (max-width: 740px), (max-height: 420px) {
   .face-actions button span {
     display: none;
   }
@@ -365,6 +370,31 @@ dialog :focus-visible,
   flex: none;
   width: 1em;
   height: 1em;
+}
+.insert-coin {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+}
+.insert-coin svg {
+  width: 32px;
+  height: 32px;
+}
+.insert-coin small {
+  display: block;
+  font: bold 13px/1.35 ui-monospace, monospace;
+  text-transform: none;
+  color: var(--muted);
+}
+.insert-coin .glint {
+  animation: coin-glint 4s steps(2) infinite;
+}
+@keyframes coin-glint {
+  0%, 88%, 100% { opacity: 0; }
+  94% { opacity: 1; }
 }
 footer {
   background: var(--surface);
@@ -524,6 +554,22 @@ progress {
   footer {
     row-gap: 4px;
     padding: 4px;
+  }
+}
+@media (max-height: 420px) and (min-width: 481px) {
+  .actions:has(.face-actions) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .actions > button {
+    flex: 1 1 45%;
+  }
+  .face-actions {
+    flex: 1;
+  }
+  .insert-coin {
+    padding: 4px 10px;
+    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

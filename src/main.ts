@@ -124,6 +124,18 @@ function showUploadScreen() {
               <button id="edit-eyes">Edit eyes</button>
               <button id="clear-photo" aria-label="Clear photo" aria-haspopup="dialog">Clear <span>photo</span></button>
             </div>` : ""}
+          <a class="insert-coin" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
+             aria-label="Insert Coin — optional tip on Ko-fi (opens in a new tab)">
+            <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path fill="var(--ink)" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/>
+              <path fill="var(--gold-edge)" d="M5 1h6v1h2v2h1v1h1v6h-1v1h-1v2h-2v1H5v-1H3v-2H2v-1H1V5h1V4h1V2h2z"/>
+              <path fill="var(--gold)" d="M5 1h6v1h1v1h1v2h1v5h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
+              <path fill="var(--gold-edge)" d="M7 4h2v7H7V6H6V5h1z"/>
+              <path fill="var(--beam)" d="M5 2h5v1H5v2H4v2H3V5h1V3h1z"/>
+              <path class="glint" fill="var(--shade-glint)" d="M12 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/>
+            </svg>
+            <span>Insert Coin<small>Tip on Ko-fi</small></span>
+          </a>
         </div>
       </div>
       <footer class="keys">
