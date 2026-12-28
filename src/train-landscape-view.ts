@@ -108,18 +108,21 @@ function forest(near: boolean, resort: boolean) {
   }
   return c.canvas;
 }
-let sheets: ReturnType<typeof landscape> | undefined;
-export function landscape(light: boolean) {
+function buildLandscape(light: boolean) {
   return { light, sky: alpineSky(false, light), dawn: alpineSky(true, light), peaks: range(false),
     crags: range(true), woods: forest(false, false), cabins: forest(true, false), park: forest(true, true) };
+}
+let sheets: ReturnType<typeof buildLandscape> | undefined;
+export function landscape(light: boolean) {
+  if (!sheets || sheets.light !== light) sheets = buildLandscape(light);
+  return sheets;
 }
 // Compose the scrolling sheets on their native pixel grid. Scale the opaque
 // result once, instead of blending five window-sized layers on every frame.
 let panorama: Context | undefined;
 function outdoors(screen: Context, t: Train, f: number, d: number, tick: number) {
   const light = document.documentElement.dataset.theme === "light";
-  if (!sheets || sheets.light !== light) sheets = landscape(light);
-  const a = sheets, dawn = t.finish > 0;
+  const a = landscape(light), dawn = t.finish > 0;
   const unit = H / 320;
   const w = W / unit;
   if (!panorama || panorama.canvas.width !== Math.ceil(w)) panorama = layer(Math.ceil(w), 320);

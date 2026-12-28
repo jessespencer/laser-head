@@ -66,31 +66,7 @@ function car(c: Context, t: Train, i: number, f: number, burstAge?: number) {
   c.scale(s, s);
   const tail = car.hp && !t.cars[i + 1]?.hp;
   if (tail) exhaust(c, f, t);
-  rect(c, ink, -39, -50, 78, 40);
-  rect(c, [teal, rust, "#465684"][i], -37, -47, 74, 33);
-  rect(c, pearl, -38, -51, 76, 7);
-  rect(c, pearl, -38, -27, 76, 5);
-  rect(c, red, -38, -26, 76, 3);
-  rect(c, ink, -35, -43, 70, 16);
-  for (let j = -32; j <= 27; j += 12) {
-    rect(c, car.hp ? gold : steel, j, -41, 9, 12);
-    rect(c, car.hp ? plasma : ink, j, -41, 9, 4);
-    if (car.hp) {
-      const bob = t.finish > 190 ? 3 * Math.sin(j + f * 0.2) : 0;
-      rect(c, rust, j + 2, -35 + bob, 5, 5);
-      rect(c, ink, j + 1, -31 + bob, 7, 3 - bob);
-    }
-  }
-  for (const x of [-26, 26]) wheel(c, x, 10, t.distance / 10, ice);
-  for (let j = 0; j < 3; j++) rect(c, j < car.hp ? "#6effbd" : ink, j * 10 - 14, -21, 8, 4);
-  if (i === 2) {
-    for (let j = 0; j < 2; j++) {
-      rect(c, j ? gold : red, -31, -58 - j * 4, 62, 3);
-      rect(c, j ? gold : red, 28, -60 - j * 4, 5, 3);
-    }
-  } else if (i === 1) rect(c, steel, -10, -58, 20, 6);
-  rect(c, cobalt, -38, -17, 76, 10);
-  rect(c, plasma, -38, -16, 76, 3);
+  coachBody(c, i, car.hp, t.distance, t.finish > 190 ? f : undefined);
   if (tail && t.slide && !t.detached && !t.finish && t.pressure > 0.56) {
     for (let j = 0; j < 8; j++) {
       const r = Math.floor((t.pressure - 0.56) * (34 - j * 3));
@@ -101,6 +77,34 @@ function car(c: Context, t: Train, i: number, f: number, burstAge?: number) {
   if (car.flash && car.flash % 12 < 6) rect(c, "#ff335c95", -38, -52, 76, 41);
   if (!car.hp) rect(c, "#17152a99", -38, -52, 76, 41);
   c.restore();
+}
+
+function coachBody(c: Context, i: number, hp: number, distance: number, cheerFrame?: number) {
+  rect(c, ink, -39, -50, 78, 40);
+  rect(c, [teal, rust, "#465684"][i], -37, -47, 74, 33);
+  rect(c, pearl, -38, -51, 76, 7);
+  rect(c, pearl, -38, -27, 76, 5);
+  rect(c, red, -38, -26, 76, 3);
+  rect(c, ink, -35, -43, 70, 16);
+  for (let j = -32; j <= 27; j += 12) {
+    rect(c, hp ? gold : steel, j, -41, 9, 12);
+    rect(c, hp ? plasma : ink, j, -41, 9, 4);
+    if (hp) {
+      const bob = cheerFrame === undefined ? 0 : 3 * Math.sin(j + cheerFrame * 0.2);
+      rect(c, rust, j + 2, -35 + bob, 5, 5);
+      rect(c, ink, j + 1, -31 + bob, 7, 3 - bob);
+    }
+  }
+  for (const x of [-26, 26]) wheel(c, x, 10, distance / 10, ice);
+  for (let j = 0; j < 3; j++) rect(c, j < hp ? "#6effbd" : ink, j * 10 - 14, -21, 8, 4);
+  if (i === 2) {
+    for (let j = 0; j < 2; j++) {
+      rect(c, j ? gold : red, -31, -58 - j * 4, 62, 3);
+      rect(c, j ? gold : red, 28, -60 - j * 4, 5, 3);
+    }
+  } else if (i === 1) rect(c, steel, -10, -58, 20, 6);
+  rect(c, cobalt, -38, -17, 76, 10);
+  rect(c, plasma, -38, -16, 76, 3);
 }
 
 export function phantomEngine(c: Context, t: Pick<Train, "distance">, f: number) {
@@ -264,6 +268,19 @@ function cannon(c: Context, cooldown: number) {
     rect(c, pearl, 54, -kick * 2, 3, kick * 4);
   }
   c.restore();
+}
+
+// The map shows the train on level track, just after leaving Union Station.
+export function drawTrainPreview(c: Context) {
+  rect(c, ink, -240, -22, 210, 6);
+  for (let i = 2; i >= 0; i--) {
+    c.save();
+    c.translate(-80 * (i + 1), 0);
+    coachBody(c, i, 3, 0);
+    c.restore();
+  }
+  streamliner(c);
+  cannon(c, 0);
 }
 
 function cannonFire(c: Context, t: Train, s: number) {
