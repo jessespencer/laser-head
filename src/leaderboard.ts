@@ -1,12 +1,5 @@
-// Leaderboard store — Tier 0.
-//
-// This is the swap seam. The public surface (submitRun / fetchTop /
-// getPersonalBest) is async and provider-neutral so a later tier can replace
-// the localStorage body with a `fetch` backend without touching any caller.
-// See docs/LEADERBOARD.md for the tier plan and the four portability rules.
-
-// The run summary. This shape is the local record, the eventual POST body, and
-// the anti-cheat validation input — flat and JSON-serializable on purpose.
+// This record stays local, including when the player skips entering initials.
+// World posts use a separate, explicitly approved set of fields.
 export interface RunSummary {
   name: string;
   score: number;
@@ -47,7 +40,7 @@ export function setPlayerName(name: string): string {
 }
 
 // Uppercased, visible ASCII only, trimmed and length-capped. Empty falls back
-// to DEFAULT_NAME. (Tier 1 adds a server-side blocklist for the public board.)
+// to DEFAULT_NAME. World requires exactly three letters or digits.
 export function sanitizeName(name: string): string {
   const clean = name
     .toUpperCase()
@@ -71,7 +64,7 @@ export function getPlayerToken(): string {
 // How many runs we retain locally. Bounds localStorage; well above the top-N
 // we ever display. (Per-player dedup is deliberately NOT done here — a local
 // board is arcade-style, every run competes for a slot, repeats allowed. The
-// Tier 1 global board revisits this so one player can't hog every slot.)
+// World keeps one best per guest.)
 const MAX_STORED = 50;
 
 // Persist a finished run, then return the resulting top board. Every run is a
@@ -129,8 +122,7 @@ export async function getPersonalBest(): Promise<RunSummary | null> {
 }
 
 // Downscale an avatar to a tiny square WebP data URL for board rows. 64px keeps
-// it at ~2–4 KB so it can live inline in the record — no object storage needed
-// (a Tier-portability rule; see docs/LEADERBOARD.md). WebP preserves the head's
+// it at ~2–4 KB so it can live inline in the local record. WebP preserves the head's
 // transparent background. Returns "" if encoding isn't available.
 export function makeThumbnail(img: HTMLImageElement, size = 64): string {
   const c = document.createElement("canvas");
@@ -199,6 +191,6 @@ function safeSet(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
-    /* ignore — leaderboard is best-effort in Tier 0 */
+    /* Local scores are best-effort when browser storage is unavailable. */
   }
 }

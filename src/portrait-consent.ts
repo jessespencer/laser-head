@@ -1,5 +1,6 @@
 import { clearScorePortraits, hasScorePortraits } from "./leaderboard";
 import { openCamera } from "./portrait-camera";
+import { savePilot } from "./saved-pilot";
 import "./portrait.css";
 
 /** Ask before reading a dropped file, opening the picker or requesting video. */
@@ -12,7 +13,7 @@ export function bindPortraitConsent(trigger: HTMLElement, onPhoto: (file: File) 
     dialog.innerHTML = `
       <h2 id="photo-title">Use your photo?</h2>
       <div id="photo-details">
-        <p>Your browser downloads a cutout tool. Your photo stays on this device.</p>
+        <p>Your browser downloads a cutout tool. Your original photo stays on this device. Sharing the pixel portrait on World is optional.</p>
         <p>This browser saves a small pixel portrait with local scores, even if you skip initials.</p>
         <p>Continue only if you have permission to use this photo.</p>
       </div>
@@ -60,8 +61,7 @@ export function bindPortraitConsent(trigger: HTMLElement, onPhoto: (file: File) 
   };
 }
 
-// The locked face belongs to this tab. Score thumbnails live across sessions
-// and can also be removed from the board after the tab has been closed.
+// Local pilot, score thumbnails and the public portrait have separate lifetimes.
 export function bindClearPhotos(board: HTMLDialogElement, refreshBoard: () => Promise<void>, clearFace: () => void) {
   const faceButton = document.getElementById("clear-photo");
   const boardButton = board.querySelector<HTMLButtonElement>("#clear-scores-photos")!;
@@ -80,7 +80,8 @@ export function bindClearPhotos(board: HTMLDialogElement, refreshBoard: () => Pr
       <div id="clear-details">
         <p>${scoresOnly
           ? "Remove all portraits from this browser’s leaderboard? Names and scores will stay."
-          : "Remove this face and its eye positions from this tab? You can choose the photo again later."}</p>
+          : "Forget this pilot and its laser positions in this browser? You can choose the photo again later."}</p>
+        <p>To remove a public portrait, open Hi score → World.</p>
         ${!scoresOnly && hasScorePortraits() ? `
           <label><input type="checkbox">Also clear all portraits from local scores. Keep names and scores.</label>` : ""}
       </div>
@@ -93,6 +94,10 @@ export function bindClearPhotos(board: HTMLDialogElement, refreshBoard: () => Pr
     const [cancel, confirm] = dialog.querySelectorAll("button");
     cancel.onclick = () => dialog.close();
     confirm.onclick = () => {
+      if (!scoresOnly && !savePilot(null)) {
+        dialog.querySelector('[role="alert"]')!.textContent = "Couldn’t forget this pilot. Check browser storage and try again.";
+        return;
+      }
       if (scoresOnly || dialog.querySelector("input")?.checked) {
         if (!clearScorePortraits()) {
           dialog.querySelector('[role="alert"]')!.textContent = "Couldn’t clear portraits. Check browser storage and try again.";

@@ -1,0 +1,270 @@
+import { pilotCanvas, pilotPixels } from "./avatar-view";
+import type { Pilot } from "./types";
+import { validInitials, worldNotice, type WorldBoard, type WorldEntry } from "./world";
+import "./world.css";
+
+const origin = import.meta.env.DEV ? "/laser-head/api" : "https://laser-scores.jessespencer.dev";
+
+async function api(path: string, body?: object) {
+  const response = await fetch(origin + path, {
+    credentials: "include",
+    cache: "no-store",
+    signal: AbortSignal.timeout(9500),
+    ...(body && {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  });
+  if (!response.ok) {
+    if (response.status === 429) throw new Error("Too many attempts. Try again in a minute.");
+    if (response.status === 401) throw new Error("Enable cookies to manage your World entry.");
+    if (path === "/restore" && response.status === 404) throw new Error("That recovery code is invalid or has already been used.");
+    throw new Error("World is unavailable. You can still play locally.");
+  }
+  return response.json();
+}
+
+function button(text: string, action: () => void) {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.textContent = text;
+  element.onclick = action;
+  return element;
+}
+
+function message(host: HTMLElement, text: string) {
+  host.querySelector<HTMLElement>('[role="status"]')!.textContent = text;
+}
+
+function failure(error: unknown) {
+  return error instanceof Error && error.name === "Error" ? error.message : "Couldn’t reach World. Please try again.";
+}
+
+function editor(host: HTMLElement, pilot: Pilot | null, name: string, score: number, cancel: () => void, current?: WorldEntry) {
+  const pixels = pilot?.eyeOffsets ? pilotPixels(pilot.image) : current?.portrait;
+  host.innerHTML = `
+    <form class="world-editor">
+      <h2>${current ? "Edit entry" : "Post to World"}</h2>
+      <div class="world-preview">
+        <label>Initials<input name="initials" maxlength="3" autocapitalize="characters" autocomplete="off" required></label>
+        <b>${score.toLocaleString()}</b>
+      </div>
+      <p>Anyone can see your initials and best posted score. Remove your entry anytime in Hi score → World.</p>
+      <label class="world-check"><input type="checkbox" name="eligible" required>
+        I’m at least 13 and old enough to consent where I live.</label>
+      <label class="world-check" ${pixels ? "" : "hidden"}><input type="checkbox" name="share">
+        <span><strong>Show my pixel portrait.</strong> I have permission to share it. Anyone can see and copy it.</span></label>
+      <p>Posting initials alone removes any previous portrait. Your original photo stays here.</p>
+      <details><summary>Privacy &amp; removal</summary>
+        <p>Laser Head stores your best score, initials, sharing choices and any shared portrait on Cloudflare until you delete your entry. A cookie lets anyone using this browser manage your entry.</p>
+        <p>Save a recovery code in World before clearing cookies. Removing a portrait keeps your score. Recovery backups may last seven days.</p>
+      </details>
+      <div class="world-actions"><button type="submit" class="primary">${current ? "Save changes" : "Post to World"}</button></div>
+      <p role="status"></p>
+    </form>`;
+  const form = host.querySelector("form")!;
+  const field = form.querySelector<HTMLInputElement>('[name="initials"]')!;
+  const share = form.querySelector<HTMLInputElement>('[name="share"]')!;
+  const submit = form.querySelector("button")!;
+  field.value = (name.replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
+  field.oninput = () => { field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+  if (pixels) {
+    const preview = pilotCanvas(pixels)!;
+    preview.setAttribute("aria-label", "Your pixel portrait");
+    share.parentElement!.append(preview);
+    share.onchange = () => {
+      const target = share.checked ? form.querySelector(".world-preview")! : share.parentElement!;
+      if (share.checked) target.prepend(preview);
+      else target.append(preview);
+    };
+  }
+  const actions = form.querySelector(".world-actions")!;
+  actions.append(button("Cancel", cancel));
+  field.focus();
+  field.select();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    if (!validInitials(field.value)) {
+      message(form, "Enter three letters or numbers.");
+      field.focus();
+      return;
+    }
+    const post = {
+      name: field.value, score, eligible: true, notice: worldNotice,
+      ...(pixels && share.checked ? { share: true, pixels } : { share: false }),
+    };
+    const controls = form.querySelectorAll("input,button");
+    controls.forEach(control => control.setAttribute("disabled", ""));
+    message(form, "Posting score…");
+    try {
+      await api("/session", {});
+      if (!form.isConnected) return;
+      const saved = await api("/score", post);
+      const note = post.share ? "Score and portrait posted." : "Score posted with initials only.";
+      const best = saved.score > score ? " Kept your higher score." : "";
+      if (form.isConnected) void renderWorld(host, pilot, note + best);
+    } catch (error) {
+      controls.forEach(control => control.removeAttribute("disabled"));
+      message(form, failure(error));
+    }
+  };
+}
+
+function entryRow(entry: WorldEntry, rank: string) {
+  const row = document.createElement("div");
+  row.className = entry.mine ? "rank mine" : "rank";
+  const position = document.createElement("span");
+  position.textContent = rank;
+  const score = document.createElement("b");
+  score.textContent = entry.score.toLocaleString();
+  const face = pilotCanvas(entry.portrait ?? "");
+  const badge = document.createElement("span");
+  badge.className = "world-badge";
+  if (face) badge.append(face);
+  else badge.textContent = entry.name;
+  row.append(position, badge, face ? entry.name : "", entry.mine ? " (You)" : "", score);
+  return row;
+}
+
+async function renderWorld(host: HTMLElement, pilot: Pilot | null, note = "") {
+  host.innerHTML = '<p role="status">Loading World…</p><div class="world-list"></div><div class="world-actions"></div>';
+  const list = host.querySelector<HTMLElement>(".world-list")!;
+  const actions = host.querySelector<HTMLElement>(".world-actions")!;
+  const refresh = (status = "") => void renderWorld(host, pilot, status);
+  function confirmAction(label: string, question: string, path: string, success: string) {
+    list.replaceChildren();
+    actions.classList.remove("manage-pilot");
+    message(host, question);
+    const confirm = button(label, async () => {
+      confirm.disabled = true;
+      try {
+        await api(path, {});
+        if (list.isConnected) refresh(success);
+      } catch (error) {
+        confirm.disabled = false;
+        if (list.isConnected) message(host, failure(error));
+      }
+    });
+    confirm.className = "danger";
+    const cancel = button("Cancel", () => refresh());
+    actions.replaceChildren(cancel, confirm);
+    cancel.focus();
+  }
+  try {
+    const board: WorldBoard = await api("/board");
+    if (!list.isConnected) return;
+    message(host, note || (board.top.length ? "Best posted scores · All starting levels" : "Be the first to post a score."));
+    for (const [i, entry] of board.top.entries()) {
+      list.append(entryRow(entry, String(i + 1).padStart(2, "0")));
+    }
+    if (board.own) {
+      const target = document.createElement("p");
+      target.textContent = "Your best · Beat " + board.top[9].score.toLocaleString() + " to enter the top 10";
+      list.append(target, entryRow(board.own, "–"));
+    }
+    const mine = board.own ?? board.top.find(entry => entry.mine);
+    if (mine) {
+      actions.classList.add("manage-pilot");
+      actions.append(button("Edit entry", () => editor(host, pilot, mine.name, mine.score, () => refresh(), mine)));
+      if (mine.portrait) actions.append(button("Remove portrait", () =>
+        confirmAction("Remove", "Remove your public portrait and keep your score?", "/remove", "Portrait removed.")));
+      actions.append(button("Delete entry", () =>
+        confirmAction("Delete", "Permanently delete your World score and portrait?", "/delete", "World entry deleted.")));
+      const recovery = button("Get recovery code", async () => {
+        recovery.disabled = true;
+        try {
+          const { code } = await api("/recovery", {});
+          if (!list.isConnected) return;
+          message(host, "Keep this one-use code private. It replaces any earlier code and restores your World entry only.");
+          list.innerHTML = '<label>Recovery code<input readonly autocomplete="off"></label>';
+          const field = list.querySelector("input")!;
+          field.value = code;
+          field.onclick = () => field.select();
+          actions.classList.remove("manage-pilot");
+          actions.replaceChildren(button("Done", () => refresh()));
+          field.focus();
+          field.select();
+        } catch (error) {
+          recovery.disabled = false;
+          if (list.isConnected) message(host, failure(error));
+        }
+      });
+      actions.append(recovery);
+    } else {
+      actions.append(button("Restore entry", () => {
+        list.innerHTML = '<label>Private recovery code<input name="code" autocomplete="off" maxlength="36"></label>';
+        const code = list.querySelector("input")!;
+        message(host, "Recover your World entry. This signs out the previous browser.");
+        const restore = button("Restore", async () => {
+          restore.disabled = true;
+          try {
+            await api("/session", {});
+            if (!list.isConnected) return;
+            await api("/restore", { code: code.value.trim() });
+            if (list.isConnected) refresh("Entry restored. Save a new recovery code.");
+          } catch (error) {
+            if (list.isConnected) message(host, failure(error));
+          }
+          restore.disabled = false;
+        });
+        actions.replaceChildren(button("Cancel", () => refresh()), restore);
+        code.focus();
+      }));
+    }
+  } catch (error) {
+    if (!list.isConnected) return;
+    message(host, [note, failure(error)].filter(Boolean).join(" "));
+    actions.append(button("Try again", () => refresh()));
+  }
+}
+
+export function bindWorldBoard(dialog: HTMLDialogElement, pilot: () => Pilot | null) {
+  const world = dialog.querySelector<HTMLElement>(".world")!;
+  const local = dialog.querySelector<HTMLElement>("#leaderboard")!;
+  const clear = dialog.querySelector<HTMLButtonElement>("#clear-scores-photos")!;
+  const [here, global] = dialog.querySelectorAll<HTMLButtonElement>(".board-switch button");
+  function select(showWorld: boolean) {
+    here.setAttribute("aria-pressed", String(!showWorld));
+    global.setAttribute("aria-pressed", String(showWorld));
+    local.hidden = showWorld;
+    world.hidden = !showWorld;
+    clear.style.display = showWorld ? "none" : "";
+    if (showWorld || location.hash === "#world") {
+      history.replaceState(null, "", location.pathname + location.search + (showWorld ? "#world" : ""));
+    }
+    if (showWorld) void renderWorld(world, pilot());
+    else world.replaceChildren();
+  }
+  here.onclick = () => select(false);
+  global.onclick = () => select(true);
+  dialog.addEventListener("close", () => select(false));
+  if (location.hash === "#world") {
+    select(true);
+    dialog.showModal();
+    global.focus();
+  }
+}
+
+export function bindWorldPost(dialog: HTMLDialogElement, pilot: Pilot, name: string, score: number) {
+  const run = dialog.querySelector<HTMLElement>(".run-panel")!;
+  const post = button("Post to World", () => {
+    const host = document.createElement("div");
+    host.className = "world";
+    const previousCancel = dialog.oncancel;
+    function close() {
+      dialog.oncancel = previousCancel;
+      dialog.replaceChildren(run);
+      post.focus();
+    }
+    dialog.oncancel = event => {
+      event.preventDefault();
+      close();
+    };
+    dialog.replaceChildren(host, button("Back to results", close));
+    editor(host, pilot, name, score, close);
+  });
+  post.className = "world-post";
+  run.querySelector(".run-board")!.before(post);
+}

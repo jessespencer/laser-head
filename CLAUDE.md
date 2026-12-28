@@ -8,6 +8,7 @@ Global preferences apply. This file records only what is specific to this repo.
 - Tests run on Node's type stripping, with `scripts/ts-resolve.mjs` resolving
   the source's extensionless imports. No test framework, no `@types/node`:
   test files are excluded from `tsc`, and import siblings with a `.ts` suffix.
+- To test World, run `npx wrangler@4 d1 execute laser-head-world --local --file worker/schema.sql` then `npx wrangler@4 dev --local`. Vite proxies /laser-head/api to port 8793.
 
 ## Architecture
 
@@ -17,6 +18,9 @@ Global preferences apply. This file records only what is specific to this repo.
   `powerup.ts` / `powerup-view.ts`, `boss.ts` / `boss-view.ts`. Anything the
   simulation imports must load without a DOM, so no `new Image()` or
   `document` at module scope outside a `-view` file.
+- `worker/` is the separately deployed Cloudflare Worker and D1 schema. The
+  local leaderboard never posts. Only `src/world-view.ts` submits a World entry.
+  `src/world.ts` and `src/pilot-pixels.ts` are shared with the Worker and stay DOM-free.
 - `src/slim/` is a separate page and shares no code with the rest of `src/`.
 
 ## Conventions

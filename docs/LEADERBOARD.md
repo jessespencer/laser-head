@@ -1,99 +1,73 @@
-# Leaderboard & High Scores — Roadmap
+# Laser Head leaderboards
 
-Living doc for the high-score / leaderboard feature: seeds, decisions, and the
-tiered plan. Branch: `feat/leaderboard`.
+## Local and World
 
-## Goal
+Every normal run still uses `src/leaderboard.ts` to store up to 50 local scores
+and thumbnails, including skipped initials. Never post these records or migrate
+old scores. Remembering a playable pilot separately saves only the finished
+sprite and two eye positions in browser storage. Forgetting a pilot, clearing
+score thumbnails and removing a public portrait are separate actions.
 
-A high-score board that eventually shows players' **custom faces + names** —
-including a public global board. Get there in tiers so each step ships on its
-own and nothing gets thrown away.
+The Local / World switch opens the public board on demand. A direct link ending
+in `#world` opens World without signing in. Benchmarks and playtests never offer
+posting. Public scores are casual, client-reported results across all starting
+levels. The Worker validates positive integers, initials and the sprite format.
+It does not verify gameplay or guarantee one entry per human.
 
-## Guiding decisions (locked)
+## Guest profiles
 
-- **No backend yet.** Tier 0 ships fully on GitHub Pages with `localStorage`.
-- **Build for the swap, not the SDK.** `leaderboard.ts` exposes `async`
-  `submitRun()` / `fetchTop()` from day one, backed by `localStorage`. Swapping
-  in a `fetch` backend later touches one file; no callers change.
-- **Provider-neutral until forced.** Keep these four things portable so the
-  Tier 1 backend choice (Supabase / Cloudflare / etc.) stays open:
-  1. `leaderboard.ts` is plain `async` + `fetch` — no SDK shapes leak to callers.
-  2. Avatar stored **inline as base64** in the record (no storage bucket).
-  3. Run summary is **flat, JSON-serializable, small** (no `Map`/`Uint8Array`/`Date` objects).
-  4. Player identity is a **UUID we generate**, not a provider auth ID.
-- **Keep the thumbnail tiny.** 64×64 WebP (~2–4 KB) so inline-in-a-row is viable
-  everywhere. Letting it creep to 256×256 silently commits us to object storage.
-- **The score is client-side and cheatable.** Accepted for Tier 0. Anti-cheat is
-  a Tier 1+ conversation, and how much we care is the deciding input for backend.
+- On explicit submission the browser requests a host-only HttpOnly session cookie
+  from the API, then posts the score using that cookie. Production requires HTTPS,
+  the exact game origin and JSON for writes. Browser cookie lifetime is one year
+  from creation or renewal. There is no email, password or provider account.
+- D1 stores a hash of the session secret, optional recovery hash, three initials,
+  best score, achievement time, post time, consent version and, only when opted
+  in, the latest portrait and sharing time. Higher scores replace lower ones.
+  Ties go to the earlier achievement, then the earlier row. The public API exposes
+  initials, score, optional sprite and a flag indicating ownership to that browser.
+- Notice v1 in `src/world-view.ts` asks players to confirm they are at least 13
+  and old enough to consent locally. The optional portrait control starts off.
+  Players affirm permission to share the displayed portrait and are told anyone
+  can see and copy it. Keep this text in version history and increment
+  `worldNotice` if the sharing terms change.
+- World accepts 1,936 palette indices encoded as base64. Transparent pixels
+  are zero. The game and Worker share the palette. No raw uploads, external
+  image URLs, eye positions, automated screening or approval queue. Valid
+  pixels can still depict inappropriate content. Publishing is immediate.
+- A fresh recovery code replaces the previous one. Redeeming it rotates
+  the owner secret and consumes the code. It recovers the World entry only.
+  Keep the code private. No self-service recovery is possible without it
+  after losing the browser cookie.
+- Removing a portrait clears the image and its sharing time. Deleting an entry
+  removes the row and invalidates its recovery code. Active entries remain
+  until deleted. Free D1 Time Travel can retain backups for seven days.
+  Check for withdrawn entries before serving any restored database.
 
-## The run summary shape (the thing everything reuses)
+## Deployment
 
-This is the local record **and** the eventual POST body **and** the anti-cheat
-validation input. Get it right once.
+GitHub Pages serves the game. The API runs independently on
+`laser-scores.jessespencer.dev`. Verify Workers Free in the account before
+provisioning. Do not enable a paid subscription. The D1 database ID in
+`wrangler.toml` is a binding identifier. Keep Cloudflare credentials out of
+Git, browser code and Vite variables.
 
-```ts
-interface RunSummary {
-  name: string;
-  score: number;
-  kills: number;          // total, and consider by-enemy-type for validation
-  maxCombo: number;
-  framesSurvived: number;
-  difficulty: number;     // max difficulty reached
-  avatarThumb: string;    // 64×64 WebP as base64 data URL
-  playerToken: string;    // localStorage UUID
-  ts: number;             // epoch ms
-}
+After reviewing the PR, prepare the D1 schema and deploy the Worker before
+releasing a client that needs the new API. The Pages workflow does not deploy
+Workers. Run from the repo root with an authenticated Wrangler session.
+
+```sh
+npx wrangler@4 d1 execute laser-head-world --remote --file worker/schema.sql
+npx wrangler@4 deploy
+curl --fail https://laser-scores.jessespencer.dev/board
 ```
 
-## Tiers
+The initial schema is idempotent. Use an explicit migration for future changes.
+For local testing see the [README](../README.md#local-world-board). The test
+suite runs the same SQL against in-memory SQLite. To check a release, use two
+independent browser profiles to verify the opt-in, public display, one-time
+recovery, removal and deletion. Do not upload a player's private photo to test.
 
-### Tier 0 — local best (no infra) ← we are here
-- [x] Extract the 3 duplicated score-bump blocks in `game.ts` into `recordKill()`
-      (pure refactor; where kill telemetry hooks in).
-- [x] Extend `GameState` (`types.ts`) with `kills` + `maxCombo` telemetry
-      (`framesSurvived` is already tracked as `state.frame`; the summary builder reads it).
-- [x] Generate 64×64 WebP thumbnail (`makeThumbnail` in `leaderboard.ts`).
-- [x] `src/leaderboard.ts`: async `submitRun()` / `fetchTop()` backed by `localStorage`.
-- [x] Player-token UUID in `localStorage`.
-- [x] Show `PERSONAL BEST` in `drawGameOver()` and on the upload screen.
-- [x] Name flow = classic arcade: NO name on the landing screen. On death, if
-      the score places in the top 10, show a 3-initial entry (type or ↑↓ cycle,
-      ←→ move, ENTER confirm, ESC skip); non-placing runs skip it and reuse the
-      remembered initials. Board size / placement bar = `LEADERBOARD_SIZE` (10).
-- [x] Board render: rows of tiny heads + rank.
-      Shown on BOTH the game-over screen (canvas) and the upload screen (DOM).
-      (Rank rendered in Roboto Mono, not pixelfont — pixelfont has no digit
-      glyphs yet; see parking lot. The #1-head laser flourish was tried and
-      removed — it overlapped the name and read as a glitch.)
-- [x] Local top board (top 5 shown). Arcade-style: every run is its own entry,
-      repeats allowed — NO per-player dedup locally (a single browser = one
-      token, so per-token dedup would show only ever one row). Tier 1's global
-      board revisits dedup so one player can't hog every slot.
-
-### Tier 1 — global board, names only (needs backend)
-- [ ] Pick backend (Supabase = least effort; Cloudflare Workers if we want
-      server-side validation logic). Decide based on how much we care about cheating.
-- [ ] Swap `leaderboard.ts` local store for `fetch` backend.
-- [ ] Name entry + moderation: length/charset whitelist, blocklist.
-- [ ] Cheap anti-cheat: validate run-summary invariants server-side
-      (e.g. `spawnInterval` floors at 300ms → hard cap on enemies/sec;
-      `score ≤ Σ(kills × points × 8)`; `lives lost ≤ 3`).
-
-### Tier 2 — faces on the public board
-- [ ] Explicit opt-in checkbox to show face; default to silhouette.
-- [ ] Delete path + admin approve queue (can just be the DB dashboard).
-- [ ] (EXIF/GPS already stripped for free via `toDataURL()` re-encode.)
-
-### Tier 3 — provable anti-cheat (stretch)
-- [ ] Seed RNG, frame-lock the sim, record input stream, re-simulate server-side.
-- [ ] Split VERIFIED vs UNVERIFIED boards.
-
-## Seeds / ideas parking lot
-
-- Daily seeded challenge (fixed RNG seed per day).
-- Weekly reset / seasons.
-- Canvas-generated share card (the screenshot people post).
-- Race the #1 player's "ghost".
-- 3-letter arcade `AAA` name entry — but `pixelfont.ts` only has 16 glyphs today
-  (`L A S E R H D C O N T G M V I F`); needs ~14 more + digits, or fall back to
-  Roboto Mono canvas text like the score line.
+The Worker rate-limits writes. Reads happen when opening or refreshing World.
+Free plan limits are shared across the account. Quota errors leave local play
+available and never queue a post for later. See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
+and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/).

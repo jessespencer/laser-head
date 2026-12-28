@@ -21,6 +21,15 @@ export default defineConfig({
     },
   ],
   base: '/laser-head/',
+  server: {
+    proxy: {
+      '/laser-head/api/': {
+        target: 'http://127.0.0.1:8793',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/laser-head\/api/, ''),
+      },
+    },
+  },
   build: {
     rollupOptions: {
       input: {

@@ -6,10 +6,12 @@ import { campaign, collection, route } from "./campaign";
 import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
+import { bindWorldBoard } from "./world-view";
 import { fetchTop } from "./leaderboard";
 import { drawTitleSky, reducedMotion } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
-import { drawLaserFrame, laserPreview, portrait, spriteImage, spriteSize } from "./avatar-view";
+import { drawLaserFrame, laserPreview, pilotCanvas, pilotPixels, portrait, spriteImage, spriteSize } from "./avatar-view";
+import { readPilot, savePilot } from "./saved-pilot";
 import type { EyeOffsets, Pilot } from "./types";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
 
@@ -19,6 +21,7 @@ const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 let selectedPilot: Pilot | null = null;
 let sawOpening = false;
 let uploaded: (Pilot & { preview: string; eyeOffsets: EyeOffsets }) | null = null;
+let remembered = false;
 const preview = playtest ? new URLSearchParams(location.search).get("playtest") : null;
 let startingLevel: Sim["sector"] = preview === "airport" ? 9 : preview === "dunes" ? 8 : preview === "river" ? 7
   : preview === "aspen" ? 6 : preview === "ski" ? 5 : preview === "train" ? 4 : playtest ? 3 : 1;
@@ -134,6 +137,11 @@ function showUploadScreen() {
       <footer class="touch" id="touch-help"></footer>
       <dialog id="scores-dialog" aria-labelledby="board-title">
         <h2 id="board-title">Top heads</h2>
+        <div class="board-switch" role="group" aria-label="Leaderboard">
+          <button aria-pressed="true">Local</button>
+          <button aria-pressed="false">World</button>
+        </div>
+        <div class="world" hidden></div>
         <div id="leaderboard">Play a round to set the first score.</div>
         <form method="dialog">
           <button>Back</button>
@@ -234,6 +242,7 @@ function showUploadScreen() {
   const board = document.getElementById("leaderboard")!;
   const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
   scores.onclick = () => dialog.showModal();
+  bindWorldBoard(dialog, () => selectedPilot);
   async function refreshBoard() {
     const entries = await fetchTop();
     if (!entries.length) return;
@@ -244,6 +253,7 @@ function showUploadScreen() {
   bindClearPhotos(dialog, refreshBoard, () => {
     uploaded?.image.removeAttribute("src");
     uploaded = null;
+    remembered = false;
     selectedPilot = null;
     showUploadScreen();
     document.getElementById("drop-zone")!.focus();
@@ -421,6 +431,12 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
         <label>Chin line <input id="chin" type="range" min="65" max="100" value="84"></label>
         <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
       </div>
+      <label class="remember-pilot">
+        <input type="checkbox" id="remember" ${savedEyes && remembered ? "checked" : ""}>
+        Remember this pilot and laser positions in this browser
+      </label>
+      ${remembered ? "<p>Leaving this off removes the previously saved pilot.</p>" : ""}
+      <p role="alert" id="pilot-error"></p>
       <div class="portrait-actions">
         <button id="lock-in-btn" class="primary">${savedEyes ? "Save" : "Lock in"}</button>
         <button id="reset-crop">Reset</button>
@@ -602,6 +618,12 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
     document.getElementById(savedEyes ? "edit-eyes" : "drop-zone")!.focus();
   };
   document.getElementById("lock-in-btn")!.onclick = () => {
+    const remember = uploadScreen.querySelector<HTMLInputElement>("#remember")!.checked;
+    if ((remember || remembered) && !savePilot(remember ? { pixels: pilotPixels(sprite), eyes } : null)) {
+      document.getElementById("pilot-error")!.textContent = "Couldn’t update the saved pilot. Check browser storage or try again.";
+      return;
+    }
+    remembered = remember;
     const image = sprite instanceof HTMLImageElement ? sprite : spriteImage(sprite);
     uploaded = { image, eyeOffsets: eyes, preview: laserPreview(sprite, eyes) };
     selectedPilot = uploaded;
@@ -641,5 +663,18 @@ function bootBench(): boolean {
   return true;
 }
 
-// Boot
-if (!bootBench()) showUploadScreen();
+async function boot() {
+  const saved = readPilot();
+  if (saved) {
+    const sprite = pilotCanvas(saved.pixels)!;
+    const image = spriteImage(sprite);
+    try {
+      await image.decode();
+      uploaded = { image, eyeOffsets: saved.eyes, preview: laserPreview(sprite, saved.eyes) };
+      remembered = true;
+      selectedPilot = uploaded;
+    } catch { /* If the browser cannot decode a sprite the default is still playable. */ }
+  }
+  showUploadScreen();
+}
+if (!bootBench()) void boot();

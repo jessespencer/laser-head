@@ -43,6 +43,7 @@ import { initStarfield, drawCRT, clearParticles, drawParticles, drawBlastRings, 
 import { drawPlayer } from "./player-view";
 import { drawFlatirons, nightfall, reducedMotion } from "./flatirons-view";
 import { showBoard } from "./board-view";
+import { bindWorldPost } from "./world-view";
 import { drawLasers, drawUltraLasers } from "./laser";
 import { drawEnemies } from "./enemies-view";
 import { drawHUD } from "./hud";
@@ -678,6 +679,7 @@ async function endGame() {
     <h3>${status}</h3><div id="results" aria-label="High scores"></div>
   </section>` + actions, record);
   showBoard(document.getElementById("results")!, entries.slice(0, LEADERBOARD_SIZE));
+  if (state.score > 0) bindWorldPost(overlay, player, summary.name, state.score);
   document.getElementById("retry")!.onclick = () => leave(true);
 }
 

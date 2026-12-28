@@ -1,0 +1,120 @@
+#scores-dialog {
+  width: min(470px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: clamp(14px, 4vw, 24px);
+}
+#scores-dialog h2, .world h2 { margin: 0; }
+.board-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 14px 0;
+}
+.board-switch button, .world button, #intermission .world-post { margin: 0; }
+.board-switch [aria-pressed=true], #intermission .world-post {
+  color: var(--ink);
+  background: var(--aqua);
+  border-color: var(--ink);
+  box-shadow: inset 0 -4px var(--aqua-edge), 0 3px var(--shadow);
+}
+.board-switch [aria-pressed=true]:hover, #intermission .world-post:hover { background: var(--aqua-light); }
+.world {
+  font: 16px/1.45 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.world p {
+  color: var(--muted);
+  margin: 12px 0;
+  text-wrap: pretty;
+}
+.world p:empty { display: none; }
+.world .rank {
+  min-height: 52px;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--edge);
+}
+.world .rank.mine { background: var(--hover); }
+.world-badge, .world canvas {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.world-badge { color: var(--accent); font: bold 16px monospace; }
+.world-actions, .world-preview, .world-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.world-actions { margin-top: 16px; flex-wrap: wrap; }
+.world-actions.manage-pilot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.manage-pilot button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.world:has(.world-editor) + button { display: none; }
+.world button, #intermission .world button {
+  padding: 10px;
+  font-size: 12px;
+}
+.world .danger { background: var(--danger); color: var(--danger-text); }
+.world .danger:hover { background: var(--danger-hover); }
+.world button:disabled { cursor: wait; background: var(--surface); color: var(--muted); transform: none; }
+.world-editor { text-align: left; }
+.world-editor h2 { text-align: center; }
+.world-preview {
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--hover);
+  gap: 18px;
+}
+.world-preview b { font: bold 20px monospace; }
+.world input, #intermission .world input {
+  display: block;
+  margin: 0;
+  padding: 6px;
+  border: 2px solid var(--edge);
+  background: var(--surface);
+  color: var(--text);
+  width: 100%;
+  min-height: 44px;
+  font: 16px monospace;
+  letter-spacing: normal;
+}
+.world input[name=initials], #intermission .world input[name=initials] {
+  width: 84px;
+  color: var(--accent);
+  font: 18px Circuit, monospace;
+  text-align: center;
+}
+.world-check {
+  cursor: pointer;
+  justify-content: flex-start;
+  min-height: 44px;
+  margin-block: 12px;
+}
+.world-check[hidden] { display: none; }
+.world-check input, #intermission .world-check input {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  min-height: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.world summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.world-check:hover, .world summary:hover { background: var(--hover); }
+.world-check:active, .world summary:active { color: var(--accent); }
+.world input[readonly] { cursor: pointer; }
+.world input[readonly]:hover { border-color: var(--accent); }
+.world :is(summary, input):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

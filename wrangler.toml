@@ -1,0 +1,21 @@
+name = "laser-head-world"
+main = "worker/index.ts"
+compatibility_date = "2026-06-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "laser-scores.jessespencer.dev", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "laser-head-world"
+database_id = "1c213a3c-4058-4ea5-a05c-447702626ed7"
+
+[[ratelimits]]
+name = "WRITES"
+namespace_id = "70441"
+simple = { limit = 30, period = 60 }
+
+[dev]
+host = "localhost"
+ip = "127.0.0.1"
+port = 8793
