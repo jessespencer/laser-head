@@ -47,7 +47,7 @@ A browser-based arcade shoot-em-up where you use your own face to shoot lasers a
 - **Heart drops** — while hurt, destroy five enemies to uncover a heart, then fly into it to recover one of your eight hearts. Regular drops have a ten-second cooldown. Destroying a boss weapon can also reveal a heart. Weapon cores drop independently.
 - **Arcade soundtrack** — the title screen plays a softer version of the Flatirons theme, starting on your first interaction if the browser blocks autoplay. In-game drums, bass and lead lines respond to combos, sector changes and boss fights. Use the speaker and music note icons in the header to toggle sound effects and music separately.
 - **Cabinet themes** — cycle System, Light and Dark from the title screen. Theme and audio settings persist locally.
-- **Tip Jar** — leave an optional tip on [Ko-fi](https://ko-fi.com/jessewspencer) from the title screen header. The link opens in a new tab. Laser Head is free and ad-free.
+- **Tipjar** — leave an optional tip on [Ko-fi](https://ko-fi.com/jessewspencer) from the title screen header. The link opens in a new tab. Laser Head is free and ad-free.
 - **About** — select the info icon in the title screen header to check the game version and find credits for creator [Jesse Spencer](https://jessespencer.dev/), the portrait model and third-party libraries.
 - **Mountain enemies** — dodge fireflies and crystal bats, detonate geode mines, and watch the stone sentinels and crystal golems light up before they fire.
 - **Combo System** — consecutive kills build a multiplier up to 8x

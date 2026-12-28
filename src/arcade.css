@@ -199,27 +199,25 @@ header .tip-jar {
   font-size: 13px;
   box-shadow: 0 4px var(--shadow);
 }
-#scores {
-  color: var(--accent);
-}
+#scores,
 .tip-jar {
-  margin-right: auto;
   white-space: nowrap;
   padding-block: 4px;
   display: flex;
   align-items: center;
   gap: 12px;
+}
+#scores {
+  color: var(--accent);
+}
+.tip-jar {
+  margin-right: auto;
   text-decoration: none;
 }
+#scores svg,
 .tip-jar svg {
   width: 32px;
   height: 32px;
-}
-.tip-jar small {
-  display: block;
-  font: bold 12px/1.25 ui-monospace, monospace;
-  text-transform: none;
-  color: var(--muted);
 }
 .tip-jar .glint {
   animation: coin-glint 4s steps(2) infinite;
@@ -504,11 +502,13 @@ progress {
   .icon-button {
     width: 44px;
   }
+  #scores,
   .tip-jar,
   nav,
   header {
     gap: 6px;
   }
+  #scores svg,
   .tip-jar svg {
     width: 24px;
     height: 24px;
@@ -527,14 +527,25 @@ progress {
     width: min(100%, 150vh);
   }
 }
-@media (min-width: 481px) and (max-width: 610px) {
+@media (min-width: 481px) and (max-width: 530px) {
+  #scores,
+  .tip-jar,
   header,
   nav {
     gap: 4px;
   }
   header button,
   header .tip-jar {
-    padding-inline: 3px;
+    padding-inline: 2px;
+  }
+  header :focus-visible {
+    outline-offset: 0;
+    box-shadow: 0 0 0 4px var(--shadow);
+  }
+  #scores svg,
+  .tip-jar svg {
+    width: 16px;
+    height: 16px;
   }
 }
 @media (max-width: 480px) {

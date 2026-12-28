@@ -109,9 +109,17 @@ function showUploadScreen() {
     <section class="cabinet">
       <div class="backdrop" aria-hidden="true"></div>
       <header>
-        <button id="scores" aria-haspopup="dialog">Leaderboard</button>
+        <button id="scores" aria-haspopup="dialog">
+          <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="var(--ink)" fill-rule="evenodd" d="M3 0h10v1h3v5h-1v1h-1v1h-2v1h-1v1H9v2h3v1h1v3H3v-3h1v-1h3v-2H5V9H4V8H2V7H1V6H0V1h3z M2 3v2h1V3z M13 3v2h1V3z"/>
+            <path fill="var(--gold-edge)" fill-rule="evenodd" d="M4 1h8v1h3v4h-1v1h-3v1h-1v1H9v4H7V9H6V8H5V7H2V6H1V2h3z M2 3v2h1v1h1V3z M12 3v3h1V5h1V3z M4 13h8v2H4z"/>
+            <path fill="var(--gold)" d="M4 1h8v2h-1v3h-1v1H9v1H6V7H5V3H4z M7 9h1v3H7z M5 13h6v1H5z"/>
+            <path fill="var(--beam)" d="M4 1h8v1H4z M6 3h1v3H6z M1 2h3v1H1z M12 2h3v1h-3z"/>
+          </svg>
+          Leaderboard
+        </button>
         <a class="tip-jar" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
-           aria-label="Tip Jar via Ko-fi (opens in a new tab)">
+           aria-label="Tipjar (opens in a new tab)">
           <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
             <path fill="var(--ink)" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/>
             <path fill="var(--gold-edge)" d="M5 1h6v1h2v2h1v1h1v6h-1v1h-1v2h-2v1H5v-1H3v-2H2v-1H1V5h1V4h1V2h2z"/>
@@ -120,7 +128,7 @@ function showUploadScreen() {
             <path fill="var(--beam)" d="M5 2h5v1H5v2H4v2H3V5h1V3h1z"/>
             <path class="glint" fill="var(--shade-glint)" d="M12 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/>
           </svg>
-          <span>Tip Jar<small>via Ko-fi</small></span>
+          Tipjar
         </a>
         <nav aria-label="Cabinet settings">
           <button id="story" aria-haspopup="dialog">Story</button>
