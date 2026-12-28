@@ -165,10 +165,12 @@ export function playCinematic(
     canvas.style.transform = canvas.style.clipPath = "";
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     const width = Math.max(192, Math.min(480, Math.round(144 * aspect)));
-    // Preserve the composition and render detailed sprites and glows at 2x.
-    canvas.width = width * 2;
-    canvas.height = Math.round(width / aspect) * 2;
-    context.scale(2, 2);
+    // Give the opening camera room to move between art pixels. Keep the
+    // logical composition and cap the backing store on high-density screens.
+    const scale = intro ? Math.min(4, Math.max(2, Math.ceil(canvas.clientWidth * devicePixelRatio / width))) : 2;
+    canvas.width = width * scale;
+    canvas.height = Math.round(width / aspect) * scale;
+    context.scale(scale, scale);
     pullBack = undefined;
     paint(true);
   }

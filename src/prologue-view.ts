@@ -13,6 +13,7 @@ import type { EyeOffsets } from "./types";
 
 const ink = "#090522", steel = "#575089", ice = "#c8f3ff", white = "#fffbe9";
 const fire = "#ff2249", sun = "#ffad4a", cyan = "#40fff6", violet = "#933af3";
+const lakeFraming = 0.84;
 const ease = (t: number) => {
   const f = Math.min(1, Math.max(0, t));
   return f * f * (3 - 2 * f);
@@ -25,7 +26,7 @@ function backdrop(w: number, h: number, light: boolean, airport: boolean) {
   c.imageSmoothingEnabled = false;
   drawNightRange(c, w, h, 0);
   if (!airport) {
-    const lake = bells(w, h);
+    const lake = bells(w, h, lakeFraming);
     c.drawImage(lake.peaks, -lake.pan, 0);
     c.drawImage(lake.hills, -lake.sweep, 0);
   }
@@ -36,15 +37,17 @@ function backdrop(w: number, h: number, light: boolean, airport: boolean) {
 let scenery: ReturnType<typeof backdrop> | undefined;
 
 function ray(c: Context, x: number, y: number, dx: number, dy: number, intensity: number) {
-  const steps = Math.ceil(Math.hypot(dx, dy));
-  for (let i = 0; i < steps; i++) {
-    const a = x + dx * i / steps, b = y + dy * i / steps;
-    rect(c, fire + "55", a - 2, b - 2, 5, 5);
-    rect(c, fire, a - 1, b - 1, 3, 3);
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(x + dx, y + dy);
+  for (const [color, width] of [[fire + "88", 5], [fire, 3], [white, 1]] as const) {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke();
   }
-  for (let i = 0; i < steps; i++) rect(c, white, x + dx * i / steps, y + dy * i / steps);
   glow(c, fire, x, y, 19 * intensity);
-  rect(c, white, x - 2, y - 1, 5, 3);
+  c.fillStyle = white;
+  c.fillRect(x - 2.5, y - 1.5, 5, 3);
 }
 
 // Time the cuts to the opening score. The final move through the portal
@@ -68,14 +71,14 @@ const jet = pixelSprite([
 function airfield(c: Context, sky: HTMLCanvasElement, tents: HTMLCanvasElement, sec: number) {
   const { width: w, height: h } = sky;
   const drift = ease(sec / closeUp);
-  const ground = round(h * (0.81 + drift * 0.05));
-  const span = round(Math.min(w * 0.75, h * 1.25) * (0.96 + 0.12 * drift));
-  const roof = round(span * tents.height / tents.width);
-  c.drawImage(sky, -round(0.04 * drift * w), 0, w + round(0.05 * drift * w), h);
+  const ground = h * (0.81 + drift * 0.05);
+  const span = Math.min(w * 0.75, h * 1.25) * (0.96 + 0.12 * drift);
+  const roof = span * tents.height / tents.width;
+  c.drawImage(sky, -0.04 * drift * w, 0, w + 0.05 * drift * w, h);
   if (sec < closeUp) {
     const flight = sec / closeUp;
     c.save();
-    c.translate(round(w * (0.95 * flight - 0.06)), round(h * (0.54 - 0.51 * flight)));
+    c.translate(w * (0.95 * flight - 0.06), h * (0.54 - 0.51 * flight));
     c.rotate(-0.27);
     for (let i = 0; i < 30; i++) {
       rect(c, "#c5ceff42", -18 - i * 2, Math.sin(i / 4), 2);
@@ -86,21 +89,38 @@ function airfield(c: Context, sky: HTMLCanvasElement, tents: HTMLCanvasElement, 
     glow(c, white, 12, 1, 4);
     c.restore();
   }
-  c.drawImage(tents, round(w * (0.42 - drift * 0.12) - span / 2), ground - roof, span, roof);
-  rect(c, ink, 0, ground, w, h);
-  rect(c, steel, 0, ground, w, 2);
-  rect(c, "#231e4a", 0, ground + 4, w, round(h * 0.06));
+  c.save();
+  c.translate(0, ground);
+  c.imageSmoothingEnabled = true;
+  c.drawImage(tents, w * (0.42 - drift * 0.12) - span / 2, -roof, span, roof);
+  rect(c, ink, 0, 0, w, h);
+  rect(c, steel, 0, 0, w, 2);
+  rect(c, "#231e4a", 0, 4, w, round(h * 0.06));
   for (let i = -22; i < w; i += 22) {
     const x = i - (drift * 93) % 22 + 22;
-    rect(c, sun, x, ground, 3);
-    glow(c, sun + "a6", x, ground, 7);
-    rect(c, "#ac9ec7", i - (drift * 180) % 22 + 22, ground + 8, 12);
+    c.fillStyle = sun;
+    c.fillRect(x, 0, 3, 1);
+    glow(c, sun + "a6", x, 0, 7);
+    c.fillStyle = "#ac9ec7";
+    c.fillRect(i - (drift * 180) % 22 + 22, 8, 12, 1);
   }
+  c.restore();
   for (let i = -48; i < w; i += 48) {
     const x = i - (drift * 310) % 48 + 48;
     glow(c, "#288aff", x, h - 3, 9);
-    rect(c, ice, x - 3, h - 4, 6, 2);
+    c.fillStyle = ice;
+    c.fillRect(x - 3, h - 4, 6, 2);
   }
+}
+
+// Resolve the joints at one sprite pixel per unit. Scaling the pose itself
+// can flip a half-pixel hoof between two rows as the camera moves.
+function statue(c: Context, pose: HorsePose) {
+  c.save();
+  c.translate(pose.x, pose.ground);
+  c.scale(pose.scale * 4, pose.scale * 4);
+  drawBlucifer(c, { ...pose, x: 0, ground: 0, scale: 0.25 });
+  c.restore();
 }
 
 // Hold the socket in frame while the red light blooms over the sculpture.
@@ -108,26 +128,28 @@ function ignition(c: Context, sky: HTMLCanvasElement, sec: number, pose: HorsePo
   const { width: w, height: h } = sky;
   const dolly = (sec - closeUp) / (wide - closeUp);
   const heat = ease((sec - closeUp) * 1.65);
-  const unit = Math.min(w, h) * (0.034 + 0.04 * dolly ** 2);
-  const x = round(w * (0.59 - 0.09 * dolly)), y = round(h * 0.48);
+  const move = ease(dolly);
+  const unit = Math.min(w, h) * (0.034 + 0.032 * move);
+  const x = w * (0.59 - 0.09 * move), y = h * 0.48;
   c.drawImage(sky, -w, -h / 2, w * 2.5, h * 3);
-  drawBlucifer(c, { ...pose, scale: unit / 4, x: x + 25 * unit, ground: y + 85 * unit, sleeping: true });
+  statue(c, { ...pose, scale: unit / 4, x: x + 25 * unit, ground: y + 85 * unit, sleeping: true });
   rect(c, "#09052255", 0, 0, w, h);
   if (heat <= 0) return;
   c.save();
   c.globalAlpha = heat;
   glow(c, fire + "ba", x, y, unit * 13);
   glow(c, "#ff142b", x, y, unit * 6);
-  const r = round(unit * (0.55 + heat * 0.7));
-  for (let j = -r; j <= r; j++) {
-    const half = round(1.85 * Math.sqrt(r * r - j * j));
-    rect(c, "#ff0928", x - half - j * 0.5, y + j, half * 2 + 1);
-  }
+  const r = unit * (0.55 + heat * 0.7);
+  c.fillStyle = "#ff0928";
+  c.beginPath();
+  c.ellipse(x, y, 1.9 * r, r, -0.2, 0, Math.PI * 2);
+  c.fill();
   glow(c, "#ff8264", x, y, r * 1.65);
   glow(c, white, x, y, r * 1.15);
   glow(c, white, x, y, r * 0.83);
-  const glint = round(r * 0.32);
-  rect(c, "#ffcebb", x + r * 0.8, y - glint * 2, glint * 2, glint);
+  const glint = r * 0.32;
+  c.fillStyle = "#ffcebb";
+  c.fillRect(x + r * 0.8, y - glint * 2, glint * 2, glint);
   // Dust accelerates into the eye as the horizontal flare builds.
   for (let i = 0; i < 48; i++) {
     const angle = 2.4 * i;
@@ -198,26 +220,28 @@ function invasion(c: Context, sky: HTMLCanvasElement, tents: HTMLCanvasElement, 
   const sec = round((shot === 0 ? opening * t : opening + flyby * arrival) * 1000) / 1000;
   const age = sec - impact;
   const size = Math.min(w, h);
-  const push = ease((age - 1.48) / 4.1);
-  // Ease back as the fleet emerges, keeping the full rim and the
-  // airport visible behind the formation.
-  const zoom = 1 + push * (0.74 - 0.51 * ease(arrival * 2.2));
-  const x = w * (w > h ? 0.37 : 0.4), y = h * (w > h ? 0.31 : 0.24);
-  const bank = Math.sin(arrival * Math.PI * 2) * size * 0.036;
-  const cx = Math.min(x * zoom, x + (w * 0.44 - x) * push + bank);
-  const cy = Math.min(y * zoom, y + (h * 0.41 - y) * push - bank * 0.4);
+  // After the blast, settle on the portal before the first pair arrives.
+  // Pull back along that axis so both banks of the formation stay in frame.
+  const moveStart = impact + 1.2;
+  const push = ease((sec - moveStart) / (opening - moveStart));
+  const zoom = 1 + push * (0.58 - 0.32 * ease(arrival * 2.2));
+  // Leave space between the rim and Blucifer's face on squarer screens.
+  const portrait = ease((h / w - 1) * 3);
+  const x = w * (0.3 + 0.07 * ease(w / h - 1) + 0.1 * portrait);
+  const y = h * (0.31 - 0.07 * portrait);
+  const cx = x + (w / 2 - x) * push;
+  const cy = y + (h / 2 - y) * push;
   const track = sec < closeUp ? ease(sec / closeUp) : 0;
   const offset = sec < closeUp ? 0.09 * (1 - track) : 0;
   const scale = Math.min(h / 510, w / 675);
   const pose: HorsePose = {
-    x: round(w * ((w > h ? 0.74 : 0.69) + offset)),
-    ground: round(h * 0.94 + track * (175 * scale - h * 0.07)), scale: scale * (1 + 0.52 * track),
+    x: w * (0.74 - 0.05 * portrait + offset),
+    ground: h * 0.94 + track * (175 * scale - h * 0.07), scale: scale * (1 + 0.52 * track),
     phase: age > 0 ? 2 : 1, sleeping: sec < closeUp, charge: 1,
     tick: round(sec * 32 + Math.max(0, age) * 56), run: 0, hit: 0, stomp: 0, armor: 0,
   };
   if (sec >= closeUp && sec < wide) return ignition(c, sky, sec, pose);
   c.save();
-  c.translate(round(cx - zoom * x), round(cy - zoom * y));
   c.scale(zoom, zoom);
   airfield(c, sky, tents, sec);
   const light = ease((age + 0.65) * 1.6);
@@ -229,7 +253,11 @@ function invasion(c: Context, sky: HTMLCanvasElement, tents: HTMLCanvasElement, 
     glow(c, "#ffdaa3", x, y, size * 0.86);
     c.restore();
   }
-  drawBlucifer(c, pose);
+  const fade = ease((sec - moveStart) / 1.5);
+  if (fade < 1) {
+    c.globalAlpha = 1 - fade;
+    statue(c, pose);
+  }
   const eye = horseEye(pose);
   const reach = ease((sec - wide - 0.1) * 4);
   if (reach && age < 0.35) {
@@ -237,6 +265,12 @@ function invasion(c: Context, sky: HTMLCanvasElement, tents: HTMLCanvasElement, 
     ray(c, eye.x, eye.y, (x - eye.x) * reach, (y - eye.y) * reach, 1);
   }
   c.restore();
+  if (push) {
+    c.save();
+    c.globalAlpha = 0.65 * push;
+    rect(c, ink, 0, 0, w, h);
+    c.restore();
+  }
   if (age > -0.8) rupture(c, cx, cy, age);
   if (age <= 0) return;
   const radius = size * 0.252 * zoom * (ease(age * 2.25) + 0.15 * Math.sin(age * 4) * (1 - ease(age)));
@@ -252,8 +286,8 @@ function mothership(c: Context, time: number) {
   rect(c, ink + "9c", 0, 0, w, h);
   // Stepped armor plates on the belly of the ship. The central engine
   // arrives last, throwing its red light all the way across the lake.
-  const hull = round(shade * Math.min(0.24 * h, 0.21 * w));
-  const radius = Math.min(54, round(h * 0.24));
+  const hull = round(shade * Math.min(0.24 * h, 0.21 * w) * lakeFraming);
+  const radius = round(Math.min(54, h * 0.24) * lakeFraming);
   glow(c, fire + "99", w * 0.5, hull, w * 0.28);
   for (let x = 0; x < w; x += 3) {
     const a = 2 * x / w - 1;
@@ -290,7 +324,7 @@ const breaches = [
 function mountainPortals(c: Context, sky: Context, time: number, seconds: number) {
   const { width: w, height: h } = sceneSize(c);
   const shore = round(h * 0.81);
-  const size = Math.min(h, w * 0.65);
+  const size = Math.min(h, w * 0.65) * lakeFraming;
   const hero = ease((time - 1) * 1.9);
   sky.clearRect(0, 0, w, h);
   for (const [i, [u, v, scale]] of breaches.entries()) {
@@ -298,7 +332,8 @@ function mountainPortals(c: Context, sky: Context, time: number, seconds: number
     if (age <= 0) break;
     const open = ease(age / 0.64);
     const radius = size * scale * (open + 0.2 * Math.sin(open * Math.PI));
-    const x = round(w * u), y = round(h * v);
+    const x = round(w * (0.5 + (u - 0.5) * lakeFraming));
+    const y = round(shore + (h * v - shore) * lakeFraming);
     glow(sky, portalLight.haze, x, y, radius * 2.5);
     sky.save();
     sky.translate(x, y);
@@ -331,11 +366,24 @@ function mountainPortals(c: Context, sky: Context, time: number, seconds: number
 
 const pilotSeconds = (missionCuts.pullback - missionCuts.pilot) / 1000;
 
+// Enlarge the original pixels once. Filtering this copy during the move
+// softens subpixel steps at their edges without blurring the portrait.
+const portraits = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+function movingPortrait(pilot: HTMLImageElement) {
+  const cached = portraits.get(pilot);
+  if (cached) return cached;
+  const c = layer(pilot.naturalWidth * 4, pilot.naturalHeight * 4);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(pilot, 0, 0, c.canvas.width, c.canvas.height);
+  portraits.set(pilot, c.canvas);
+  return c.canvas;
+}
+
 export function defenderPose(w: number, h: number, seconds = pilotSeconds) {
   const rush = ease(seconds / 4.2);
-  const size = round(Math.min(w, h) * rush * 0.76);
-  const x = round(Math.max(w * (0.5 - 0.16 * rush), size / 2 + 4));
-  const y = round(h * (0.91 - 0.42 * rush) + Math.sin(seconds * 2.4) * 2);
+  const size = Math.min(w, h) * rush * 0.52;
+  const x = w * (0.5 - 0.16 * rush);
+  const y = h * (0.91 - 0.37 * rush) + Math.sin(seconds * 2.4) * 1.5 * rush;
   return { x, y, size };
 }
 
@@ -349,7 +397,8 @@ function defender(c: Context, seconds: number, pilot: HTMLImageElement, eyes?: E
     const offset = size * Math.cos(i * 11) * (0.12 + d * 0.41);
     rect(c, i % 4 === 0 ? white : cyan, x + offset, y + size * (0.1 + d * 0.7), 1, round(9 * (1 - d)));
   }
-  c.drawImage(pilot, x - round(size / 2), y - round(size / 2), size, size);
+  c.imageSmoothingEnabled = true;
+  c.drawImage(movingPortrait(pilot), x - size / 2, y - size / 2, size, size);
   const ms = missionCuts.pilot + seconds * 1000;
   const heat = ease((ms - missionCuts.charge) / (missionCuts.fire - missionCuts.charge));
   if (!heat) return;
