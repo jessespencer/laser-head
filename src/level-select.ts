@@ -2,7 +2,7 @@ import { campaign, collection, route, type Sector } from "./campaign";
 import { drawColorado, width, height, stopPoint, journey } from "./colorado-view";
 import { drawTitleSky, reducedMotion } from "./flatirons-view";
 import { drawClearedLocation, drawTakeover } from "./takeover-view";
-import { stops } from "./cinematic";
+import { stops, victoryFilm, type Film } from "./cinematic";
 import { playCinematic } from "./cinematic-view";
 import type { Pilot } from "./types";
 import "./level-select.css";
@@ -165,21 +165,21 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
     });
   }
 
-  function screenScene(opening: boolean, from?: Sector) {
-    if (!opening && !from) previewScene(false);
-    if (from) placePilot(from);
-    if (opening) marker.hidden = true;
-    playCinematic(dialog, pilot, { level: current, intro: opening, from }, skipped => {
+  function screenScene(film: Film) {
+    if (film.kind === "preview") previewScene(false);
+    if (film.kind === "closure") placePilot(film.level);
+    if (film.kind === "opening") marker.hidden = true;
+    playCinematic(dialog, pilot, film, skipped => {
       marker.hidden = false;
       if (skipped || reducedMotion.matches) placePilot(current);
-      else if (from) travel(from, current, true);
-      else if (opening) marker.animate([
+      else if (film.kind === "closure") travel(film.level, current, true);
+      else if (film.kind === "opening") marker.animate([
         { translate: "0 -150%", opacity: 0 }, { translate: "0 0", opacity: 1 },
       ], { duration: 460, easing: "ease-out" });
       buttons[current - 1].focus({ preventScroll: true });
     });
   }
-  replay.onclick = () => screenScene(false);
+  replay.onclick = () => screenScene({ kind: "preview", level: current });
 
   function closeMap() {
     resize.disconnect();
@@ -212,10 +212,10 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
       closeMap();
       play(level);
     };
-    if (level === 1 && !preview) {
-      cancelAnimationFrame(frame);
-      playCinematic(dialog, pilot, { level, launch: true }, startLevel);
-    } else startLevel();
+    // Direct playtest jumps still go straight to gameplay.
+    if (preview && !win) return startLevel();
+    cancelAnimationFrame(frame);
+    playCinematic(dialog, pilot, { kind: "launch", level }, startLevel);
   }
   action.onclick = () => playable() ? launch() : select(target);
   function select(level: Sector, animate = true) {
@@ -287,5 +287,10 @@ export function showMap({ pilot, intro = false, preview, initial, win, play, men
   dialog.showModal();
   drawColorado(terrain, light(), cleared);
   resize.observe(backdrop);
-  if (intro || win) screenScene(intro, win?.level);
+  if (intro) screenScene({ kind: "opening", level: 1 });
+  else if (win) {
+    const film = victoryFilm(win.level);
+    if (film) screenScene(film);
+    else travel(win.level, current, true);
+  }
 }

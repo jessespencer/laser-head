@@ -10,6 +10,8 @@
 .cinema {
   position: fixed;
   inset: 0;
+  /* Give WebKit a definite grid height so the canvas stays above the captions. */
+  height: 100dvh;
   z-index: 2;
   display: grid;
   grid-template-rows: 2fr 1fr;

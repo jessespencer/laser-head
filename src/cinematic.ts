@@ -72,7 +72,7 @@ export const stops = {
 } as const;
 
 // The Titan's eruption and Blucifer's sunrise close their portals within
-// the level itself. Other wins get a short cutaway before the next threat.
+// the level itself. Other wins get a short cutaway back to the map.
 const closures = {
   2: "Pearl Street lights up.",
   3: "Christmas returns to Denver.",
@@ -88,28 +88,29 @@ export function encounterMs(level: Sector) {
   return level === 1 ? 6650 : 4200;
 }
 
-export interface Film {
-  level: Sector;
-  intro?: boolean;
-  from?: Sector;
-  launch?: boolean;
+export type Film =
+  | { kind: "opening"; level: 1 }
+  | { kind: "closure"; level: keyof typeof closures }
+  | { kind: "preview" | "launch"; level: Sector };
+
+export function victoryFilm(level: Sector): Film | null {
+  return level === 1 || level === 9 ? null : { kind: "closure", level };
 }
 
 // A single clock keeps the caption, action and camera together even after a
-// pause or resize. Only the opening and map previews pull back to the map.
+// pause or resize. Only a level launch goes straight into gameplay.
 function pullback(elapsed: number) {
   return Math.max(0, Math.min(1, elapsed / pullbackMs));
 }
 
-export function filmFrame({ level, intro, from, launch }: Film, elapsed: number, still = false) {
-  if (from && from !== 1 && from !== 9) {
-    if (elapsed < closureMs) return {
-      shot: "closure" as const, sector: from, caption: closures[from],
-      t: still ? 1 : elapsed / closureMs, zoom: 0,
+export function filmFrame({ kind, level }: Film, elapsed: number, still = false) {
+  if (kind === "closure") {
+    return {
+      shot: "closure" as const, sector: level, caption: closures[level],
+      t: still ? 1 : Math.min(1, elapsed / closureMs), zoom: pullback(elapsed - closureMs),
     };
-    elapsed -= closureMs;
   }
-  if (intro) {
+  if (kind === "opening") {
     const cue = opening.find(part => elapsed < part.until) ?? opening[opening.length - 1];
     const { shot, caption, emphasis } = cue;
     const start = starts[shot];
@@ -125,6 +126,6 @@ export function filmFrame({ level, intro, from, launch }: Film, elapsed: number,
     shot: null,
     caption: level === 1 ? firstAttack[charging ? 0 : 1] : stops[level].encounter,
     t: still ? (charging ? 0.48 : 1) : Math.min(1, elapsed / duration),
-    zoom: launch ? 0 : pullback(elapsed - duration),
+    zoom: kind === "launch" ? 0 : pullback(elapsed - duration),
   };
 }

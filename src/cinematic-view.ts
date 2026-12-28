@@ -12,15 +12,16 @@ function ease(value: number) {
   return x * x * (3 - 2 * x);
 }
 
-// Carry the pilot (or a replayed portal) into the selected map pin.
-function camera(c: CanvasRenderingContext2D, board: HTMLElement, screen: HTMLElement, intro: boolean) {
+// A victory returns to the cleared pin even though the next stop is selected.
+function camera(c: CanvasRenderingContext2D, board: HTMLElement, screen: HTMLElement, film: Film) {
   const { canvas } = c;
   const { width, height } = sceneSize(c);
-  const target = board.querySelector<HTMLElement>("[aria-pressed=true]")!;
+  const target = board.querySelectorAll<HTMLElement>(".stop")[film.level - 1];
   board.style.transform = "";
   const pin = target.getBoundingClientRect();
   const view = canvas.getBoundingClientRect();
-  const focus = intro ? defenderPose(width, height) : portalCenter(width, height);
+  const focus = film.kind === "opening" ? defenderPose(width, height)
+    : film.kind === "closure" ? { x: width / 2, y: height / 2 } : portalCenter(width, height);
   const x = view.width * focus.x / width;
   const y = view.height * focus.y / height;
   const dx = pin.left + pin.width / 2 - x;
@@ -62,14 +63,16 @@ export function playCinematic(
   dialog: HTMLDialogElement, pilot: Pilot, film: Film,
   finish: (skipped: boolean) => void,
 ) {
-  const { intro = false, level, launch } = film;
+  const { kind, level } = film;
+  const intro = kind === "opening";
+  const launch = kind === "launch";
   const scored = intro || launch;
   const atlas = dialog.querySelector<HTMLElement>(".atlas")!;
   const board = atlas.querySelector<HTMLElement>(".terrain")!;
   const screen = document.createElement("section");
   screen.className = "cinema";
   screen.tabIndex = -1;
-  screen.setAttribute("aria-label", intro ? "Opening story" : "Boss encounter");
+  screen.setAttribute("aria-label", intro ? "Opening story" : kind === "closure" ? "Portal closing" : "Boss encounter");
   screen.innerHTML = `
     <canvas aria-hidden="true"></canvas>
     <div class="lower-third">
@@ -97,7 +100,7 @@ export function playCinematic(
   let paused = false;
   let pullBack: ReturnType<typeof camera> | undefined;
 
-  // Give the standalone Flatirons scene the score’s final chord before play.
+  // Time the score’s final chord to the end of each level introduction.
   const offset = launch ? openingMs - encounterMs(level) : 0;
   const score = scored ? openingMusic(() => offset + elapsed) : undefined;
   const music = screen.querySelector<HTMLButtonElement>("#scene-music");
@@ -139,14 +142,10 @@ export function playCinematic(
         caption.textContent = line;
         caption.dataset.emphasis = scene.emphasis ?? "";
       }
-      if (scene.shot === "closure") {
-        drawPortalClosure(context, scene.sector, t, light);
-        if (!still && t > 0.93) shutter(context, (t - 0.93) / 0.07);
-        return;
-      }
-      if (scene.shot === null) drawTakeover(context, level, t, light);
+      if (scene.shot === "closure") drawPortalClosure(context, scene.sector, t, light);
+      else if (scene.shot === null) drawTakeover(context, level, t, light);
       else drawPrologue(context, scene.shot, t, light, pilot.image, pilot.eyeOffsets);
-      if (!still) {
+      if (!still && shot !== "closure") {
         if (shot !== 1 && shot !== 3 && t < 0.08) shutter(context, 1 - t / 0.08);
         if (shot === 1 && t > 0.94) shutter(context, (t - 0.94) / 0.06);
         if (launch && t > 0.96) {
@@ -157,7 +156,7 @@ export function playCinematic(
       }
     }
     if (!still && zoom > 0) {
-      pullBack ??= camera(context, board, screen, intro);
+      pullBack ??= camera(context, board, screen, film);
       pullBack(zoom);
     }
   }
