@@ -111,48 +111,59 @@ export function drawColorado(c: CanvasRenderingContext2D, light: boolean, cleare
     }
   });
 
-  function river(...points: Point[]) {
-    for (const [index, size] of [9, 7, 5, 2].entries()) {
-      c.strokeStyle = index === 0 ? grass[4] : water[3 - index];
-      c.lineJoin = "round";
-      c.lineWidth = size;
-      c.beginPath();
-      for (const [x, y] of points) c.lineTo(x, y);
-      c.stroke();
-    }
+  // Start each stream under a foothill and keep the valleys open downstream.
+  // Stroke all branches together so a bank never cuts across a confluence.
+  const rivers: Point[][] = [
+    [[56, 34], [56, 46], [38, 64], [18, 64], [-8, 90]],
+    [[227, 90], [266, 51], [266, 32], [283, 15], [317, 15], [340, -8]],
+    [[277, -8], [277, 21]],
+    [[94, 108], [94, 120], [100, 126], [107, 126], [144, 163], [165, 163],
+      [177, 151], [235, 151], [265, 181], [305, 181], [332, 208], [344, 208]],
+    [[56, 186], [56, 195], [72, 211], [72, 221], [89, 238]],
+  ];
+  c.lineJoin = "round";
+  c.beginPath();
+  for (const [source, ...course] of rivers) {
+    c.moveTo(...source);
+    for (const point of course) c.lineTo(...point);
   }
-  river([99, 13], [76, 34], [64, 34], [33, 65], [16, 65], [-15, 96]);
-  river([231, 92], [266, 57], [266, 32], [283, 15], [317, 15], [347, -15]);
-  river([109, 104], [103, 110], [103, 128], [138, 163], [184, 163],
-    [192, 155], [235, 155], [263, 183], [293, 183], [320, 210], [361, 210]);
-  river([57, 173], [80, 196], [80, 216], [110, 246]);
-  river([244, -58], [277, -25], [277, 21]);
+  for (const [index, size] of [8, 6, 4, 2].entries()) {
+    c.strokeStyle = index === 0 ? grass[4] : water[3 - index];
+    c.lineWidth = size;
+    c.stroke();
+  }
 
   function peak(x: number, y: number, h: number) {
     const half = Math.round(h * 0.83);
     const top = y - h;
-    shape(rock[3], [x - half - 2, y], [x - 1, top - 2], [x + 1, top - 2], [x + half + 3, y]);
-    shape(rock[2], [x - half, y], [x, top], [x + half, y]);
-    shape(rock[0], [x - half, y], [x, top], [x - 3, y - 8], [x - 9, y - 6], [x - 8, y]);
-    shape(rock[1], [x - half + 3, y], [x - 6, y - 12], [x - 7, y - 5], [x, y - 10], [x - 3, y]);
-    shape(rock[3], [x + 3, y], [x, top + 3], [x + 7, y - 6], [x + 10, y - 8], [x + half, y]);
-    if (h < 15) return;
+    const ridge = Math.round(half / 3);
+    const mid = y - Math.round(h * 0.44);
+    shape(rock[4], [x - half - 2, y], [x - 1, top - 2], [x + 1, top - 2], [x + half + 3, y]);
+    shape(rock[2], [x - half, y - 1], [x, top], [x + half, y - 1]);
+    shape(rock[0], [x - half, y - 1], [x, top], [x - ridge, mid], [x - ridge, mid - 2],
+      [x - half + 3, y - 1]);
+    shape(rock[1], [x - half + 2, y - 1], [x - ridge, mid - 2], [x - ridge, mid + 2],
+      [x, mid - 2], [x - 2, y - 1]);
+    shape(rock[3], [x + 2, y - 1], [x, top + 2], [x + ridge, mid],
+      [x + ridge, mid - 3], [x + half, y - 1]);
+    if (h < 16) return;
     const cap = Math.round(half * 0.54);
     shape(snow[0], [x - cap, top + cap + 2], [x, top], [x + cap, top + cap + 2],
       [x + 3, top + cap - 1], [x, top + cap + 3], [x - 2, top + cap - 2]);
     shape(snow[2], [x, top], [x + cap, top + cap + 2], [x + 3, top + cap - 1], [x, top + cap + 3]);
   }
+  // Paint each range from its distant ridgeline to the nearest foothills.
   for (const [x, y, h] of [
-    [-25, 21, 30], [-8, 112, 20],
-    [0, 31, 24], [17, 39, 22], [36, 34, 27], [52, 44, 19], [71, 18, 23],
-    [94, 25, 29], [125, 19, 26], [113, 33, 20], [143, 20, 15], [82, 52, 19], [99, 51, 24],
-    [15, 100, 22], [32, 111, 18], [68, 116, 25], [48, 116, 18], [56, 117, 33],
-    [89, 114, 24], [123, 126, 17], [141, 137, 23], [161, 143, 27], [174, 144, 17],
-    [191, 172, 26], [207, 179, 17], [203, 204, 25], [182, 221, 19], [207, 236, 27],
-    [7, 194, 33], [39, 194, 20], [26, 201, 34], [56, 212, 23], [9, 227, 28],
-    [-23, 206, 27],
-    [88, 193, 19], [106, 202, 25], [97, 214, 17], [125, 235, 30],
-    [22, 257, 27],
+    [73, 20, 15], [118, 21, 16], [94, 26, 23], [0, 30, 20], [36, 32, 26],
+    [17, 37, 19], [56, 40, 18], [111, 48, 13], [90, 51, 16],
+
+    [13, 100, 21], [-5, 109, 18], [79, 111, 22], [26, 112, 14],
+    [64, 113, 16], [94, 116, 15], [112, 119, 12], [162, 144, 14],
+
+    [208, 173, 14], [191, 180, 20], [207, 236, 27],
+
+    [10, 190, 16], [56, 194, 17], [29, 199, 29], [43, 215, 16], [11, 226, 25],
+    [90, 198, 15], [108, 204, 18], [95, 212, 16], [113, 235, 19],
   ]) peak(x, y, h);
   // Flatirons, sandstone mesas and the San Luis Valley.
   for (const [x, h] of [[146, 15], [162, 26], [174, 18]]) {
@@ -173,10 +184,23 @@ export function drawColorado(c: CanvasRenderingContext2D, light: boolean, cleare
     shape(sand[0], [x - 20, y], [x, y - h], [x + 17, y]);
     shape(sand[2], [x - 9, y], [x, y - h], [x + 17, y]);
   }
-  function grove(a: number, b: number, count: number) {
-    for (let i = 0; i < count; i++) {
-      const x = a + (i * 13 + Math.abs(b)) % 35 - 17;
-      const y = b + (i * 5 + Math.abs(a)) % 13;
+  // Each grove starts at a column and follows the foothills, five pixels
+  // between trunks. Leave the riverbanks, summit outlines and signs clear.
+  for (const [start, ...bases] of [
+    [1, 52, 55, 51, 52, 49], [28, 49, 53, 51],
+    [139, 18, 19, 16, 12, 14, 9], [182, 18, 20, 15, 16, 10, 12],
+    [233, 7, 11, 9, 13, 12], [263, 9, 6],
+    [26, 80, 78, 81], [131, 57, 55, 58],
+    [126, 79, 76], [192, 75, 79, 77, 73],
+    [61, 160, 158, 159, 162, 160, 164], [69, 176, 173, 176],
+    [190, 135, 137, 134, 138], [217, 142, 139, 142, 140],
+    [248, 113, 117, 115, 120, 118], [265, 83, 79],
+    [220, 211, 208, 209], [247, 207, 203, 204, 201, 202],
+    [28, 228, 232, 229, 231, 228, 231, 227, 230],
+    [307, 154, 152, 156, 155, 159, 157], [304, 128, 132, 129],
+  ]) {
+    for (const [i, y] of bases.entries()) {
+      const x = start + i * 5;
       box(pine[3], x - 1, y - 2, 2, 4);
       box(pine[0], x, y - 11, 1, 2);
       for (let r = 0; r < 3; r++) {
@@ -186,16 +210,6 @@ export function drawColorado(c: CanvasRenderingContext2D, light: boolean, cleare
       }
     }
   }
-
-  for (const [a, b, count] of [
-    [-12, 46, 12], [140, -10, 15], [262, 3, 9], [227, -11, 16],
-    [24, 45, 10], [45, 51, 10], [53, 18, 9], [145, 12, 9], [181, 20, 11], [210, 9, 9],
-    [14, 61, 5], [78, 78, 13], [126, 49, 10], [140, 69, 10], [184, 77, 7],
-    [60, 148, 10], [87, 160, 7], [90, 177, 12], [149, 144, 6], [182, 123, 7],
-    [228, 135, 11], [264, 111, 6], [267, 70, 4], [74, 227, 18], [135, 225, 6],
-    [227, 213, 12], [248, 199, 8], [43, 225, 22], [315, 163, 9], [306, 124, 5],
-    [353, 63, 6],
-  ]) grove(a, b, count);
 
   for (const level of route.slice(1)) {
     const path = journey((level - 1) as Sector, level);
@@ -234,9 +248,9 @@ export function drawColorado(c: CanvasRenderingContext2D, light: boolean, cleare
     box(water[1], x - 3, 65, 6, 2);
   }
   // Gondola, Ski Train and the Royal Gorge bridge.
-  box(trim.edge, 70, 32, 40, 1);
-  for (const [x, y] of [[74, 38], [97, 35]]) {
-    box(trim.edge, x + 4, 32, 2, y - 32);
+  box(trim.edge, 70, 29, 40, 1);
+  for (const [x, y] of [[74, 36], [97, 33]]) {
+    box(trim.edge, x + 4, 29, 2, y - 29);
     box(trim.edge, x - 1, y - 1, 12, 11);
     box(trim.roof, x, y, 10, 9);
     box(water[0], x + 1, y + 1, 8, 4);
@@ -270,7 +284,7 @@ export function drawColorado(c: CanvasRenderingContext2D, light: boolean, cleare
     shape(trim.roof, [x - 11, y - 6], [x - 5, y - 11], [x + 1, y - 11], [x + 5, y - 6]);
   }
   // Wind pumps on the high plains.
-  for (const [x, y] of [[314, 91], [269, 140], [237, 218], [376, 34], [422, 126], [334, 265]]) {
+  for (const [x, y] of [[320, 103], [262, 136], [237, 218], [376, 34], [422, 126], [334, 265]]) {
     box(trim.wall, x - 1, y, 3, 13);
     box(trim.white, x - 1, y, 1, 12);
     for (const side of [-1, 1]) {
