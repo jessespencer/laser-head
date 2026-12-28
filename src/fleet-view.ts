@@ -7,7 +7,7 @@ const engines = {
 const sprites = new Map<string, HTMLCanvasElement>();
 
 // Keep the Flatirons silhouettes and wing poses. Cut a small lit facet into
-// the exposed edges of each plate for the nearer passes and the lead alien.
+// the exposed edges of each plate for the nearer passes.
 function flightSprite(kind: Guardian, active: boolean) {
   const key = kind + Number(active);
   const cached = sprites.get(key);
@@ -47,14 +47,15 @@ function alien(c: Context, kind: Guardian, size: number, angle: number, beat: nu
 }
 
 const ranks: Guardian[] = ["scout", "drone", "hunter", "bomb", "scout", "spreader", "drone"];
+const pairInterval = 0.47;
 
-// Successive pairs split into high, low and center lanes. Leave room for
-// the whole formation in frame before it banks past the edges of the shot.
+// Keep pairs streaming out until the cut, drawing the newest pair first
+// so the nearer ships pass in front as they bank out of frame.
 export function drawFleet(c: Context, cx: number, cy: number, w: number, h: number, seconds: number) {
   const unit = Math.min(h, w * 0.73);
-  for (let i = 11; i >= 0; i--) {
+  for (let i = Math.floor(seconds / pairInterval); i >= 0; i--) {
     for (const side of [-1, 1]) {
-      const depth = (seconds - i * 0.47 - (side === 1 ? 0.15 : 0)) / 2.85;
+      const depth = (seconds - i * pairInterval - (side === 1 ? 0.15 : 0)) / 2.85;
       if (depth <= 0 || depth >= 1.12) continue;
       const kind = ranks[(i + (side === 1 ? 3 : 0)) % ranks.length];
       const d = depth ** 2.1;
@@ -82,12 +83,4 @@ export function drawFleet(c: Context, cx: number, cy: number, w: number, h: numb
       c.restore();
     }
   }
-  // The crystal golem stops in front of the portal on the order to attack.
-  if (seconds < 5.1) return;
-  const a = Math.min(1, (seconds - 5.1) / 1.8);
-  const lead = a * a * (3 - 2 * a);
-  c.save();
-  c.translate(cx, cy + unit * lead * (0.035 + Math.sin(seconds * 4) * 0.018));
-  alien(c, "spreader", unit * lead * 0.46, -0.21 * Math.sin(lead * Math.PI), seconds * 0.76);
-  c.restore();
 }
