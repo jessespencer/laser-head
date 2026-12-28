@@ -129,7 +129,7 @@ function showUploadScreen() {
       <footer class="keys">
         <span id="move-keys"></span><span id="action-keys"></span>
         <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> Pause</span>
-        <span><kbd>Esc</kbd> Menu</span>
+        <span><kbd>Esc</kbd> Pause, then quit</span>
       </footer>
       <footer class="touch" id="touch-help"></footer>
       <dialog id="scores-dialog" aria-labelledby="board-title">

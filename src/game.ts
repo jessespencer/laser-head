@@ -325,7 +325,7 @@ function jumpTo(key: string) {
 function onKeyDown(e: KeyboardEvent) {
   if (sim.state.gameOver) return;
   if (e.repeat) {
-    if (e.key === " " || e.key.startsWith("Arrow")) e.preventDefault();
+    if (e.key === "Escape" || e.key === " " || e.key.startsWith("Arrow")) e.preventDefault();
     return;
   }
   const key = e.key.toLowerCase();
@@ -352,7 +352,8 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (key === "escape") {
-    leave();
+    e.preventDefault(); // Keep this press from canceling the newly opened dialog.
+    pauseGame();
     return;
   }
   if (e.target instanceof HTMLButtonElement && (key === " " || key === "enter")) return;
