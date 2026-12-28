@@ -88,6 +88,7 @@ test("World requires a guest, valid consent and exact palette bytes before accep
   await api("session", {}, 403, "https://other.example");
   await api("session", {});
   for (const extra of [{ score: 0 }, { score: 1.5 }, { score: "2" }, { name: "<i>" },
+    { defaultHead: "yes" }, { defaultHead: true, pixels }, { defaultHead: true, share: true, pixels },
     { notice: 0 }, { eligible: false }, { pixels }, { share: true }, { share: true, pixels: "a" },
     { share: true, pixels: btoa("\xff".repeat(1936)) }, { share: true, pixels: btoa("\0".repeat(1936)) }]) {
     await api("score", { ...post, ...extra }, 400);
@@ -106,14 +107,50 @@ test("World exposes only public fields, keeps one best and can forget just the p
   const first = db.prepare("SELECT achieved FROM pilots").get().achieved;
   await other("session", {});
   await other("delete", {});
-  assert.deepEqual(await other("board"), { top: [{ name: "ACE", score: 1200, portrait: pixels, mine: false }], own: null });
+  assert.deepEqual(await other("board"), { top: [{ name: "ACE", score: 1200, portrait: pixels, defaultHead: false, mine: false }], own: null });
   await mine("remove", {});
   assert.equal((await mine("board")).top[0].portrait, null);
   await mine("score", { ...post, name: "BEE", score: 10, share: true, pixels });
   assert.equal(db.prepare("SELECT achieved FROM pilots").get().achieved, first);
-  assert.deepEqual((await mine("board")).top, [{ name: "BEE", score: 1200, portrait: pixels, mine: true }]);
+  assert.deepEqual((await mine("board")).top, [{ name: "BEE", score: 1200, portrait: pixels, defaultHead: false, mine: true }]);
   await mine("score", { ...post, score: 2400 });
-  assert.deepEqual((await mine("board")).top, [{ name: "ACE", score: 2400, portrait: null, mine: true }]);
+  assert.deepEqual((await mine("board")).top, [{ name: "ACE", score: 2400, portrait: null, defaultHead: false, mine: true }]);
+});
+
+test("only default pilots get a built-in head, and private posts clear both kinds of portrait", async t => {
+  const { guest, db } = setup(t);
+  const mine = guest(), other = guest();
+  await mine("session", {});
+  await mine("score", { ...post, defaultHead: true });
+  assert.deepEqual((await other("board")).top, [
+    { name: "ACE", score: 1200, portrait: null, defaultHead: true, mine: false },
+  ]);
+  assert.equal(db.prepare("SELECT consented FROM pilots").get().consented, null);
+  await mine("score", { ...post, score: 10, defaultHead: false });
+  assert.deepEqual((await other("board")).top, [
+    { name: "ACE", score: 1200, portrait: null, defaultHead: false, mine: false },
+  ]);
+  await mine("score", { ...post, defaultHead: true });
+  await mine("score", { ...post, share: true, pixels });
+  const shared = (await other("board")).top[0];
+  assert.equal(shared.defaultHead, false);
+  assert.equal(shared.portrait, pixels);
+  await mine("remove", {});
+  assert.equal((await other("board")).top[0].defaultHead, false);
+  await mine("score", { ...post, defaultHead: true });
+  await mine("score", post); // Legacy clients omit defaultHead.
+  assert.equal((await other("board")).top[0].defaultHead, false);
+});
+
+test("the default head migration keeps old initials private and existing portraits intact", t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec("CREATE TABLE pilots (portrait TEXT) STRICT");
+  db.prepare("INSERT INTO pilots VALUES (NULL), (?)").run(pixels);
+  db.exec(readFileSync(new URL("../worker/add-default-head.sql", import.meta.url), "utf8"));
+  assert.deepEqual(db.prepare("SELECT * FROM pilots ORDER BY rowid").all().map(row => ({ ...row })), [
+    { portrait: null, default_head: 0 }, { portrait: pixels, default_head: 0 },
+  ]);
 });
 
 test("one-time recovery rotates ownership and prevents old codes or cookies from editing the entry", async t => {
@@ -129,7 +166,7 @@ test("one-time recovery rotates ownership and prevents old codes or cookies from
   await first("restore", current, 404);
   assert.equal((await first("board")).top[0].mine, false);
   await first("remove", {});
-  assert.deepEqual((await second("board")).top, [{ name: "ACE", score: 1200, mine: true, portrait: pixels }]);
+  assert.deepEqual((await second("board")).top, [{ name: "ACE", score: 1200, mine: true, defaultHead: false, portrait: pixels }]);
   await second("delete", {});
   assert.deepEqual(await first("board"), { top: [], own: null });
 });
@@ -138,7 +175,7 @@ test("an off-board guest sees their own best below the public ten, with stable e
   const { guest } = setup(t);
   const first = guest();
   await first("session", {});
-  await first("score", post);
+  await first("score", { ...post, defaultHead: true });
   for (let i = 0; i < 11; i++) {
     const other = guest();
     await other("session", {});
@@ -149,5 +186,6 @@ test("an off-board guest sees their own best below the public ten, with stable e
   assert.equal(board.top[0].name, "100");
   assert.equal(board.top[9].name, "109");
   assert.equal(board.own.score, 1200);
+  assert.equal(board.own.defaultHead, true);
   assert.equal((await guest()("board")).own, null);
 });

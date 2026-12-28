@@ -6,11 +6,11 @@ import { campaign, collection, route } from "./campaign";
 import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
 import { showBoard } from "./board-view";
-import { bindWorldBoard } from "./world-view";
+import { bindWorldBoard, bindWorldPost, type WorldPilot } from "./world-view";
 import { fetchTop } from "./leaderboard";
 import { drawTitleSky, reducedMotion } from "./flatirons-view";
 import { drawMarquee } from "./marquee-view";
-import { drawLaserFrame, laserPreview, pilotCanvas, pilotPixels, portrait, spriteImage, spriteSize } from "./avatar-view";
+import { defaultSprite, drawLaserFrame, laserPreview, pilotCanvas, pilotPixels, portrait, spriteImage, spriteSize } from "./avatar-view";
 import { readPilot, savePilot } from "./saved-pilot";
 import type { EyeOffsets, Pilot } from "./types";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
@@ -48,14 +48,6 @@ function applyTheme() {
 }
 preference.addEventListener("change", applyTheme);
 
-const original = new Image();
-original.src = `${import.meta.env.BASE_URL}default-head.png`;
-const defaultSprite = original.decode().then(async () => {
-  const img = spriteImage(portrait(original));
-  await img.decode();
-  return { image: img };
-});
-
 function syncTitleMusic() {
   titleMusic(!document.hidden && uploadScreen.style.display !== "none" &&
     !!document.getElementById("play-btn") && !document.getElementById("scene-music"));
@@ -82,6 +74,11 @@ function stopTitle() {
   paintTitle = null;
   clearInterval(titleTimer);
   titleMusic(false);
+}
+
+function worldPilot(): WorldPilot {
+  if (!uploaded) return "default";
+  return selectedPilot === uploaded ? uploaded : null;
 }
 
 function showUploadScreen() {
@@ -138,8 +135,8 @@ function showUploadScreen() {
       <dialog id="scores-dialog" aria-labelledby="board-title">
         <h2 id="board-title">Top heads</h2>
         <div class="board-switch" role="group" aria-label="Leaderboard">
-          <button aria-pressed="true">Local</button>
-          <button aria-pressed="false">World</button>
+          <button aria-pressed="true">World</button>
+          <button aria-pressed="false">Local</button>
         </div>
         <div class="world" hidden></div>
         <div id="leaderboard">Play a round to set the first score.</div>
@@ -241,8 +238,7 @@ function showUploadScreen() {
   document.getElementById("about")!.onclick = () => credits.showModal();
   const board = document.getElementById("leaderboard")!;
   const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
-  scores.onclick = () => dialog.showModal();
-  bindWorldBoard(dialog, () => selectedPilot);
+  scores.onclick = bindWorldBoard(dialog, worldPilot);
   async function refreshBoard() {
     const entries = await fetchTop();
     if (!entries.length) return;
@@ -643,6 +639,7 @@ function launchGame() {
     () => launchGame(), // restart
     () => showUploadScreen(), // back to upload (ESC skips align screen)
     startingLevel,
+    { onResults: (dialog, name, score) => bindWorldPost(dialog, worldPilot(), name, score) },
   );
 }
 
@@ -657,7 +654,7 @@ function bootBench(): boolean {
   defaultSprite.then((originalPilot) => {
     uploadScreen.style.display = "none";
     canvas.style.display = "block";
-    const start = () => startGame(originalPilot, start, start, 1, { name, seed });
+    const start = () => startGame(originalPilot, start, start, 1, { benchScene: { name, seed } });
     start();
   });
   return true;

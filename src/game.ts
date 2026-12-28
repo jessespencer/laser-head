@@ -43,7 +43,6 @@ import { initStarfield, drawCRT, clearParticles, drawParticles, drawBlastRings, 
 import { drawPlayer } from "./player-view";
 import { drawFlatirons, nightfall, reducedMotion } from "./flatirons-view";
 import { showBoard } from "./board-view";
-import { bindWorldPost } from "./world-view";
 import { drawLasers, drawUltraLasers } from "./laser";
 import { drawEnemies } from "./enemies-view";
 import { drawHUD } from "./hud";
@@ -93,6 +92,8 @@ let animId = 0;
 let dpr = 1;
 let onRestart: () => void;
 let onUpload: () => void;
+type ResultsHandler = (dialog: HTMLDialogElement, name: string, score: number) => void;
+let onResults: ResultsHandler | undefined;
 
 export const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
 let runEnded = false; // endGame has started for this run
@@ -203,7 +204,7 @@ export function startGame(
   restartCb: () => void,
   uploadCb: () => void,
   initialSector: Sim["sector"] = 1,
-  benchScene: BenchScene | null = null,
+  { benchScene, onResults: resultsCb }: { benchScene?: BenchScene; onResults?: ResultsHandler } = {},
 ) {
   canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
   ctx = canvas.getContext("2d", { alpha: false })!;
@@ -213,12 +214,13 @@ export function startGame(
   if (!benchScene) playSound("start");
   onRestart = restartCb;
   onUpload = uploadCb;
+  onResults = resultsCb;
 
   // Size the canvas to the viewport before anything reads CANVAS_W/H.
   resize();
   window.addEventListener("resize", resize);
 
-  bench = benchScene;
+  bench = benchScene ?? null;
   benchTick = 0;
   benchLastFrame = 0;
   benchLabel = "";
@@ -679,7 +681,7 @@ async function endGame() {
     <h3>${status}</h3><div id="results" aria-label="High scores"></div>
   </section>` + actions, record);
   showBoard(document.getElementById("results")!, entries.slice(0, LEADERBOARD_SIZE));
-  if (state.score > 0) bindWorldPost(overlay, player, summary.name, state.score);
+  if (state.score > 0) onResults?.(overlay, summary.name, state.score);
   document.getElementById("retry")!.onclick = () => leave(true);
 }
 

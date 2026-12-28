@@ -5,6 +5,7 @@ export interface WorldEntry {
   name: string;
   score: number;
   portrait: string | null;
+  defaultHead: boolean;
   mine: boolean;
 }
 

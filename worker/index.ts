@@ -46,13 +46,14 @@ async function handle(request: Request, env: Env) {
 
   const db = env.DB;
   if (pathname === "/board" && request.method === "GET") {
-    const fields = "name,score,portrait";
+    const fields = "name,score,portrait,default_head AS defaultHead";
+    const entry = (row: WorldEntry) => ({ ...row, defaultHead: !!row.defaultHead, mine: !!row.mine });
     const { results } = await db.prepare(`SELECT ${fields}, owner IS ? AS mine FROM pilots
       ORDER BY score DESC, achieved, id LIMIT 10`).bind(owner).all<WorldEntry>();
-    const top = results.map(row => ({ ...row, mine: !!row.mine }));
+    const top = results.map(entry);
     const own = owner && !top.some(row => row.mine)
       ? await db.prepare(`SELECT ${fields} FROM pilots WHERE owner=?`).bind(owner).first<WorldEntry>() : null;
-    return reply({ top, own: own && { ...own, mine: true } });
+    return reply({ top, own: own && entry({ ...own, mine: true }) });
   }
 
   if (!allowed || request.method !== "POST" || request.headers.get("Content-Type") !== "application/json") {
@@ -79,26 +80,28 @@ async function handle(request: Request, env: Env) {
     return reply({});
   }
   if (pathname === "/score") {
-    const { name, score, notice, share, eligible, pixels } = input;
+    const { name, score, notice, share, eligible, pixels, defaultHead = false } = input;
     if (!validInitials(name) || !Number.isSafeInteger(score) || score < 1 || score > 99_999_999 ||
         eligible !== true || notice !== worldNotice || typeof share !== "boolean") return reply({}, 400);
-    // Initials-only posts must omit the image entirely. The only accepted
+    if (typeof defaultHead !== "boolean" || (defaultHead && share)) return reply({}, 400);
+    // Both fallback options omit the image entirely. The only accepted
     // image format is the fixed-size game palette, never a file or URL.
     if (share ? !unpackPixels(pixels)?.some(value => value !== 0) : pixels !== undefined) return reply({}, 400);
     const now = Date.now();
     // Profile edits can update the portrait without resetting the best or
     // displacing an earlier tie. One atomic write per confirmed post.
-    const saved = await db.prepare(`INSERT INTO pilots(owner,name,score,achieved,posted,notice,portrait,consented)
-      VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET
+    const saved = await db.prepare(`INSERT INTO pilots(owner,name,score,achieved,posted,notice,portrait,consented,default_head)
+      VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET
         name=excluded.name, score=max(score,excluded.score),
         achieved=CASE WHEN excluded.score>score THEN excluded.achieved ELSE achieved END,
         posted=excluded.posted, notice=excluded.notice,
-        consented=excluded.consented, portrait=excluded.portrait RETURNING score`)
-      .bind(owner, name, score, now, now, notice, share ? pixels : null, share ? now : null).first<{ score: number }>();
+        consented=excluded.consented, portrait=excluded.portrait, default_head=excluded.default_head RETURNING score`)
+      .bind(owner, name, score, now, now, notice, share ? pixels : null, share ? now : null,
+        Number(defaultHead)).first<{ score: number }>();
     return reply({ score: saved!.score });
   }
   if (pathname === "/remove") {
-    await db.prepare(`UPDATE pilots SET portrait=NULL, consented=NULL WHERE owner=?`).bind(owner).run();
+    await db.prepare(`UPDATE pilots SET portrait=NULL, consented=NULL, default_head=0 WHERE owner=?`).bind(owner).run();
     return reply({});
   }
   if (pathname === "/delete") {
