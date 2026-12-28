@@ -193,13 +193,40 @@ header {
   width: 100%;
   justify-content: space-between;
 }
-header button {
+header button,
+header .insert-coin {
   min-height: 48px;
   font-size: 13px;
   box-shadow: 0 4px var(--shadow);
 }
 #scores {
   color: var(--accent);
+}
+.insert-coin {
+  margin-right: auto;
+  white-space: nowrap;
+  padding-block: 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+}
+.insert-coin svg {
+  width: 32px;
+  height: 32px;
+}
+.insert-coin small {
+  display: block;
+  font: bold 12px/1.25 ui-monospace, monospace;
+  text-transform: none;
+  color: var(--muted);
+}
+.insert-coin .glint {
+  animation: coin-glint 4s steps(2) infinite;
+}
+@keyframes coin-glint {
+  0%, 88%, 100% { opacity: 0; }
+  94% { opacity: 1; }
 }
 #credits a {
   display: inline-flex;
@@ -233,12 +260,12 @@ dialog :focus-visible,
   width: 48px;
   padding: 0;
 }
-#theme svg,
+.icon-button svg,
 .actions svg {
   fill: currentColor;
   shape-rendering: crispEdges;
 }
-#theme svg {
+.icon-button svg {
   width: 24px;
   height: 24px;
 }
@@ -343,7 +370,7 @@ dialog :focus-visible,
 .face-actions #edit-eyes {
   color: var(--accent);
 }
-@media (max-width: 740px), (max-height: 420px) {
+@media (max-width: 740px) {
   .face-actions button span {
     display: none;
   }
@@ -370,31 +397,6 @@ dialog :focus-visible,
   flex: none;
   width: 1em;
   height: 1em;
-}
-.insert-coin {
-  grid-column: 1 / -1;
-  justify-self: center;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-decoration: none;
-}
-.insert-coin svg {
-  width: 32px;
-  height: 32px;
-}
-.insert-coin small {
-  display: block;
-  font: bold 13px/1.35 ui-monospace, monospace;
-  text-transform: none;
-  color: var(--muted);
-}
-.insert-coin .glint {
-  animation: coin-glint 4s steps(2) infinite;
-}
-@keyframes coin-glint {
-  0%, 88%, 100% { opacity: 0; }
-  94% { opacity: 1; }
 }
 footer {
   background: var(--surface);
@@ -492,16 +494,27 @@ progress {
     padding-bottom: 6vh;
   }
 }
-@media (max-width: 740px) {
-  header button {
+@media (max-width: 800px) {
+  header button,
+  header .insert-coin {
     min-height: 44px;
-    padding: 6px;
+    padding: 4px 6px;
     font-size: 10px;
   }
+  .icon-button {
+    width: 44px;
+  }
+  .insert-coin,
   nav,
   header {
-    gap: 5px;
+    gap: 6px;
   }
+  .insert-coin svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-width: 740px) {
   footer {
     gap: 8px 16px;
     flex-wrap: wrap;
@@ -514,20 +527,32 @@ progress {
     width: min(100%, 150vh);
   }
 }
+@media (min-width: 481px) and (max-width: 610px) {
+  header,
+  nav {
+    gap: 4px;
+  }
+  header button,
+  header .insert-coin {
+    padding-inline: 3px;
+  }
+  #scores {
+    padding-inline: 0;
+    min-width: 7.2em;
+    max-width: 9em;
+  }
+}
 @media (max-width: 480px) {
   header {
-    flex-direction: column-reverse;
-    gap: 12px;
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  .insert-coin {
+    margin-right: 0;
   }
   nav {
     width: 100%;
     justify-content: space-between;
-  }
-  #scores {
-    font-size: 12px;
-  }
-  #theme [role="tooltip"] {
-    top: calc(100% + 68px);
   }
 }
 @media (max-height: 620px) {
@@ -554,22 +579,6 @@ progress {
   footer {
     row-gap: 4px;
     padding: 4px;
-  }
-}
-@media (max-height: 420px) and (min-width: 481px) {
-  .actions:has(.face-actions) {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .actions > button {
-    flex: 1 1 45%;
-  }
-  .face-actions {
-    flex: 1;
-  }
-  .insert-coin {
-    padding: 4px 10px;
-    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

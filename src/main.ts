@@ -32,6 +32,26 @@ const themeIcons: Record<string, string> = {
     "M5 0h2v2H5z M5 10h2v2H5z M0 5h2v2H0z M10 5h2v2h-2z M1 1h2v2H1z M9 1h2v2H9z M1 9h2v2H1z M9 9h2v2H9z M4 3h4v1h1v4H8v1H4V8H3V4h1z",
   dark: "M4 1h3v1H5v4h1v1h1v1h3V7h1v2h-1v1H8v1H4v-1H2V8H1V4h1V2h2z M9 1h1v1h1v1h-1v1H9V3H8V2h1z",
 };
+const infoIcon = "M4 0h4v1h2v1h1v2h1v4h-1v2h-1v1H8v1H4v-1H2v-1H1V8H0V4h1V2h1V1h2z M4 1v1H2v2H1v4h1v2h2v1h4v-1h2V8h1V4h-1V2H8V1z M5 2h2v2H5z M4 5h3v3h1v1H4V8h1V6H4z";
+const speaker = "M0 4h2V3h1V2h1V1h2v10H4v-1H3V9H2V8H0z";
+const waves = "M7 4h1v1h1v2H8v1H7z M9 2h1v1h1v1h1v4h-1v1h-1v1H9V9h1V8h1V4h-1V3H9z";
+const notes = "M3 2h4V1h4v8h-1v1H7V9H6V7h1V6h2V4H7v1H5v6H4v1H1v-1H0V9h1V8h2z";
+const singleNote = "M3 1h3v2H5v8H4v1H1v-1H0V9h1V8h2z";
+const muteX = "M7 4h1v1h1v1h1V5h1V4h1v2h-1v1h1v2h-1V8h-1V7H9v1H8v1H7V7h1V6H7z";
+
+function iconButton(id: string, label: string, path = "") {
+  return `<button id="${id}" class="icon-button" aria-label="${label}" ${id === "about" ? 'aria-haspopup="dialog"' : ""}>
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>
+    <span role="tooltip">${label}</span>
+  </button>`;
+}
+
+function setAudioIcon(button: HTMLElement, label: string, muted: boolean, on: string, off: string) {
+  button.setAttribute("aria-pressed", String(!muted));
+  button.querySelector("path")!.setAttribute("d", muted ? off + muteX : on);
+  button.querySelector("span")!.textContent = `${label} · ${muted ? "off" : "on"}`;
+}
+
 const themes = Object.keys(themeIcons);
 const preference = matchMedia("(prefers-color-scheme: light)");
 let theme = "system";
@@ -90,15 +110,24 @@ function showUploadScreen() {
       <div class="backdrop" aria-hidden="true"></div>
       <header>
         <button id="scores" aria-haspopup="dialog">HI SCORE 000000</button>
+        <a class="insert-coin" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
+           aria-label="Insert Coin — optional tip on Ko-fi (opens in a new tab)">
+          <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="var(--ink)" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/>
+            <path fill="var(--gold-edge)" d="M5 1h6v1h2v2h1v1h1v6h-1v1h-1v2h-2v1H5v-1H3v-2H2v-1H1V5h1V4h1V2h2z"/>
+            <path fill="var(--gold)" d="M5 1h6v1h1v1h1v2h1v5h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
+            <path fill="var(--gold-edge)" d="M7 4h2v7H7V6H6V5h1z"/>
+            <path fill="var(--beam)" d="M5 2h5v1H5v2H4v2H3V5h1V3h1z"/>
+            <path class="glint" fill="var(--shade-glint)" d="M12 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/>
+          </svg>
+          <span>Insert Coin<small>Tip on Ko-fi</small></span>
+        </a>
         <nav aria-label="Cabinet settings">
           <button id="story" aria-haspopup="dialog">Story</button>
-          <button id="about" aria-haspopup="dialog">About</button>
-          <button id="sound"></button>
-          <button id="music"></button>
-          <button id="theme" class="icon-button">
-            <svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd"/></svg>
-            <span role="tooltip"></span>
-          </button>
+          ${iconButton("about", "About", infoIcon)}
+          ${iconButton("sound", "Sound effects")}
+          ${iconButton("music", "Music")}
+          ${iconButton("theme", "Change theme")}
         </nav>
       </header>
       <div class="stage">
@@ -124,18 +153,6 @@ function showUploadScreen() {
               <button id="edit-eyes">Edit eyes</button>
               <button id="clear-photo" aria-label="Clear photo" aria-haspopup="dialog">Clear <span>photo</span></button>
             </div>` : ""}
-          <a class="insert-coin" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
-             aria-label="Insert Coin — optional tip on Ko-fi (opens in a new tab)">
-            <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
-              <path fill="var(--ink)" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/>
-              <path fill="var(--gold-edge)" d="M5 1h6v1h2v2h1v1h1v6h-1v1h-1v2h-2v1H5v-1H3v-2H2v-1H1V5h1V4h1V2h2z"/>
-              <path fill="var(--gold)" d="M5 1h6v1h1v1h1v2h1v5h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
-              <path fill="var(--gold-edge)" d="M7 4h2v7H7V6H6V5h1z"/>
-              <path fill="var(--beam)" d="M5 2h5v1H5v2H4v2H3V5h1V3h1z"/>
-              <path class="glint" fill="var(--shade-glint)" d="M12 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/>
-            </svg>
-            <span>Insert Coin<small>Tip on Ko-fi</small></span>
-          </a>
         </div>
       </div>
       <footer class="keys">
@@ -217,8 +234,8 @@ function showUploadScreen() {
     themeButton.setAttribute("aria-label", `Change theme, currently ${theme}`);
     themeButton.querySelector("path")!.setAttribute("d", themeIcons[theme]);
     themeButton.querySelector("span")!.textContent = `Theme · ${theme}`;
-    sound.textContent = soundMuted() ? "SFX off" : "SFX on";
-    music.textContent = musicMuted() ? "Music off" : "Music on";
+    setAudioIcon(sound, "SFX", soundMuted(), speaker + waves, speaker);
+    setAudioIcon(music, "Music", musicMuted(), notes, singleNote);
   }
   labels();
   for (const button of uploadScreen.querySelectorAll<HTMLButtonElement>(".icon-button")) {
