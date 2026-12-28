@@ -25,11 +25,10 @@ function streamer(c: Context, t: number, outer: boolean) {
   }
 }
 
-export function leviathan(c: Context, b: Encounter, t: number) {
+export function leviathan(c: Context, b: Encounter, t: number, bob = Math.round(1.5 * Math.sin(t / 13))) {
   const open = eyeOpen(b);
   const charge = Math.max(0, 1 - b.untilShot / LOCK_TICKS);
   const pulse = 1 + Math.sin(t / 7);
-  const bob = Math.round(1.5 * Math.sin(t / 13));
   for (const side of [-1, 1]) {
     c.save();
     c.scale(side, 1);

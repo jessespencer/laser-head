@@ -30,7 +30,7 @@ export function drawIntro(c: CanvasRenderingContext2D, { sector, sectorFrame: ti
   c.save();
   // Keep the terminal roof visible during the takeoff roll.
   const center = sector === 9 ? Math.max(68 + size * 82, H * 0.29) : H / 2;
-  c.translate(W / 2, Math.round(center * (1 - motion) + 36 * motion));
+  c.translate(W / 2, center * (1 - motion) + 36 * motion);
   c.scale(scale, scale);
   c.globalAlpha = 1 - exit;
   c.textAlign = "center";

@@ -106,9 +106,9 @@ export function unionLights(c: Context, t: number, { width: w, height: h }: Stag
       rect(c, white, px - 1, py + 2, 1, 2);
     }
   }
-  const radius = round(size * (0.15 + 0.38 * rise + 0.53 * Math.sin(progress(t, 0.34, 0.68) * Math.PI)));
+  const radius = size * (0.15 + 0.38 * rise + 0.53 * Math.sin(progress(t, 0.34, 0.68) * Math.PI));
   glow(c, gold, x, lift, radius * 2.2);
-  c.drawImage(star, x - radius, round(lift - radius), radius * 2, radius * 2);
+  c.drawImage(star, x - radius, lift - radius, radius * 2, radius * 2);
 }
 
 // The rear coach pulls the portal shut as it clears the opening.
@@ -154,7 +154,7 @@ export function freedomTrain(c: Context, t: number, { width: w, ground }: Stage)
   c.beginPath();
   c.rect(x, 0, w, ground);
   c.clip();
-  c.translate(round(x + (distance - nose) * scale), ground);
+  c.translate(x + (distance - nose) * scale, ground);
   c.scale(scale, scale);
   drawSkiTrain(c, distance, t * closureMs * 60 / 1000);
 }
@@ -168,23 +168,29 @@ export function snowball(c: Context, t: number, { width: w, ground }: Stage) {
   const burst = progress(t, 0.45, 0.89);
   drawPortal(c, x, y, radius * (1 - progress(t, 0.36, 0.46)), t * 0.7, true);
   if (burst < 0.23) {
-    const r = round(radius * (0.36 + 0.69 * roll) * (1 - burst / 0.23));
-    const px = round(w + radius * 0.35 - (w + radius * 0.35 - x) * roll ** 1.3);
-    const py = round(ground - r - 4 - Math.sin(roll * Math.PI) * radius * 0.85);
+    const r = radius * (0.36 + 0.69 * roll) * (1 - burst / 0.23);
+    const px = w + radius * 0.35 - (w + radius * 0.35 - x) * roll ** 1.3;
+    const py = ground - r - 4 - Math.sin(roll * Math.PI) * radius * 0.85;
     for (let i = 0; i < 34; i++) {
       const age = (roll * 4 + i * 0.618) % 1;
       disc(c, i % 2 ? ice : white, px + r * (0.6 + age * 3),
         py + r * (1 - Math.sin(age * Math.PI) * (i % 5) * 0.4), round(5 * (1 - age)));
     }
-    disc(c, ink, px, py, r + 1);
-    disc(c, "#548ac2", px, py, r);
-    disc(c, ice, px - r * 0.05, py - r * 0.07, round(r * 0.92));
-    disc(c, white, px - r * 0.14, py - r * 0.19, round(r * 0.75));
+    // Scale one pixel silhouette instead of redrawing its edge at each size.
+    const base = round(radius);
+    c.save();
+    c.translate(px, py);
+    c.scale(r / base, r / base);
+    disc(c, ink, 0, 0, base + 1);
+    disc(c, "#548ac2", 0, 0, base);
+    disc(c, ice, -base * 0.05, -base * 0.07, round(base * 0.92));
+    disc(c, white, -base * 0.14, -base * 0.19, round(base * 0.75));
     for (let i = 0; i < 12; i++) {
       const a = i * 2.4 - roll * 7;
-      const d = r * (0.26 + i % 4 * 0.15);
-      disc(c, i % 2 ? ice : "#daeefe", px + Math.cos(a) * d, py + Math.sin(a) * d, round(r * 0.09));
+      const d = base * (0.26 + i % 4 * 0.15);
+      disc(c, i % 2 ? ice : "#daeefe", Math.cos(a) * d, Math.sin(a) * d, round(base * 0.09));
     }
+    c.restore();
   }
   if (burst > 0) {
     c.globalAlpha = 1 - burst ** 4;

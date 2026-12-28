@@ -1,7 +1,7 @@
 import { terminal } from "./airport-landscape-view";
 import { drawFleet } from "./fleet-view";
 import { bells } from "./aspen-bells-view";
-import { drawBlucifer } from "./blucifer-view";
+import { drawStatue } from "./blucifer-view";
 import { horseEye, type HorsePose } from "./blucifer";
 import { airportCuts, missionCuts } from "./cinematic";
 import { glow, layer, rect, round, sceneSize, type Context } from "./denver-sky-view";
@@ -113,16 +113,6 @@ function airfield(c: Context, sky: HTMLCanvasElement, tents: HTMLCanvasElement, 
   }
 }
 
-// Resolve the joints at one sprite pixel per unit. Scaling the pose itself
-// can flip a half-pixel hoof between two rows as the camera moves.
-function statue(c: Context, pose: HorsePose) {
-  c.save();
-  c.translate(pose.x, pose.ground);
-  c.scale(pose.scale * 4, pose.scale * 4);
-  drawBlucifer(c, { ...pose, x: 0, ground: 0, scale: 0.25 });
-  c.restore();
-}
-
 // Hold the socket in frame while the red light blooms over the sculpture.
 function ignition(c: Context, sky: HTMLCanvasElement, sec: number, pose: HorsePose) {
   const { width: w, height: h } = sky;
@@ -132,7 +122,7 @@ function ignition(c: Context, sky: HTMLCanvasElement, sec: number, pose: HorsePo
   const unit = Math.min(w, h) * (0.034 + 0.032 * move);
   const x = w * (0.59 - 0.09 * move), y = h * 0.48;
   c.drawImage(sky, -w, -h / 2, w * 2.5, h * 3);
-  statue(c, { ...pose, scale: unit / 4, x: x + 25 * unit, ground: y + 85 * unit, sleeping: true });
+  drawStatue(c, { ...pose, scale: unit / 4, x: x + 25 * unit, ground: y + 85 * unit, sleeping: true });
   rect(c, "#09052255", 0, 0, w, h);
   if (heat <= 0) return;
   c.save();
@@ -256,7 +246,7 @@ function invasion(c: Context, sky: HTMLCanvasElement, tents: HTMLCanvasElement, 
   const fade = ease((sec - moveStart) / 1.5);
   if (fade < 1) {
     c.globalAlpha = 1 - fade;
-    statue(c, pose);
+    drawStatue(c, pose);
   }
   const eye = horseEye(pose);
   const reach = ease((sec - wide - 0.1) * 4);

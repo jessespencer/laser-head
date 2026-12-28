@@ -8,7 +8,7 @@ import { drawPlane } from "./airport-plane-view";
 import { drawRaider } from "./airport-raiders-view";
 import { drawAirportTerminal } from "./airport-terminal-view";
 import { BEAM_RADIUS, DUEL, EJECT, hoof, horseEye, MUSTANG_HP, type Mustang } from "./blucifer";
-import { drawBlucifer } from "./blucifer-view";
+import { drawBlucifer, drawStatue } from "./blucifer-view";
 import { drawPlayer } from "./player-view";
 import { drawPortal } from "./portal-view";
 import { glow, rect, type Context } from "./denver-sky-view";
@@ -271,10 +271,10 @@ function lastPortal(c: Context, eye: { x: number; y: number }, finish: number) {
 function drawMustang(c: Context, b: Mustang, finish: number) {
   const pose = b.pose;
   if (finish) {
-    const scale = pose.scale * (1 - 0.48 * clamp(finish / 106));
+    const scale = pose.scale * (1 - 0.48 * easeBetween(finish, 0, 106));
     const statue = { ...pose, scale, phase: 1 as const, run: 0, sleeping: finish < 379 || finish > 399,
       charge: 0, tick: 0 };
-    drawBlucifer(c, statue);
+    drawStatue(c, statue, pose.scale);
     if (finish < 106 && !reducedMotion.matches) lastPortal(c, horseEye(statue), finish);
     if (!reducedMotion.matches) {
       c.globalAlpha = Math.sin(Math.PI * clamp(finish / 122)) * 0.48;
