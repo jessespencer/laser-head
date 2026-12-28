@@ -21,11 +21,13 @@ Global preferences apply. This file records only what is specific to this repo.
 
 ## Conventions
 
-- Pages builds use the latest reachable stable `vX.Y.Z` tag. New commits get
-  the next patch. After deployment, the workflow tags the commit and publishes
-  GitHub release notes from the previous stable tag. Only raise
-  `package.json`'s version to start a new minor or major release. Fetch tags
-  before building locally. About and `dist/version.txt` share the same value.
+- Choose the release type in the PR title and keep it in the squash subject.
+  Reserve `feat:` or `feat(scope):` for substantial player-facing additions
+  such as a new level, campaign or gameplay system. Use `fix:` for fixes and
+  `chore:` for polish or maintenance. Any feature since the last stable tag
+  triggers one minor release. Other deployments get a patch.
+- Only raise the version in `package.json` for an explicit override. Fetch
+  tags before building locally. About and `dist/version.txt` share the same value.
 - Never call `Math.random` in game code. Use `random()` from `src/rng.ts` for
   anything the player can feel and `fxRandom()` for anything purely visual.
   Seeded runs depend on it, and a test enforces it.

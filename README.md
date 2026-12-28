@@ -77,11 +77,17 @@ pnpm bench        # Cost of a simulation tick on the seeded stress scenes
 ## Releases
 
 Find the deployed version in **About** or [version.txt](https://jessespencer.dev/laser-head/version.txt).
-GitHub Pages increments the patch for each new commit it ships from `main` and
-tags it `vX.Y.Z` after deployment. Each [GitHub release](https://github.com/jessespencer/laser-head/releases)
-lists the merged PRs and links to the full comparison since the previous version.
-Retrying the same deployment preserves its number and any published notes.
-For a minor or major release, raise the baseline in `package.json` in the PR.
+Use the PR title as the squash commit subject. GitHub Pages checks every
+commit since the last stable tag and picks one version for the deployment.
+
+- **Minor** (3.1.4 → 3.2.0) for any batch containing a `feat:` or `feat(scope):`
+  commit. Reserve these for substantial additions such as a new level or campaign.
+- **Patch** (3.1.4 → 3.1.5) for fixes (`fix:`), polish and maintenance
+  (`chore:`) when no feature is included.
+
+Major releases require an explicit version bump in `package.json`, even for `feat!:`.
+After deployment, Pages tags the commit and publishes [release notes](https://github.com/jessespencer/laser-head/releases)
+with the merged PRs and comparison. Retrying keeps the version and notes.
 Run `git fetch --tags` before building locally to include recent releases.
 
 ## Controls
