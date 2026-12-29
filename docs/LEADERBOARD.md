@@ -42,7 +42,13 @@ It does not verify gameplay or guarantee one entry per human.
 - A fresh recovery code replaces the previous one. Redeeming it rotates
   the owner secret and consumes the code. It recovers the World entry only.
   Keep the code private. No self-service recovery is possible without it
-  after losing the browser cookie.
+  after losing the browser cookie. Restore stays available when this browser
+  already has an entry: redeeming an earlier entry's code then merges the
+  duplicate created by reposting after cookie loss, keeping the higher
+  score's initials and portrait choice and deleting the other row (and its
+  recovery code) in the same transaction. Writes are guarded on the exact
+  rows read, so a concurrent edit returns 409 and leaves the code valid.
+  Deploy the Worker before a client that offers merge-on-restore.
 - Removing a portrait clears the image and its sharing time. Deleting an entry
   removes the row and invalidates its recovery code. Active entries remain
   until deleted. Free D1 Time Travel can retain backups for seven days.

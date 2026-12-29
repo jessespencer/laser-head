@@ -9,8 +9,25 @@ interface Statement {
   run(): Promise<{ meta: { changes: number } }>;
 }
 interface Env {
-  DB: { prepare(query: string): Statement };
+  DB: {
+    prepare(query: string): Statement;
+    batch(statements: Statement[]): Promise<{ meta: { changes: number } }[]>;
+  };
   WRITES: { limit(options: { key: string }): Promise<{ success: boolean }> };
+}
+
+interface PilotRow {
+  id: number;
+  owner: string;
+  name: string;
+  score: number;
+  achieved: number;
+  posted: number;
+  notice: number;
+  portrait: string | null;
+  consented: number | null;
+  defaultHead: number;
+  recovery: string | null;
 }
 
 const gameOrigin = "https://jessespencer.dev";
@@ -72,12 +89,56 @@ async function handle(request: Request, env: Env) {
   }
   if (!owner) return reply({}, 401);
   if (pathname === "/restore" && typeof input.code === "string" && uuid.test(input.code)) {
+    const code = await digest(input.code);
+    const fields = "id,owner,name,score,achieved,posted,notice,portrait,consented,default_head AS defaultHead,recovery";
+    const recovered = await db.prepare(`SELECT ${fields} FROM pilots WHERE recovery=?`)
+      .bind(code).first<PilotRow>();
+    if (!recovered) return reply({}, 404);
+    const current = owner === recovered.owner ? recovered
+      : await db.prepare(`SELECT ${fields} FROM pilots WHERE owner=?`).bind(owner).first<PilotRow>();
     const next = crypto.randomUUID();
-    const result = await db.prepare("UPDATE pilots SET owner=?, recovery=NULL WHERE recovery=?")
-      .bind(await digest(next), await digest(input.code)).run();
-    if (!result.meta.changes) return reply({}, 404);
+    const nextOwner = await digest(next);
+    // Both rows are read before the write, so every write is guarded on the
+    // exact snapshots it was computed from. A concurrent edit, removal or
+    // deletion then changes nothing — the code stays valid and the player
+    // retries (409) instead of a stale snapshot overwriting newer state or
+    // orphaning the merged entry under a secret nobody holds.
+    const snapshot = `id=? AND owner=? AND name=? AND score=? AND achieved=? AND posted=?
+      AND notice=? AND portrait IS ? AND consented IS ? AND default_head=? AND recovery IS ?`;
+    const values = (row: PilotRow) => [row.id, row.owner, row.name, row.score, row.achieved,
+      row.posted, row.notice, row.portrait, row.consented, row.defaultHead, row.recovery];
+    const conflict = async () => reply({}, await db.prepare("SELECT id FROM pilots WHERE recovery=?")
+      .bind(code).first() ? 409 : 404);
+    if (!current || current.id === recovered.id) {
+      const result = await db.prepare(`UPDATE pilots SET owner=?, recovery=NULL WHERE ${snapshot}
+          ${current ? "" : "AND NOT EXISTS (SELECT 1 FROM pilots WHERE owner=? AND id<>?)"}`)
+        .bind(nextOwner, ...values(recovered), ...(current ? [] : [owner, recovered.id])).run();
+      if (!result.meta.changes) return conflict();
+      setSession(next);
+      return reply({ merged: false });
+    }
+    // Losing the cookie and posting again creates a second guest entry.
+    // Restoring the first must merge that duplicate instead of orphaning it:
+    // keep the higher score with its name and portrait choice (including a
+    // removed portrait; on a tie the current browser's choice wins), then
+    // delete the duplicate in the same transaction. The delete only fires if
+    // the snapshot-guarded update landed.
+    const winner = current.score >= recovered.score ? current : recovered;
+    const results = await db.batch([
+      db.prepare(`UPDATE pilots SET owner=?, recovery=NULL, name=?, score=?, achieved=?,
+          posted=?, notice=?, portrait=?, consented=?, default_head=?
+        WHERE ${snapshot} AND EXISTS (SELECT 1 FROM pilots WHERE ${snapshot})`)
+        .bind(nextOwner, winner.name, winner.score,
+          current.score === recovered.score ? Math.min(current.achieved, recovered.achieved) : winner.achieved,
+          winner.posted, winner.notice, winner.portrait, winner.consented, winner.defaultHead,
+          ...values(recovered), ...values(current)),
+      db.prepare(`DELETE FROM pilots WHERE id=? AND owner=?
+        AND EXISTS (SELECT 1 FROM pilots WHERE id=? AND owner=?)`)
+        .bind(current.id, owner, recovered.id, nextOwner),
+    ]);
+    if (results.some(result => result.meta.changes !== 1)) return conflict();
     setSession(next);
-    return reply({});
+    return reply({ merged: true });
   }
   if (pathname === "/score") {
     const { name, score, notice, share, eligible, pixels, defaultHead = false } = input;

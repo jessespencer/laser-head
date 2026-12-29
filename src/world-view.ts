@@ -20,6 +20,7 @@ async function api(path: string, body?: object) {
     if (response.status === 429) throw new Error("Too many attempts. Try again in a minute.");
     if (response.status === 401) throw new Error("Enable cookies to manage your World entry.");
     if (path === "/restore" && response.status === 404) throw new Error("That recovery code is invalid or has already been used.");
+    if (path === "/restore" && response.status === 409) throw new Error("Your entry changed just now. Try restoring again.");
     throw new Error("World is unavailable. You can still play locally.");
   }
   return response.json();
@@ -180,6 +181,33 @@ async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
       list.append(target, entryRow(board.own, "–"));
     }
     const mine = board.own ?? board.top.find(entry => entry.mine);
+    // Restore stays available even with an entry in this browser: losing the
+    // cookie and posting again creates a duplicate, and restoring the earlier
+    // entry is how the two merge back into one.
+    const restoreEntry = () => button("Restore entry", () => {
+      list.innerHTML = '<label>Private recovery code<input name="code" autocomplete="off" maxlength="36"></label>';
+      const code = list.querySelector("input")!;
+      message(host, mine
+        ? "Restore an earlier entry? The two entries merge permanently: the higher score’s initials and portrait survive, the other entry is deleted and its recovery code stops working, and the previous browser is signed out."
+        : "Recover your World entry. This signs out the previous browser.");
+      const restore = button("Restore", async () => {
+        restore.disabled = true;
+        try {
+          await api("/session", {});
+          if (!list.isConnected) return;
+          const { merged } = await api("/restore", { code: code.value.trim() });
+          if (list.isConnected) {
+            refresh(merged ? "Entries merged. Save a new recovery code." : "Entry restored. Save a new recovery code.");
+          }
+        } catch (error) {
+          if (list.isConnected) message(host, failure(error));
+        }
+        restore.disabled = false;
+      });
+      actions.classList.remove("manage-pilot");
+      actions.replaceChildren(button("Cancel", () => refresh()), restore);
+      code.focus();
+    });
     if (mine) {
       actions.classList.add("manage-pilot");
       actions.append(button("Edit entry", () => editor(host, pilot, mine.name, mine.score, () => refresh(), mine)));
@@ -206,27 +234,9 @@ async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
           if (list.isConnected) message(host, failure(error));
         }
       });
-      actions.append(recovery);
+      actions.append(recovery, restoreEntry());
     } else {
-      actions.append(button("Restore entry", () => {
-        list.innerHTML = '<label>Private recovery code<input name="code" autocomplete="off" maxlength="36"></label>';
-        const code = list.querySelector("input")!;
-        message(host, "Recover your World entry. This signs out the previous browser.");
-        const restore = button("Restore", async () => {
-          restore.disabled = true;
-          try {
-            await api("/session", {});
-            if (!list.isConnected) return;
-            await api("/restore", { code: code.value.trim() });
-            if (list.isConnected) refresh("Entry restored. Save a new recovery code.");
-          } catch (error) {
-            if (list.isConnected) message(host, failure(error));
-          }
-          restore.disabled = false;
-        });
-        actions.replaceChildren(button("Cancel", () => refresh()), restore);
-        code.focus();
-      }));
+      actions.append(restoreEntry());
     }
   } catch (error) {
     if (!list.isConnected) return;

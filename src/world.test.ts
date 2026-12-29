@@ -29,6 +29,20 @@ function setup(t) {
           },
         };
       },
+      // D1 batch is one transaction; mirror that so merge tests see the same
+      // all-or-nothing behaviour as production.
+      async batch(statements) {
+        db.exec("BEGIN");
+        try {
+          const results = [];
+          for (const statement of statements) results.push(await statement.run());
+          db.exec("COMMIT");
+          return results;
+        } catch (error) {
+          db.exec("ROLLBACK");
+          throw error;
+        }
+      },
     },
     WRITES: { limit: () => ({ success: true }) },
   };
@@ -169,6 +183,90 @@ test("one-time recovery rotates ownership and prevents old codes or cookies from
   assert.deepEqual((await second("board")).top, [{ name: "ACE", score: 1200, mine: true, defaultHead: false, portrait: pixels }]);
   await second("delete", {});
   assert.deepEqual(await first("board"), { top: [], own: null });
+});
+
+test("restoring after a cookie-loss repost merges the duplicate and keeps the higher score", async t => {
+  const { guest, db } = setup(t);
+  const first = guest(), second = guest();
+  await first("session", {});
+  await first("score", { ...post, name: "APK", score: 28650, share: true, pixels });
+  const { code } = await first("recovery", {});
+  // The cookie is gone, so posting again mints a second guest entry.
+  await second("session", {});
+  await second("score", { ...post, name: "APK", score: 8100 });
+  assert.equal((await second("board")).top.length, 2);
+  assert.deepEqual(await second("restore", { code }), { merged: true });
+  assert.deepEqual((await second("board")).top,
+    [{ name: "APK", score: 28650, mine: true, defaultHead: false, portrait: pixels }]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
+  assert.equal((await first("board")).top[0].mine, false);
+  // The consumed code cannot merge or delete anything a second time.
+  await second("restore", { code }, 404);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
+});
+
+test("a merge keeps the duplicate's higher score and its portrait choice", async t => {
+  const { guest, db } = setup(t);
+  const first = guest(), second = guest();
+  await first("session", {});
+  await first("score", { ...post, name: "OLD", score: 1200, share: true, pixels });
+  const { code } = await first("recovery", {});
+  await second("session", {});
+  await second("score", { ...post, name: "NEW", score: 2400, defaultHead: true });
+  assert.deepEqual(await second("restore", { code }), { merged: true });
+  assert.deepEqual((await second("board")).top,
+    [{ name: "NEW", score: 2400, mine: true, defaultHead: true, portrait: null }]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
+});
+
+test("restoring your own entry's code rotates the cookie without deleting it", async t => {
+  const { guest, db } = setup(t);
+  const mine = guest();
+  await mine("session", {});
+  await mine("score", post);
+  const { code } = await mine("recovery", {});
+  assert.deepEqual(await mine("restore", { code }), { merged: false });
+  assert.deepEqual((await mine("board")).top,
+    [{ name: "ACE", score: 1200, mine: true, defaultHead: false, portrait: null }]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
+});
+
+test("a merge tie keeps this browser's initials and portrait choice", async t => {
+  const { guest } = setup(t);
+  const first = guest(), second = guest();
+  await first("session", {});
+  await first("score", { ...post, name: "OLD", share: true, pixels });
+  const { code } = await first("recovery", {});
+  await second("session", {});
+  await second("score", { ...post, name: "NEW" }); // Same score, portrait removed.
+  assert.deepEqual(await second("restore", { code }), { merged: true });
+  assert.deepEqual((await second("board")).top,
+    [{ name: "NEW", score: 1200, mine: true, defaultHead: false, portrait: null }]);
+});
+
+test("a concurrent change during restore conflicts, keeps the code valid and resurrects nothing", async t => {
+  const { guest, db, env } = setup(t);
+  const first = guest(), second = guest();
+  await first("session", {});
+  await first("score", { ...post, name: "APK", score: 28650, share: true, pixels });
+  const { code } = await first("recovery", {});
+  await second("session", {});
+  await second("score", { ...post, name: "APK", score: 8100 });
+  const batch = env.DB.batch.bind(env.DB);
+  // Another tab deletes the duplicate and removes the portrait after the
+  // Worker read both rows but before its batch lands.
+  env.DB.batch = async statements => {
+    db.prepare("DELETE FROM pilots WHERE score=8100").run();
+    db.prepare("UPDATE pilots SET portrait=NULL, consented=NULL WHERE score=28650").run();
+    return batch(statements);
+  };
+  await second("restore", { code }, 409);
+  env.DB.batch = batch;
+  // Nothing merged, nothing resurrected, and the code still works.
+  assert.deepEqual((await second("board")).top,
+    [{ name: "APK", score: 28650, mine: false, defaultHead: false, portrait: null }]);
+  assert.deepEqual(await second("restore", { code }), { merged: false });
+  assert.equal((await second("board")).top[0].mine, true);
 });
 
 test("an off-board guest sees their own best below the public ten, with stable earlier ties", async t => {
