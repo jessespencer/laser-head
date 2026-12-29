@@ -117,6 +117,21 @@ async function handle(request: Request, env: Env) {
       setSession(next);
       return reply({ merged: false });
     }
+    // A merge permanently deletes one entry, so it needs explicit
+    // confirmation of the exact two entries involved. The client may have
+    // opened Restore before this browser had an entry (another tab can post
+    // one meanwhile), so a warning shown at form-open time is not enough:
+    // without a confirmation bound to both row snapshots, change nothing —
+    // both entries and the code stay intact — and name the entries that
+    // would merge. Any change to either row invalidates the confirmation
+    // and earns a fresh prompt instead of merging something unseen.
+    const confirmation = await digest(JSON.stringify([values(recovered), values(current)]));
+    if (input.confirmMerge !== confirmation) {
+      const shown = (row: PilotRow) => ({ name: row.name, score: row.score,
+        portrait: !!row.portrait, defaultHead: !!row.defaultHead });
+      return reply({ error: "merge_required", recovered: shown(recovered),
+        current: shown(current), confirmation }, 409);
+    }
     // Losing the cookie and posting again creates a second guest entry.
     // Restoring the first must merge that duplicate instead of orphaning it:
     // keep the higher score with its name and portrait choice (including a

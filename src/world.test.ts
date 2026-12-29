@@ -70,6 +70,14 @@ function setup(t) {
   return { db, guest, env };
 }
 
+// A merge needs explicit confirmation of the exact entries: the first
+// restore answers 409 merge_required naming both, the retry confirms them.
+async function confirmMerge(api, code) {
+  const prompt = await api("restore", { code }, 409);
+  assert.equal(prompt.error, "merge_required");
+  return api("restore", { code, confirmMerge: prompt.confirmation });
+}
+
 test("the fixed grid preserves exact visible colors and transparency across visits", t => {
   const rgba = unpackPixels(pixels);
   assert.deepEqual([...rgba.slice(0, 12)], [20, 15, 41, 255, 178, 119, 243, 255, 0, 0, 0, 0]);
@@ -195,7 +203,7 @@ test("restoring after a cookie-loss repost merges the duplicate and keeps the hi
   await second("session", {});
   await second("score", { ...post, name: "APK", score: 8100 });
   assert.equal((await second("board")).top.length, 2);
-  assert.deepEqual(await second("restore", { code }), { merged: true });
+  assert.deepEqual(await confirmMerge(second, code), { merged: true });
   assert.deepEqual((await second("board")).top,
     [{ name: "APK", score: 28650, mine: true, defaultHead: false, portrait: pixels }]);
   assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
@@ -213,7 +221,7 @@ test("a merge keeps the duplicate's higher score and its portrait choice", async
   const { code } = await first("recovery", {});
   await second("session", {});
   await second("score", { ...post, name: "NEW", score: 2400, defaultHead: true });
-  assert.deepEqual(await second("restore", { code }), { merged: true });
+  assert.deepEqual(await confirmMerge(second, code), { merged: true });
   assert.deepEqual((await second("board")).top,
     [{ name: "NEW", score: 2400, mine: true, defaultHead: true, portrait: null }]);
   assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
@@ -239,7 +247,7 @@ test("a merge tie keeps this browser's initials and portrait choice", async t =>
   const { code } = await first("recovery", {});
   await second("session", {});
   await second("score", { ...post, name: "NEW" }); // Same score, portrait removed.
-  assert.deepEqual(await second("restore", { code }), { merged: true });
+  assert.deepEqual(await confirmMerge(second, code), { merged: true });
   assert.deepEqual((await second("board")).top,
     [{ name: "NEW", score: 1200, mine: true, defaultHead: false, portrait: null }]);
 });
@@ -252,6 +260,8 @@ test("a concurrent change during restore conflicts, keeps the code valid and res
   const { code } = await first("recovery", {});
   await second("session", {});
   await second("score", { ...post, name: "APK", score: 8100 });
+  const prompt = await second("restore", { code }, 409);
+  assert.equal(prompt.error, "merge_required");
   const batch = env.DB.batch.bind(env.DB);
   // Another tab deletes the duplicate and removes the portrait after the
   // Worker read both rows but before its batch lands.
@@ -260,13 +270,62 @@ test("a concurrent change during restore conflicts, keeps the code valid and res
     db.prepare("UPDATE pilots SET portrait=NULL, consented=NULL WHERE score=28650").run();
     return batch(statements);
   };
-  await second("restore", { code }, 409);
+  assert.deepEqual(await second("restore", { code, confirmMerge: prompt.confirmation }, 409), {});
   env.DB.batch = batch;
   // Nothing merged, nothing resurrected, and the code still works.
   assert.deepEqual((await second("board")).top,
     [{ name: "APK", score: 28650, mine: false, defaultHead: false, portrait: null }]);
   assert.deepEqual(await second("restore", { code }), { merged: false });
   assert.equal((await second("board")).top[0].mine, true);
+});
+
+test("restore opened before this browser had an entry cannot merge one posted meanwhile unconfirmed", async t => {
+  const { guest, db } = setup(t);
+  const first = guest(), browser = guest();
+  await first("session", {});
+  await first("score", { ...post, name: "AAA", score: 500 });
+  const { code } = await first("recovery", {});
+  // Tab A opens Restore in a browser with no World entry, so its prompt only
+  // mentions signing out the previous browser. Tab B of the same browser
+  // then posts BBB; tab A submits AAA's code without refreshing.
+  await browser("session", {});
+  await browser("score", { ...post, name: "BBB", score: 100 });
+  const prompt = await browser("restore", { code }, 409);
+  assert.equal(prompt.error, "merge_required");
+  assert.deepEqual(prompt.recovered, { name: "AAA", score: 500, portrait: false, defaultHead: false });
+  assert.deepEqual(prompt.current, { name: "BBB", score: 100, portrait: false, defaultHead: false });
+  // Both entries and the recovery code survive the unconfirmed request.
+  assert.deepEqual(db.prepare("SELECT name, score FROM pilots ORDER BY score DESC").all()
+    .map(row => ({ ...row })), [{ name: "AAA", score: 500 }, { name: "BBB", score: 100 }]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pilots WHERE recovery IS NOT NULL").get().n, 1);
+  // Confirming the entries actually shown merges them.
+  assert.deepEqual(await browser("restore", { code, confirmMerge: prompt.confirmation }),
+    { merged: true });
+  assert.deepEqual((await browser("board")).top,
+    [{ name: "AAA", score: 500, mine: true, defaultHead: false, portrait: null }]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
+});
+
+test("a merge confirmation is bound to the entries shown, not a later active entry", async t => {
+  const { guest, db } = setup(t);
+  const first = guest(), browser = guest();
+  await first("session", {});
+  await first("score", { ...post, name: "AAA", score: 500 });
+  const { code } = await first("recovery", {});
+  await browser("session", {});
+  await browser("score", { ...post, name: "BBB", score: 100 });
+  const prompt = await browser("restore", { code }, 409);
+  assert.equal(prompt.error, "merge_required");
+  // Another tab changes the active entry after the prompt was shown.
+  await browser("score", { ...post, name: "CCC", score: 700 });
+  const fresh = await browser("restore", { code, confirmMerge: prompt.confirmation }, 409);
+  assert.equal(fresh.error, "merge_required");
+  assert.deepEqual(fresh.current, { name: "CCC", score: 700, portrait: false, defaultHead: false });
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 2);
+  assert.deepEqual(await browser("restore", { code, confirmMerge: fresh.confirmation }),
+    { merged: true });
+  assert.deepEqual((await browser("board")).top,
+    [{ name: "CCC", score: 700, mine: true, defaultHead: false, portrait: null }]);
 });
 
 test("an off-board guest sees their own best below the public ten, with stable earlier ties", async t => {

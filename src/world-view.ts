@@ -20,7 +20,13 @@ async function api(path: string, body?: object) {
     if (response.status === 429) throw new Error("Too many attempts. Try again in a minute.");
     if (response.status === 401) throw new Error("Enable cookies to manage your World entry.");
     if (path === "/restore" && response.status === 404) throw new Error("That recovery code is invalid or has already been used.");
-    if (path === "/restore" && response.status === 409) throw new Error("Your entry changed just now. Try restoring again.");
+    if (path === "/restore" && response.status === 409) {
+      // A merge needs explicit confirmation of the exact entries; hand that
+      // prompt back to the caller instead of treating it as a failure.
+      const data = await response.json().catch(() => null);
+      if (data?.error === "merge_required") return data;
+      throw new Error("Your entry changed just now. Try restoring again.");
+    }
     throw new Error("World is unavailable. You can still play locally.");
   }
   return response.json();
@@ -188,20 +194,63 @@ async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
       list.innerHTML = '<label>Private recovery code<input name="code" autocomplete="off" maxlength="36"></label>';
       const code = list.querySelector("input")!;
       message(host, mine
-        ? "Restore an earlier entry? The two entries merge permanently: the higher score’s initials and portrait survive, the other entry is deleted and its recovery code stops working, and the previous browser is signed out."
+        ? "Restore an earlier entry? You’ll confirm the exact entries before anything merges."
         : "Recover your World entry. This signs out the previous browser.");
-      const restore = button("Restore", async () => {
-        restore.disabled = true;
+      // The Worker decides at submission time whether a merge is needed —
+      // another tab may have posted an entry since this form opened — and
+      // answers merge_required naming both entries. Nothing changes until
+      // the player confirms that exact pair; if either entry changed since
+      // the prompt, the Worker asks again with the fresh pair.
+      const attempt = async (confirmMerge?: string) => {
         try {
           await api("/session", {});
           if (!list.isConnected) return;
-          const { merged } = await api("/restore", { code: code.value.trim() });
-          if (list.isConnected) {
-            refresh(merged ? "Entries merged. Save a new recovery code." : "Entry restored. Save a new recovery code.");
+          const result = await api("/restore",
+            { code: code.value.trim(), ...(confirmMerge && { confirmMerge }) });
+          if (!list.isConnected) return;
+          if (result.error !== "merge_required") {
+            refresh(result.merged ? "Entries merged. Save a new recovery code."
+              : "Entry restored. Save a new recovery code.");
+            return;
           }
+          type Shown = { name: string; score: number; portrait: boolean; defaultHead: boolean };
+          const current: Shown = result.current, recovered: Shown = result.recovered;
+          const shown = (entry: Shown, where: string) =>
+            `${entry.name} (${entry.score.toLocaleString()}, ${where})`;
+          // Name exactly what survives and what is lost, tie included: the
+          // higher score wins, and this browser's entry wins a tie.
+          const survivor = current.score >= recovered.score
+            ? shown(current, "this browser") : shown(recovered, "being restored");
+          const loser = current.score >= recovered.score
+            ? shown(recovered, "being restored") : shown(current, "this browser");
+          const winner = current.score >= recovered.score ? current : recovered;
+          const loserEntry = winner === current ? recovered : current;
+          const face = winner.portrait ? "its portrait"
+            : winner.defaultHead ? "the default pilot" : "initials only, no portrait";
+          message(host, `Merge ${shown(current, "this browser")} with ` +
+            `${shown(recovered, "being restored")}? ${survivor} survives with ${face}; ` +
+            `${loser} is deleted permanently${loserEntry.portrait && !winner.portrait
+              ? ", including its portrait" : ""}, its recovery code stops working, ` +
+            "and the previous browser is signed out. Nothing has changed yet.");
+          code.disabled = true;
+          const cancel = button("Cancel", () => refresh());
+          const merge = button("Merge entries", async () => {
+            merge.disabled = true;
+            cancel.disabled = true;
+            await attempt(result.confirmation);
+            merge.disabled = false;
+            cancel.disabled = false;
+          });
+          merge.className = "danger";
+          actions.replaceChildren(cancel, merge);
+          cancel.focus();
         } catch (error) {
           if (list.isConnected) message(host, failure(error));
         }
+      };
+      const restore = button("Restore", async () => {
+        restore.disabled = true;
+        await attempt();
         restore.disabled = false;
       });
       actions.classList.remove("manage-pilot");

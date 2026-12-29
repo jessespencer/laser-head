@@ -45,9 +45,13 @@ It does not verify gameplay or guarantee one entry per human.
   after losing the browser cookie. Restore stays available when this browser
   already has an entry: redeeming an earlier entry's code then merges the
   duplicate created by reposting after cookie loss, keeping the higher
-  score's initials and portrait choice and deleting the other row (and its
-  recovery code) in the same transaction. Writes are guarded on the exact
-  rows read, so a concurrent edit returns 409 and leaves the code valid.
+  score's initials and portrait choice (this browser's on a tie) and deleting the other row (and its
+  recovery code) in the same transaction. A merge first returns
+  `409 merge_required` naming both entries and changes nothing; it proceeds
+  only on a retry confirming that exact pair, so an entry posted in another
+  tab after the Restore form opened cannot be merged unseen. Writes are
+  guarded on the exact rows read, so a concurrent edit returns 409 and
+  leaves the code valid.
   Deploy the Worker before a client that offers merge-on-restore.
 - Removing a portrait clears the image and its sharing time. Deleting an entry
   removes the row and invalidates its recovery code. Active entries remain
