@@ -11,11 +11,12 @@ export function bindPortraitConsent(trigger: HTMLElement, onPhoto: (file: File) 
     dialog.setAttribute("aria-labelledby", "photo-title");
     dialog.setAttribute("aria-describedby", "photo-details");
     dialog.innerHTML = `
-      <h2 id="photo-title">Use your photo?</h2>
+      <h2 id="photo-title">Make a pixel pilot?</h2>
       <div id="photo-details">
-        <p>Your browser downloads a cutout tool. Your original photo stays on this device. Sharing the pixel portrait on World is optional.</p>
-        <p>This browser saves a small pixel portrait with local scores, even if you skip initials.</p>
-        <p>Continue only if you have permission to use this photo.</p>
+        <p><strong>Your photo stays on this device.</strong> Your browser downloads a tool to cut out your pilot.</p>
+        <p><strong>Local scores</strong> save your pixel portrait in this browser, even without initials.</p>
+        <p><strong>World</strong> only shows your portrait if you choose to share it.</p>
+        <p>Choose a photo you have permission to use.</p>
       </div>
       <div class="portrait-actions ${photo ? "" : "photo-sources"}">
         <button class="primary">${photo ? "Use photo" : "Choose photo"}</button>
