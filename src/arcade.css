@@ -859,7 +859,7 @@ progress {
 }
 
 #scores-dialog, .world {
-  --portrait-size: clamp(46px, 14vw, 56px);
+  --portrait-size: clamp(42px, 13vw, 52px);
 }
 .board-portrait {
   width: var(--portrait-size, 34px);
