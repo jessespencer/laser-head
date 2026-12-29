@@ -304,3 +304,6 @@
     align-self: start;
   }
 }
+#photo-details strong { color: var(--accent); }
+#photo-details p { margin-block: 12px; }
+#photo-details { font: 16px/1.45 system-ui, sans-serif; }

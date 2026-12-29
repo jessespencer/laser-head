@@ -1,3 +1,4 @@
+import { boardPortrait } from "./board-view";
 import { defaultSprite, pilotCanvas, pilotPixels, spriteSize } from "./avatar-view";
 import type { Pilot } from "./types";
 import { validInitials, worldNotice, type WorldBoard, type WorldEntry } from "./world";
@@ -48,7 +49,7 @@ function defaultBadge() {
   const badge = new Image(spriteSize, spriteSize);
   badge.alt = "Default pilot";
   void defaultSprite.then(({ image }) => { badge.src = image.src; });
-  return badge;
+  return boardPortrait(badge);
 }
 
 function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: number, cancel: () => void, current?: WorldEntry) {
@@ -61,17 +62,15 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
         <label>Initials<input name="initials" maxlength="3" autocapitalize="characters" autocomplete="off" required></label>
         <b>${score.toLocaleString()}</b>
       </div>
-      <p>Anyone can see your initials and best posted score. Remove your entry anytime in Leaderboard → World.</p>
+      <p>Everyone can see your initials and best posted score. <span class="sharing-note"></span></p>
+      <label class="world-check" ${pixels ? "" : "hidden"}><input type="checkbox" name="share">
+        <span><strong>Show my pixel portrait</strong> (optional)<br>I have permission to share it. Anyone can copy it.</span></label>
       <label class="world-check"><input type="checkbox" name="eligible" required>
         I’m at least 13 and old enough to consent where I live.</label>
-      <label class="world-check" ${pixels ? "" : "hidden"}><input type="checkbox" name="share">
-        <span><strong>Show my pixel portrait.</strong> I have permission to share it. Anyone can see and copy it.</span></label>
-      <p>${useDefault
-        ? "The default pilot will appear beside your initials and replace any previous portrait."
-        : "Posting initials alone removes any previous portrait. Your original photo stays here."}</p>
       <details><summary>Privacy &amp; removal</summary>
-        <p>Laser Head stores your best score, initials, sharing choices and any shared portrait on Cloudflare until you delete your entry. A cookie lets anyone using this browser manage your entry.</p>
-        <p>Save a recovery code in World before clearing cookies. Removing a portrait keeps your score. Recovery backups may last seven days.</p>
+        <p>In Leaderboard → World, remove your portrait and keep your score, or delete your whole entry.</p>
+        <p>Cloudflare stores your initials, best score, sharing choices and any shared portrait until deletion. Recovery backups may last seven days.</p>
+        <p>A cookie lets anyone using this browser manage your entry. Get a recovery code in World before clearing cookies.</p>
       </details>
       <div class="world-actions"><button type="submit" class="primary">${current ? "Save changes" : "Post to World"}</button></div>
       <p role="status"></p>
@@ -82,16 +81,28 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
   const submit = form.querySelector("button")!;
   field.value = (name.replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
   field.oninput = () => { field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); };
-  if (useDefault) form.querySelector(".world-preview")!.prepend(defaultBadge());
-  if (pixels) {
-    const preview = pilotCanvas(pixels)!;
-    preview.setAttribute("aria-label", "Your pixel portrait");
-    share.parentElement!.append(preview);
-    share.onchange = () => {
-      const target = share.checked ? form.querySelector(".world-preview")! : share.parentElement!;
-      if (share.checked) target.prepend(preview);
-      else target.append(preview);
-    };
+  const note = form.querySelector(".sharing-note")!;
+  const preview = form.querySelector(".world-preview")!;
+  if (useDefault) {
+    preview.prepend(defaultBadge());
+    note.textContent = "The default pilot replaces any previous portrait.";
+  } else {
+    note.textContent = "Posting initials only removes any previous portrait.";
+    if (pixels) {
+      const face = boardPortrait(pilotCanvas(pixels)!);
+      const slot = document.createElement("span");
+      slot.className = "world-badge";
+      slot.setAttribute("aria-hidden", "true");
+      preview.prepend(slot);
+      const update = () => {
+        slot.replaceChildren(share.checked ? face : "★");
+        note.textContent = share.checked
+          ? "Your pixel portrait will be public. Your original photo stays here."
+          : "Your photo stays here. This replaces any public portrait with a star.";
+      };
+      share.onchange = update;
+      update();
+    }
   }
   const actions = form.querySelector(".world-actions")!;
   actions.append(button("Cancel", cancel));
@@ -134,12 +145,19 @@ function entryRow(entry: WorldEntry, rank: string) {
   position.textContent = rank;
   const score = document.createElement("b");
   score.textContent = entry.score.toLocaleString();
-  const face = entry.defaultHead ? defaultBadge() : pilotCanvas(entry.portrait ?? "");
+  const portrait = entry.portrait && pilotCanvas(entry.portrait);
   const badge = document.createElement("span");
   badge.className = "world-badge";
-  if (face) badge.append(face);
-  else badge.textContent = entry.name;
-  row.append(position, badge, face ? entry.name : "", entry.mine ? " (You)" : "", score);
+  if (entry.defaultHead) badge.append(defaultBadge());
+  else if (portrait) badge.append(boardPortrait(portrait));
+  else badge.textContent = "★";
+  badge.setAttribute("aria-hidden", "true");
+  row.append(position, badge, entry.name, score);
+  if (entry.mine) {
+    const you = document.createElement("small");
+    you.textContent = "You";
+    score.before(you);
+  }
   return row;
 }
 
@@ -181,6 +199,12 @@ async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
     }
     const mine = board.own ?? board.top.find(entry => entry.mine);
     if (mine) {
+      const place = board.top.indexOf(mine);
+      if (place >= 0) {
+        const chase = place === 0 ? "You lead the world!"
+          : `Beat ${board.top[place - 1].score.toLocaleString()} for #${place}.`;
+        message(host, [note, chase].filter(Boolean).join(" "));
+      }
       actions.classList.add("manage-pilot");
       actions.append(button("Edit entry", () => editor(host, pilot, mine.name, mine.score, () => refresh(), mine)));
       if (mine.portrait) actions.append(button("Remove portrait", () =>
