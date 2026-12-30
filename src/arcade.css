@@ -900,3 +900,40 @@ progress {
 @keyframes rank-in {
   from { transform: translateY(6px); opacity: 0; }
 }
+
+#game-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 16px;
+  padding-inline: 14px;
+  text-align: center;
+  text-wrap: balance;
+  background: var(--surface);
+  color: var(--muted);
+  font: 14px/1.45 system-ui, sans-serif;
+}
+#game-info a, .privacy a {
+  color: var(--accent);
+  font-weight: bold;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#game-info a, .privacy .back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+#game-info a:is(:hover, :active), .privacy a:is(:hover, :active) {
+  color: var(--text);
+  background: var(--hover);
+}
+#game-info a:focus-visible, .privacy a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+@media (max-width: 600px) {
+  #game-info { padding-top: 8px; }
+}

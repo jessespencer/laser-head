@@ -15,6 +15,7 @@ import { readPilot, savePilot } from "./saved-pilot";
 import type { EyeOffsets, Pilot } from "./types";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
 
+const gameInfo = document.getElementById("game-info")!;
 const uploadScreen = document.getElementById("upload-screen")!;
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
@@ -206,6 +207,7 @@ function showUploadScreen() {
 
   // The pixel GIF uses all eight frames of default-preview.gif, including
   // the eye lasers, with the same 44×44 palette treatment as the game.
+  uploadScreen.querySelector(".cabinet")!.append(gameInfo);
   const pilot = document.querySelector<HTMLImageElement>(".pilot")!;
   const still = document.querySelector<HTMLSourceElement>(".scene source")!;
   const swap = document.getElementById("swap");
