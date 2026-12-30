@@ -4,14 +4,14 @@ import { savePilot } from "./saved-pilot";
 import "./portrait.css";
 
 /** Ask before reading a dropped file, opening the picker or requesting video. */
-export function bindPortraitConsent(trigger: HTMLElement, onPhoto: (file: File) => void) {
+export function bindPortraitConsent(trigger: HTMLElement, onPhoto: (file: File) => void, avatar = false) {
   function ask(photo?: File) {
     const dialog = document.createElement("dialog");
     dialog.className = "portrait-consent photo-picker";
     dialog.setAttribute("aria-labelledby", "photo-title");
     dialog.setAttribute("aria-describedby", "photo-details");
     dialog.innerHTML = `
-      <h2 id="photo-title">Make a pixel pilot?</h2>
+      <h2 id="photo-title">${avatar ? "Edit avatar" : "Make a pixel pilot?"}</h2>
       <div id="photo-details">
         <p><strong>Your photo stays on this device.</strong> Your browser downloads a tool to cut out your pilot.</p>
         <p><strong>Local scores</strong> save your pixel portrait in this browser, even without initials.</p>
@@ -23,7 +23,12 @@ export function bindPortraitConsent(trigger: HTMLElement, onPhoto: (file: File) 
         <button class="open-camera" ${photo ? "hidden" : ""}>Use camera</button>
         <button autofocus>Cancel</button>
       </div>`;
-    trigger.closest(".cabinet")!.append(dialog);
+    if (avatar) {
+      dialog.querySelector("#photo-details")!.innerHTML = `
+        <p>Choose a photo you have permission to use. You can crop it and position your lasers before saving.</p>
+        <p>Only the pixel avatar and laser positions are saved to your account. The original stays on this device.</p>`;
+    }
+    (trigger.closest(".cabinet") ?? document.body).append(dialog);
     const [confirm, camera, cancel] = dialog.querySelectorAll("button");
     function accept(file: File) {
       dialog.close();
