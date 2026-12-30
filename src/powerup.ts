@@ -72,17 +72,20 @@ export function updatePowerUp(frame: number) {
 }
 
 /** Returns the collected tier, or null if nothing was picked up this frame. */
-export function checkPowerUpCollision(player: Player): PowerTier | null {
+export function checkPowerUpCollision(
+  player: Player,
+  extraContact?: (item: PowerUp, radius: number) => boolean,
+): PowerTier | null {
   if (!powerUp) return null;
   const pw = player.width * 0.4;
   const ph = player.height * 0.4;
   const halfSize = powerUp.size * 0.4;
 
   if (
-    player.x - pw < powerUp.x + halfSize &&
+    (player.x - pw < powerUp.x + halfSize &&
     player.x + pw > powerUp.x - halfSize &&
     player.y - ph < powerUp.y + halfSize &&
-    player.y + ph > powerUp.y - halfSize
+    player.y + ph > powerUp.y - halfSize) || extraContact?.(powerUp, halfSize)
   ) {
     const tier = powerUp.tier;
     powerUp = null;

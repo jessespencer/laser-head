@@ -1,4 +1,4 @@
-import { autopilot, createAirport, onPlane, stepAirport, type Airport } from "./airport";
+import { autopilot, createAirport, onPlane, planeTouchesPickup, stepAirport, type Airport } from "./airport";
 import {
   createDunes, createWyrm, duneContact, stepDunes, stepWyrm, GATE_COUNT, WYRM_ENTRY, WYRM_TICK,
   type Dunes, type DuneUnit,
@@ -864,7 +864,8 @@ function updateHeart(sim: Sim) {
   rememberPosition(heart);
   heart.x = Math.max(48, heart.x - Math.max(1.1, CANVAS_W / 470));
   heart.y += Math.sin(heart.life * 0.08) * 0.48;
-  if (Math.hypot(heart.x - player.x, heart.y - player.y) <= player.width * 0.42 + 20) {
+  if (Math.hypot(heart.x - player.x, heart.y - player.y) <= player.width * 0.42 + 20 ||
+      planeTouchesPickup(sim, heart, 20)) {
     state.lives++;
     sim.heart = null;
     playSound("heart");
@@ -1158,7 +1159,7 @@ function stepWeapons(sim: Sim, input: SimInput, firing: boolean, activate: boole
   // Power-up. Cores are dropped by dying enemies; this only carries the one on
   // the field and checks whether the player reached it.
   updatePowerUp(state.frame);
-  const collected = checkPowerUpCollision(player);
+  const collected = checkPowerUpCollision(player, (item, radius) => planeTouchesPickup(sim, item, radius));
   if (collected) {
     const next = applyPickup(state.powerTier, state.powerTimer, collected);
     state.powerTier = next.tier;

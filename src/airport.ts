@@ -58,6 +58,17 @@ export type Airport = ReturnType<typeof createAirport>;
 export function onPlane(sim: Sim) {
   return sim.sectorFrame >= BOARD && sim.airport.boss?.pose.phase !== 3;
 }
+// Pickup-only bounds relative to the seat, in the jet sprite's 3x scale.
+// Allow for banking without making collectibles depend on reduced motion.
+export function planeTouchesPickup(sim: Sim, item: Point, radius: number) {
+  if (sim.sector !== 9 || !onPlane(sim)) return false;
+  const x = item.x - sim.player.x;
+  const y = item.y - sim.player.y;
+  const overlaps = (left: number, top: number, right: number, bottom: number) =>
+    x >= left - radius && x <= right + radius && y >= top - radius && y <= bottom + radius;
+  return overlaps(-108, 3, 78, 49) || overlaps(-108, -30, -57, 12) || overlaps(-87, 36, 0, 66);
+}
+
 export function autopilot(sim: Sim) {
   return (sim.sectorFrame >= BOARDING && sim.sectorFrame < TAKEOFF) ||
     !!(sim.airport.boss && ejecting(sim.airport.boss));

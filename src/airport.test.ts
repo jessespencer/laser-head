@@ -1,3 +1,5 @@
+import { getPowerUp, tryDropPowerUp } from "./powerup.ts";
+import { seedRandom, unseedRandom } from "./rng.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -141,5 +143,32 @@ test("destroying the pyramid before it powers up prevents its UFO formation", ()
     for (let i = 0; i < 112; i++) stepSim(s, input);
     assert.equal(s.airport.raiders.some(u => u.kind === "ufo"), !fire);
     assert.equal(s.airport.raiders.includes(eye), !fire);
+  }
+});
+
+test("the jet collects hearts and cores from nose to tail only while boarded", () => {
+  seedRandom(42);
+  try {
+    for (const [dx, dy] of [[75, 30], [-100, -20], [-80, 56], [0, -25], [145, 30]]) {
+      const s = start();
+      s.sectorFrame = TAKEOFF - 1;
+      advance(s, 1);
+      s.state.lives = 2;
+      const x = s.player.x + dx, y = s.player.y + dy;
+      s.heart = { x, y, life: 100 };
+      for (let i = 0; i < 50 && !getPowerUp(); i++) tryDropPowerUp(x, y, 5, "tank", null);
+      assert.ok(getPowerUp());
+      advance(s, 1);
+      const caught = dx !== 145;
+      assert.equal(s.state.lives, caught ? 3 : 2);
+      assert.equal(!!s.state.powerTier, caught);
+    }
+    const s = start();
+    s.state.lives = 2;
+    s.heart = { x: s.player.x + 78, y: s.player.y + 30, life: 100 };
+    advance(s, 1);
+    assert.ok(s.heart);
+  } finally {
+    unseedRandom();
   }
 });
