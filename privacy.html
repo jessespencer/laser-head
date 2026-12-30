@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Privacy Policy · Laser Head</title>
+    <link rel="icon" href="/default-preview-still.png" />
+    <script>
+      const system = matchMedia("(prefers-color-scheme: light)");
+      function applyTheme() {
+        let choice;
+        try { choice = localStorage.getItem("laserhead.theme"); } catch {}
+        document.documentElement.dataset.theme =
+          choice === "light" || choice === "dark" ? choice : system.matches ? "light" : "dark";
+      }
+      applyTheme();
+      system.addEventListener("change", applyTheme);
+    </script>
+    <link rel="stylesheet" href="/src/arcade.css" />
+    <style>
+      body.privacy {
+        overflow: auto;
+        background: var(--surface);
+        font: 17px/1.6 system-ui, sans-serif;
+        overflow-wrap: anywhere;
+      }
+      main { max-width: 44rem; margin: auto; padding: max(24px, env(safe-area-inset-top)) 6% 4rem; box-sizing: content-box; }
+      .back { gap: 12px; }
+      h1 { margin: 1em 0 0; color: var(--accent); font-size: clamp(21px, 5vw, 32px); }
+      h2 { margin: 1.7em 0 .4em; font: 700 1.25em/1.35 system-ui, sans-serif; }
+      p { margin: .6em 0; }
+      small { color: var(--muted); }
+    </style>
+  </head>
+  <body class="privacy">
+    <main>
+      <a class="back" href="./"><img src="/default-preview-still.png" width="44" height="44" alt="" />Back to Laser Head</a>
+      <h1>Privacy Policy</h1>
+      <small>Laser Head · December 30, 2026</small>
+      <p>Jesse Spencer runs Laser Head. You can play as a guest without signing in, using a photo or posting a score.</p>
+
+      <h2>Photos and local saves</h2>
+      <p>Your browser turns a photo or camera image into a pixel pilot on your device. Your original photo stays there. The browser downloads a background removal tool from Google to process your image.</p>
+      <p>Your browser stores scores, portrait thumbnails, settings, unlocks and a random player ID. If you choose to remember your pilot, it also stores the finished sprite and laser positions. On a shared device, others may see those saves.</p>
+
+      <h2>Sign in with Google</h2>
+      <p>Where sign-in is available, Google shares your account ID, email address, name and profile picture with Laser Head through Supabase, our sign-in service. Supabase stores this information to identify your account and manage sessions. Your browser stores a session so you can stay signed in. The game shows your email privately in My profile.</p>
+      <p>Laser Head uses your account ID to load the same save across devices. Cloudflare stores your account identifier, game initials, high score, unlocks, game statistics and a random device identifier. If you choose to save your face online, your pixel pilot and laser positions sync too.</p>
+      <p>Your Google name, email and Google profile picture stay off the leaderboard. We use Google account data only to provide and secure sign-in and your game profile. We don’t sell it or use it for advertising.</p>
+
+      <h2>World leaderboard</h2>
+      <p>If you post to World, anyone can see and copy your initials, best posted score and any portrait you choose to share. Cloudflare stores the entry, posting times, sharing choices and ownership information. For guests, a browser cookie and an optional recovery code let you manage the entry. The server stores their hashes.</p>
+      <p>GitHub Pages hosts the game. Hosting and sign-in providers receive technical details such as your IP address when handling requests. The game uses HTTPS and checks your sign-in or guest cookie before allowing changes to your entry.</p>
+
+      <h2>Removing your data</h2>
+      <p>Local saves remain until you remove them or clear site data. Use <strong>Clear photo</strong> for your saved pilot and <strong>Leaderboard → Local → Clear portraits</strong> for score thumbnails. Clearing cookies can disconnect you from a guest World entry. Save a recovery code first.</p>
+      <p>Online saves and account information stay until deleted. Use <strong>My profile → Remove cloud face</strong> to remove your private online pilot. Use <strong>Leaderboard → World</strong> to remove a public portrait or delete the entry. Database backups may retain deleted game data for up to seven days.</p>
+      <p>You can <a href="https://myaccount.google.com/connections">revoke Google access</a> at any time. Signing out or revoking access leaves your saved data in place.</p>
+      <p>For privacy questions or to request deletion of your account and associated data, email <a href="mailto:jessespencerw@gmail.com">Jesse Spencer</a> from your sign-in address. Please don’t send passwords or recovery codes.</p>
+    </main>
+  </body>
+</html>

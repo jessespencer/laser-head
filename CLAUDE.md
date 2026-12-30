@@ -21,6 +21,7 @@ Global preferences apply. This file records only what is specific to this repo.
 - `worker/` is the separately deployed Cloudflare Worker and D1 schema. The
   local leaderboard never posts. Only `src/world-view.ts` submits a World entry.
   `src/world.ts` and `src/pilot-pixels.ts` are shared with the Worker and stay DOM-free.
+- `privacy.html` is the public OAuth policy. Keep its link and the Search Console verification tag in `index.html`.
 - `src/slim/` is a separate page and shares no code with the rest of `src/`.
 
 ## Conventions
