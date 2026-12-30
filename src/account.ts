@@ -1,0 +1,68 @@
+import type { AuthClient } from "@supabase/auth-js";
+
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+export const accountsEnabled = !!(url && key);
+export let accountId = "";
+export let email = "";
+export let auth: InstanceType<typeof AuthClient> | undefined;
+
+export async function initAuth() {
+  if (!accountsEnabled) return;
+  const { AuthClient } = await import("@supabase/auth-js");
+  auth = new AuthClient({
+    url: url + "/auth/v1", headers: { apikey: key },
+    storageKey: "laserhead.auth", flowType: "pkce", detectSessionInUrl: false,
+  });
+  const params = new URLSearchParams(location.search);
+  if (params.has("code") || params.has("error")) {
+    history.replaceState(null, "", location.pathname + "#profile");
+    const code = params.get("code");
+    if (!code || (await auth.exchangeCodeForSession(code)).error) throw new Error("Sign-in failed");
+  }
+  const { data } = await auth.getSession();
+  accountId = data.session?.user.id ?? "";
+  email = data.session?.user.email ?? "";
+  auth.onAuthStateChange((event, session) => {
+    if ((event === "SIGNED_OUT" || event === "SIGNED_IN") && (session?.user.id ?? "") !== accountId) location.reload();
+  });
+}
+
+const origin = import.meta.env.DEV ? "/laser-head/api" : "https://laser-scores.jessespencer.dev";
+
+export async function api(path: string, body?: object) {
+  const headers = new Headers();
+  if (body) headers.set("Content-Type", "application/json");
+  if (accountId) {
+    const session = (await auth!.getSession()).data.session;
+    if (!session || session.user.id !== accountId) throw new Error("Sign in again to continue.");
+    headers.set("Authorization", "Bearer " + session.access_token);
+  }
+  const response = await fetch(origin + path, {
+    headers,
+    credentials: "include",
+    cache: "no-store",
+    signal: AbortSignal.timeout(9500),
+    ...(body && {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  });
+  if (!response.ok) {
+    if (path === "/profile" && response.status >= 500) throw new Error("Profile unavailable. Try again later.");
+    if (response.status === 429) throw new Error("Too many attempts. Try again in a minute.");
+    if (path === "/link" && response.status === 404) throw new Error("No guest World entry found on this browser.");
+    if (accountId && response.status === 401) throw new Error("Sign in again to continue.");
+    if (response.status === 401) throw new Error("Enable cookies to manage your World entry.");
+    if (path === "/restore" && response.status === 404) throw new Error("That recovery code is invalid or has already been used.");
+    if (path === "/restore" && response.status === 409) {
+      // A merge needs explicit confirmation of the exact entries; hand that
+      // prompt back to the caller instead of treating it as a failure.
+      const data = await response.json().catch(() => null);
+      if (data?.error === "merge_required") return data;
+      throw new Error("Your entry changed just now. Try restoring again.");
+    }
+    throw new Error("World is unavailable. You can still play locally.");
+  }
+  return response.json();
+}

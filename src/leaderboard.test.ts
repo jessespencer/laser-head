@@ -23,7 +23,7 @@ let clock = 1000;
 function run(score: number, overrides: Partial<RunSummary> = {}): RunSummary {
   return {
     name: 'AAA', score, kills: 0, maxCombo: 0, framesSurvived: 0, difficulty: 0,
-    avatarThumb: '', playerToken: 'someone-else', ts: clock++, ...overrides,
+    avatarThumb: '', playerToken: String(clock), ts: clock++, ...overrides,
   };
 }
 
@@ -48,6 +48,24 @@ test('the player token is generated once and then reused', () => {
   assert.equal(getPlayerToken(), token);
   stored.clear();
   assert.notEqual(getPlayerToken(), token, 'a fresh browser is a fresh player');
+});
+
+test('existing sessions share one best row per token even when initials or portraits change', async () => {
+  const playerToken = getPlayerToken();
+  const best = run(1086600, { playerToken, name: 'JWS', avatarThumb: 'photo' });
+  const other = run(562100, { name: 'JWS' });
+  stored.set('laserhead.board.v1', JSON.stringify([other, best, run(1086600, { playerToken })]));
+  assert.equal(await qualifies(256750), false);
+  assert.equal(await qualifies(best.score), false);
+  const board = await submitRun(run(256750, { playerToken, name: 'JWS' }));
+  assert.deepEqual(board, [{ ...best, rank: 1 }, { ...other, rank: 2 }]);
+  assert.deepEqual(await fetchTop(), board);
+  assert.equal(await qualifies(best.score + 1), true);
+  const improved = run(best.score + 1, { playerToken, name: 'NEW' });
+  assert.deepEqual(await submitRun(improved), [{ ...improved, rank: 1 }, { ...other, rank: 2 }]);
+  assert.equal(hasScorePortraits(), true);
+  assert.equal(clearScorePortraits(), true);
+  assert.equal(hasScorePortraits(), false);
 });
 
 test('the board ranks by score, and an earlier run wins a tie', async () => {
@@ -122,4 +140,20 @@ test('clearing portraits reports a failed write instead of claiming success', as
   });
   assert.equal(clearScorePortraits(), false);
   assert.equal(hasScorePortraits(), true);
+});
+
+test('guest and two account saves remain separate on the same browser', async t => {
+  const { selectAccount } = await import('./profile-storage.ts');
+  t.after(() => selectAccount(''));
+  const guest = getPlayerToken();
+  await submitRun(run(450, { playerToken: guest }));
+  selectAccount('first');
+  assert.equal(await getPersonalBest(), null);
+  await submitRun(run(900, { playerToken: getPlayerToken() }));
+  selectAccount('second');
+  assert.deepEqual(await fetchTop(), []);
+  selectAccount('first');
+  assert.equal((await getPersonalBest())?.score, 900);
+  selectAccount('');
+  assert.equal((await getPersonalBest())?.score, 450);
 });

@@ -1,3 +1,4 @@
+import { syncProfile } from "./profile";
 import { airportCheckpoint, airportKeys, airportStops, autopilot } from "./airport";
 import { drawAirportBackground, drawAirportField, drawAirportHUD } from "./airport-view";
 import { accessoryShelf, collectAccessory, dialogPortrait } from "./dialog-portrait-view";
@@ -92,7 +93,7 @@ let animId = 0;
 let dpr = 1;
 let onRestart: () => void;
 let onUpload: () => void;
-type ResultsHandler = (dialog: HTMLDialogElement, name: string, score: number) => void;
+type ResultsHandler = (dialog: HTMLDialogElement, run: RunSummary) => void;
 let onResults: ResultsHandler | undefined;
 
 export const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
@@ -508,6 +509,7 @@ function showNextLevel() {
     },
     menu: () => leave(),
   });
+  if (!playtest) void syncProfile().catch(() => {});
 }
 
 function resumeGame() {
@@ -675,18 +677,13 @@ async function endGame() {
     ts: Date.now(),
   };
   const entries = await submitRun(summary);
-  const rank = entries.find((e) => e.ts === summary.ts)?.rank;
   const record = state.score > 0 && (!priorBest || state.score > priorBest.score);
-  const status = record
-    ? "New personal best"
-    : rank && rank <= LEADERBOARD_SIZE
-      ? "Rank " + rank
-      : "Best " + (priorBest?.score ?? 0);
+  const status = record ? "New personal best" : "Local best " + (priorBest?.score ?? 0).toLocaleString();
   openIntermission(result + `<section class="run-board">
     <h3>${status}</h3><div id="results" aria-label="High scores"></div>
   </section>` + actions, record);
   showBoard(document.getElementById("results")!, entries.slice(0, LEADERBOARD_SIZE));
-  if (state.score > 0) onResults?.(overlay, summary.name, state.score);
+  onResults?.(overlay, summary);
   document.getElementById("retry")!.onclick = () => leave(true);
 }
 

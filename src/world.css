@@ -143,3 +143,32 @@
   .world .rank b, .world-preview b { font-size: 14px; }
   .world-preview { padding: 8px 4px; gap: 6px; }
 }
+
+.pilot-profile {
+  max-height: 92dvh;
+  overflow: auto;
+}
+.pilot-profile .world-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+.pilot-profile button, .profile-trigger {
+  min-height: 44px;
+}
+.pilot-profile .world-check {
+  text-align: left;
+  cursor: pointer;
+}
+.pilot-profile strong {
+  color: var(--accent);
+  font-size: 1.2em;
+}
+.pilot-profile dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding-block: 10px;
+  border-block: 1px solid var(--edge);
+  font-variant-numeric: tabular-nums;
+}
+.pilot-profile dt { color: var(--muted); }
+.pilot-profile dd { margin: 0; font-weight: bold; }

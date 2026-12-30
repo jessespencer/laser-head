@@ -1,3 +1,5 @@
+import { bootProfile, recordStats } from "./profile";
+import { profileButton } from "./profile-view";
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent, bindClearPhotos } from "./portrait-consent";
 import { playtest, startGame } from "./game";
@@ -277,6 +279,7 @@ function showUploadScreen() {
   const board = document.getElementById("leaderboard")!;
   const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
   scores.onclick = bindWorldBoard(dialog, worldPilot);
+  profileButton(dialog);
   async function refreshBoard() {
     const entries = await fetchTop();
     if (!entries.length) return;
@@ -676,7 +679,11 @@ function launchGame() {
     () => launchGame(), // restart
     () => showUploadScreen(), // back to upload (ESC skips align screen)
     startingLevel,
-    { onResults: (dialog, name, score) => bindWorldPost(dialog, worldPilot(), name, score) },
+    { onResults: (dialog, run) => {
+      recordStats(run);
+      if (run.score > 0) bindWorldPost(dialog, worldPilot(), run.name, run.score);
+      profileButton(dialog.querySelector(".run-board")!);
+    } },
   );
 }
 
@@ -698,6 +705,7 @@ function bootBench(): boolean {
 }
 
 async function boot() {
+  await bootProfile();
   const saved = readPilot();
   if (saved) {
     const sprite = pilotCanvas(saved.pixels)!;
