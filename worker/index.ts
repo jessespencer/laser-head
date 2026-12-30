@@ -68,13 +68,14 @@ async function handle(request: Request, env: Env) {
   if (authorization !== null && !allowed) return reply({}, 403);
   const account = authorization !== null ? await accountOwner(env, authorization) : null;
   if (authorization !== null && !account) return reply({}, 401);
+  if ((pathname === "/board" || pathname === "/score") && !account) return reply({}, 401);
   const owner = account ?? guest;
   const db = env.DB;
   if (pathname === "/board" && request.method === "GET") {
     const fields = "name,score,portrait,default_head AS defaultHead";
     const entry = (row: WorldEntry) => ({ ...row, defaultHead: !!row.defaultHead, mine: !!row.mine });
     const { results } = await db.prepare(`SELECT ${fields}, owner IS ? AS mine FROM pilots
-      ORDER BY score DESC, achieved, id LIMIT 10`).bind(owner).all<WorldEntry>();
+      WHERE owner GLOB 'account:*' ORDER BY score DESC, achieved, id LIMIT 10`).bind(owner).all<WorldEntry>();
     const top = results.map(entry);
     const own = owner && !top.some(row => row.mine)
       ? await db.prepare(`SELECT ${fields} FROM pilots WHERE owner=?`).bind(owner).first<WorldEntry>() : null;

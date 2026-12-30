@@ -5,20 +5,16 @@
   padding: clamp(14px, 4vw, 24px);
 }
 #scores-dialog h2, .world h2 { margin: 0; }
-.board-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 14px 0;
-}
-.board-switch button, .world button, #intermission .world-post { margin: 0; }
-.board-switch [aria-pressed=true], #intermission .world-post {
+.world button { margin: 0; }
+#intermission .run-board .world-post { width: 100%; margin: 6px 0; }
+#scores-dialog .world button.primary { font-size: 13px; padding: 12px 14px 16px; }
+#intermission .world-post {
   color: var(--ink);
   background: var(--aqua);
   border-color: var(--ink);
   box-shadow: inset 0 -4px var(--aqua-edge), 0 3px var(--shadow);
 }
-.board-switch [aria-pressed=true]:hover, #intermission .world-post:hover { background: var(--aqua-light); }
+#intermission .world-post:hover { background: var(--aqua-light); }
 .world {
   font: 16px/1.45 system-ui, sans-serif;
   overflow-wrap: anywhere;

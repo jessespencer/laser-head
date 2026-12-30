@@ -8,7 +8,7 @@ export let accountId = "";
 export let email = "";
 export let auth: InstanceType<typeof AuthClient> | undefined;
 
-export type SignInIntent = { kind: "pilot"; pilot: SavedPilot; name: string } | { kind: "progress" } | { kind: "home" };
+export type SignInIntent = { kind: "pilot"; pilot: SavedPilot; name: string } | { kind: "progress" } | { kind: "home" } | { kind: "world" };
 const pendingKey = "laserhead.signIn";
 
 export async function signIn(intent: SignInIntent) {

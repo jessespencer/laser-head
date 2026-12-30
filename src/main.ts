@@ -8,9 +8,7 @@ import { showMap } from "./level-select";
 import { campaign, collection, route } from "./campaign";
 import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
-import { showBoard } from "./board-view";
-import { bindWorldBoard, bindWorldPost, type WorldPilot } from "./world-view";
-import { fetchTop } from "./leaderboard";
+import { bindGuestRestore, bindWorldBoard, bindWorldPost, type WorldPilot } from "./world-view";
 import { drawTitleSky, reducedMotion } from "./flatirons-view";
 import { loadingOwl } from "./aspen-sprites-view";
 import { drawMarquee } from "./marquee-view";
@@ -175,17 +173,9 @@ function showUploadScreen() {
       </footer>
       <footer class="touch" id="touch-help"></footer>
       <dialog id="scores-dialog" aria-labelledby="board-title">
-        <h2 id="board-title">Top heads</h2>
-        <div class="board-switch" role="group" aria-label="Leaderboard">
-          <button aria-pressed="true">World</button>
-          <button aria-pressed="false">Local</button>
-        </div>
-        <div class="world" hidden></div>
-        <div id="leaderboard">Play a round to set the first score.</div>
-        <form method="dialog">
-          <button>Back</button>
-          <button type="button" id="clear-scores-photos" aria-haspopup="dialog" hidden>Clear portraits</button>
-        </form>
+        <h2 id="board-title">World leaderboard</h2>
+        <div class="world"></div>
+        <form method="dialog"><button>Back</button></form>
       </dialog>
       <dialog id="credits" aria-labelledby="credits-title">
         <h2 id="credits-title">Laser Head</h2>
@@ -200,6 +190,8 @@ function showUploadScreen() {
             Licenses and credits
           </a>
         </div>
+        <button type="button" id="clear-scores-photos" aria-haspopup="dialog" hidden>Clear portraits</button>
+        ${!accountId ? '<button type="button" id="restore-guest" aria-haspopup="dialog">Restore guest entry</button>' : ""}
         <form method="dialog"><button autofocus>Back</button></form>
       </dialog>
     </section>`;
@@ -282,19 +274,11 @@ function showUploadScreen() {
   const scores = document.getElementById("scores")!;
   const credits = document.querySelector<HTMLDialogElement>("#credits")!;
   document.getElementById("about")!.onclick = () => credits.showModal();
-  const board = document.getElementById("leaderboard")!;
+  if (!accountId) bindGuestRestore(document.getElementById("restore-guest")!);
   const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
   scores.onclick = bindWorldBoard(dialog, worldPilot);
-  const uploadAvatar = (file: File) => handleFile(file, true);
-  profileButton(dialog, "board", uploadAvatar);
-  if (!playtest) profileButton(uploadScreen.querySelector(".actions")!, "home", uploadAvatar);
-  async function refreshBoard() {
-    const entries = await fetchTop();
-    if (!entries.length) return;
-    showBoard(board, entries);
-  }
-  refreshBoard();
-  bindClearPhotos(dialog, refreshBoard, () => {
+  if (!playtest) profileButton(uploadScreen.querySelector(".actions")!, "home", file => handleFile(file, true));
+  bindClearPhotos(credits, () => {
     uploaded?.image.removeAttribute("src");
     uploaded = null;
     remembered = false;
@@ -735,7 +719,7 @@ function launchGame() {
     startingLevel,
     { onResults: (dialog, run, firstBest) => {
       recordStats(run);
-      if (run.score > 0) bindWorldPost(dialog, worldPilot(), run.name, run.score);
+      if (accountId && run.score > 0) bindWorldPost(dialog, worldPilot(), run.name, run.score);
       if (accountId || firstBest) profileButton(dialog.querySelector(".run-board")!, "progress", file => {
         dialog.querySelector<HTMLButtonElement>("#menu")!.click();
         handleFile(file, true);

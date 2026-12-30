@@ -19,7 +19,7 @@ Global preferences apply. This file records only what is specific to this repo.
   simulation imports must load without a DOM, so no `new Image()` or
   `document` at module scope outside a `-view` file.
 - `worker/` is the separately deployed Cloudflare Worker and D1 schema. The
-  local leaderboard never posts publicly. Only `src/world-view.ts` submits a World entry.
+  private run history never posts automatically. World reads and posts require a verified account. Only `src/world-view.ts` submits a World entry.
   `src/world.ts` and `src/pilot-pixels.ts` are shared with the Worker and stay DOM-free.
 - `privacy.html` is the public OAuth policy. Keep its link and the Search Console verification tag in `index.html`.
 - `src/account.ts` handles optional Supabase sessions. `src/profile.ts` syncs private saves with `worker/profile.ts`. See `docs/LEADERBOARD.md` for configuration.

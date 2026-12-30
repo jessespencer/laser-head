@@ -775,9 +775,6 @@ progress {
   font-size: 18px;
   margin-bottom: 8px;
 }
-.run-board .rank {
-  font-variant-numeric: tabular-nums;
-}
 .retry-actions {
   grid-template-columns: 1fr 1fr;
 }
@@ -841,10 +838,6 @@ progress {
 }
 #game-canvas:focus {
   outline: none;
-}
-#results {
-  max-height: clamp(84px, 100dvh - 636px, 210px);
-  overflow: auto;
 }
 .cabinet {
   min-width: 0;

@@ -69,7 +69,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
   function render(note = "") {
     editing = false;
     refreshWelcome();
-    dialog.innerHTML = `<h2 id="profile-title">${flight ? "Your pilot is ready" : accountId ? "My profile" : entry === "home" ? "Sign in" : "Save your pilot"}</h2>
+    dialog.innerHTML = `<h2 id="profile-title">${flight ? "Your pilot is ready" : accountId ? "My profile" : entry === "board" ? "World leaderboard" : entry === "home" ? "Sign in" : "Save your pilot"}</h2>
       <div class="details"></div><p role="status"></p><div class="world-actions"></div>`;
     const title = dialog.querySelector("h2")!;
     title.tabIndex = -1;
@@ -147,6 +147,8 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         line(accountId ? "Save this pixel pilot and laser positions to your account, replacing any previous pilot."
           : "Sign in to save this pixel pilot, laser positions, best score, stats and unlocks across devices. This replaces any previous account pilot.");
         line("Your original photo stays here. Posting to World is optional.");
+      } else if (entry === "board") {
+        line("Sign in to see the top ten and post your best score. Nothing is posted automatically.");
       } else if (entry === "progress") {
         line("Keep your best score, stats and unlocks on any device. Your guest save stays here.");
       } else {
@@ -189,7 +191,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
           await signIn({ kind: "pilot", pilot: flight.pilot, name });
         } else {
           status.textContent = "Opening Google…";
-          await signIn({ kind: entry === "progress" ? "progress" : "home" });
+          await signIn({ kind: entry === "progress" ? "progress" : entry === "board" ? "world" : "home" });
         }
       }).className = "primary";
       button(flight ? accountId ? "Fly without saving online" : "Fly as guest" : "Keep playing as guest", () => {
