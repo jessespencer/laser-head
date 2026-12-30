@@ -173,6 +173,11 @@
 .pilot-profile dt { color: var(--muted); }
 .pilot-profile dd { margin: 0; font-weight: bold; }
 
+.actions > .profile-trigger, .pilot-welcome {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 360px);
+}
 .actions > .profile-trigger {
   --fill: var(--surface);
   --highlight: var(--hover);
@@ -181,7 +186,7 @@
   min-height: 52px;
   font-size: clamp(12px, 3.5vw, 16px);
   color: var(--text);
-  border-color: var(--edge);
+  border: 2px solid var(--edge);
 }
 .pilot-welcome {
   padding: 10px;
