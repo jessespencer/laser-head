@@ -3,11 +3,22 @@ import { validInitials } from "./world";
 import { accountId, accountsEnabled, api, auth, email, signIn } from "./account";
 import { guestBest, guestGear, guestPilot, profile, syncError, syncProfile } from "./profile";
 import { readPilot, savePilot, type SavedPilot } from "./saved-pilot";
+import { defaultSprite, pilotCanvas } from "./avatar-view";
+import { bindPortraitConsent } from "./portrait-consent";
+
+function avatar() {
+  const image = profile?.pilot && pilotCanvas(profile.pilot.pixels);
+  if (image) return image;
+  const fallback = new Image();
+  fallback.alt = "";
+  void defaultSprite.then(({ image }) => { fallback.src = image.src; });
+  return fallback;
+}
 
 type Flight = { pilot: SavedPilot; preview: string; fly: () => void };
 type Entry = "home" | "progress" | "board";
 
-export function profileButton(host: HTMLElement, entry: Entry = "board") {
+export function profileButton(host: HTMLElement, entry: Entry = "board", upload?: (file: File) => void) {
   if (!accountsEnabled) return;
   const trigger = document.createElement("button");
   trigger.type = "button";
@@ -15,33 +26,61 @@ export function profileButton(host: HTMLElement, entry: Entry = "board") {
   trigger.textContent = accountId ? "My profile" : entry === "progress" ? "Save progress with Google"
     : entry === "home" ? "Sign in with Google" : "Save pilot";
   trigger.setAttribute("aria-haspopup", "dialog");
-  trigger.onclick = () => showProfile(entry);
+  trigger.onclick = () => showProfile(entry, undefined, upload);
   host.append(trigger);
-  if (entry === "home" && accountId && profile) {
-    const welcome = document.createElement("div");
-    welcome.className = "pilot-welcome";
-    welcome.textContent = `Welcome back, ${profile.name}` + (profile.best ? " · Best " + profile.best.toLocaleString() : "");
-    host.prepend(welcome);
-  }
-  if (location.hash === "#profile") {
+  if (entry === "home" && accountId) refreshWelcome();
+  if (entry === "home" && location.hash === "#profile") {
     history.replaceState(null, "", location.pathname + location.search);
-    showProfile();
+    showProfile(entry, undefined, upload);
   }
 }
 
-export function showProfile(entry: Entry = "board", flight?: Flight) {
+function refreshWelcome() {
+  const trigger = document.querySelector(".actions > .profile-trigger");
+  if (trigger && profile) {
+    trigger.classList.add("pilot-welcome");
+    trigger.innerHTML = '<span>Welcome back, <b></b><small></small></span><span aria-hidden="true">›</span>';
+    trigger.querySelector("b")!.textContent = profile.name;
+    trigger.querySelector("small")!.textContent = "My profile" + (profile.best ? " · Best " + profile.best.toLocaleString() : "");
+    trigger.prepend(avatar());
+  }
+}
+
+const wing = `<svg aria-hidden="true" viewBox="0 0 28 22" shape-rendering="crispEdges">
+  <path fill="var(--accent)" d="M0 5h9v2h9v2h7v2h3v10h-7v-2h-6v-2h-4v-3H7v-3H4V9H2V7H0z"/>
+  <path fill="var(--surface)" d="M6 9h5v1h7v1h5v1h-7v-1h-6v-1H6zm6 5h6v1h5v1h-6v-1h-5z"/>
+  <path fill="var(--gold)" d="M0 4h9v2h9v2h7v2h-7V8H9V6H0z"/>
+  <path fill="var(--pilot-pink)" d="M19 0h2v2h2v2h-2v2h-2V4h-2V2h2z"/>
+</svg>`;
+
+export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (file: File) => void, message = "") {
   const dialog = document.createElement("dialog");
   dialog.className = "world pilot-profile";
   dialog.setAttribute("aria-labelledby", "profile-title");
   if (!accountId) dialog.classList.add("pilot-sign-in");
   document.body.append(dialog);
   dialog.onclose = () => dialog.remove();
+  let editing = false;
+  let saving = false;
+  dialog.oncancel = event => {
+    if (saving || editing) event.preventDefault();
+    if (editing && !saving) render();
+  };
   function render(note = "") {
+    editing = false;
+    refreshWelcome();
     dialog.innerHTML = `<h2 id="profile-title">${flight ? "Your pilot is ready" : accountId ? "My profile" : entry === "home" ? "Sign in" : "Save your pilot"}</h2>
       <div class="details"></div><p role="status"></p><div class="world-actions"></div>`;
+    const title = dialog.querySelector("h2")!;
+    title.tabIndex = -1;
+    if (dialog.open) {
+      dialog.scrollTop = 0;
+      title.focus({ preventScroll: true });
+    }
     const details = dialog.querySelector(".details")!;
     const status = dialog.querySelector('[role="status"]')!;
     const actions = dialog.querySelector(".world-actions")!;
+    let group = actions;
     status.textContent = note || syncError;
     function line(text: string) {
       const p = document.createElement("p");
@@ -51,22 +90,33 @@ export function showProfile(entry: Entry = "board", flight?: Flight) {
     function button(label: string, action: () => void | Promise<void>) {
       const b = document.createElement("button");
       b.textContent = label;
-      actions.append(b);
+      group.append(b);
       b.onclick = async () => {
-        for (const el of actions.querySelectorAll("button")) el.disabled = true;
+        const buttons = dialog.querySelectorAll("button");
+        for (const el of buttons) el.disabled = true;
         try { await action(); }
         catch (error) { status.textContent = error instanceof Error ? error.message : "Try again."; }
-        finally { for (const el of actions.querySelectorAll("button")) el.disabled = false; }
+        finally {
+          for (const el of buttons) el.disabled = false;
+          if (dialog.open && document.activeElement === document.body && b.isConnected) b.focus();
+        }
       };
       return b;
     }
     function confirm(text: string, label: string, action: () => Promise<void>) {
+      editing = true;
+      group = actions;
+      dialog.querySelector(".pilot-wings")?.remove();
       details.replaceChildren();
       line(text);
       actions.replaceChildren();
       status.textContent = "";
       button("Cancel", () => render()).focus();
-      button(label, action);
+      button(label, async () => {
+        saving = true;
+        try { await action(); }
+        finally { saving = false; }
+      });
     }
     if (!accountId || flight) {
       if (!flight) {
@@ -148,10 +198,42 @@ export function showProfile(entry: Entry = "board", flight?: Flight) {
       });
       return;
     }
-    line(email);
+    dialog.classList.add("account-profile");
+    title.setAttribute("autofocus", "");
     if (profile) {
+      const banner = document.createElement("div");
+      banner.className = "pilot-wings";
+      banner.innerHTML = wing + wing;
+      const portrait = avatar();
+      const receiveAvatar = (file: File) => {
+        dialog.close();
+        upload?.(file);
+      };
+      const edit = document.createElement("button");
+      if (upload) {
+        edit.className = "icon-button edit-avatar";
+        edit.setAttribute("aria-label", "Edit avatar");
+        edit.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M10 2h2V1h1v1h1v1h1v2h-1v1h-1V5h-1V4h-1V3h-1zM9 4h1v1h1v1h1v1h-1v1h-1v1H9v1H8v1H7v1H6v1H5v1H1v-4h1V9h1V8h1V7h1V6h1V5h1V4z"/>
+        </svg><span role="tooltip">Edit avatar</span>`;
+        edit.prepend(portrait);
+        edit.onpointerenter = edit.onfocus = () => edit.removeAttribute("data-dismissed");
+        edit.onkeydown = event => {
+          if (event.key === "Escape" && !edit.hasAttribute("data-dismissed")) {
+            event.preventDefault();
+            edit.setAttribute("data-dismissed", "");
+          }
+        };
+        bindPortraitConsent(edit, receiveAvatar, true);
+        banner.firstChild!.after(edit);
+      } else {
+        banner.firstChild!.after(portrait);
+      }
+      title.before(banner);
+      title.textContent = profile.name;
+      title.setAttribute("aria-label", "My profile, " + profile.name);
       const best = document.createElement("strong");
-      best.textContent = `${profile.name} · Best ${profile.best.toLocaleString()}`;
+      best.textContent = `Best ${profile.best.toLocaleString()}`;
       const stats = document.createElement("dl");
       for (const [label, value] of [["Games", profile.games], ["Kills", profile.kills], ["Best chain", profile.chain]] as const) {
         const cell = document.createElement("div");
@@ -163,13 +245,80 @@ export function showProfile(entry: Entry = "board", flight?: Flight) {
         stats.append(cell);
       }
       details.append(best, stats);
+      const edits = document.createElement("div");
+      edits.className = "profile-edits";
+      actions.append(edits);
+      group = edits;
+      button("Change initials", () => {
+        banner.querySelector("button")?.replaceWith(portrait);
+        editing = true;
+        title.textContent = "Change initials";
+        title.removeAttribute("aria-label");
+        status.textContent = "";
+        details.innerHTML = '<label>Initials <input name="initials" maxlength="3" autocomplete="off" autocapitalize="characters"></label>';
+        const field = details.querySelector("input")!;
+        field.value = profile!.name;
+        field.oninput = () => {
+          field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+          field.removeAttribute("aria-invalid");
+          status.textContent = "";
+        };
+        line("Your posted World score keeps its initials.");
+        actions.replaceChildren();
+        const save = button("Save initials", async () => {
+          if (!validInitials(field.value)) {
+            status.textContent = "Enter three letters or numbers.";
+            field.setAttribute("aria-invalid", "true");
+            field.focus();
+            return;
+          }
+          if (field.value === profile?.name) return render();
+          status.textContent = "Saving initials…";
+          saving = field.readOnly = true;
+          try {
+            await syncProfile(undefined, false, field.value);
+            render("Initials saved.");
+          } catch {
+            status.textContent = "Couldn’t save initials. Check your connection and try again.";
+            field.focus();
+          } finally {
+            saving = field.readOnly = false;
+          }
+        });
+        save.className = "primary";
+        field.onkeydown = event => { if (event.key === "Enter") save.click(); };
+        button("Cancel", () => render());
+        field.focus();
+        field.select();
+      });
+      if (upload) {
+        const uploadButton = document.createElement("button");
+        uploadButton.textContent = "Upload avatar";
+        bindPortraitConsent(uploadButton, receiveAvatar, true);
+        edits.append(uploadButton);
+      }
     }
-    button("Sync now", async () => { await syncProfile(); location.reload(); });
+    group = actions;
+    if (syncError || !profile) button("Retry sync", async () => {
+      status.textContent = "Syncing progress…";
+      await syncProfile();
+      render("Progress synced.");
+    });
+    const settings = document.createElement("details");
+    settings.innerHTML = "<summary>Account &amp; saves</summary><p></p><div class='save-options'></div>";
+    settings.querySelector("p")!.textContent = email;
+    actions.append(settings);
+    group = settings.querySelector(".save-options")!;
+    const info = document.createElement("p");
+    info.textContent = "Your progress syncs when you sign in and after each run. World scores are posted separately.";
+    group.append(info);
     if ((guestBest?.score ?? 0) > (profile?.best ?? 0) || (guestGear & ~(profile?.gear ?? 0))) button("Import guest progress", () =>
       confirm(`Combine this browser’s guest unlocks and best score (${guestBest?.score.toLocaleString() ?? 0}) with your account? The higher score wins. Your guest save stays here.`,
         "Import", async () => { await syncProfile(undefined, true); location.reload(); }));
     const pilot = readPilot() ?? guestPilot;
-    if (pilot) button("Save face to account", () =>
+    const sameAvatar = pilot && profile?.pilot && pilot.pixels === profile.pilot.pixels &&
+      JSON.stringify(pilot.eyes) === JSON.stringify(profile.pilot.eyes);
+    if (pilot && !sameAvatar) button("Save local avatar to account", () =>
       confirm(`Replace your private account pilot with this browser’s ${readPilot() ? "saved" : "guest"} pixel face and laser positions? Your original photo stays here. Only save a face you have permission to use.`,
         "Save face", async () => {
           await syncProfile(pilot);
@@ -177,34 +326,43 @@ export function showProfile(entry: Entry = "board", flight?: Flight) {
           location.reload();
         }));
     if (profile?.pilot) {
-      button("Use account face", () => confirm("Replace this device’s saved account pilot and laser positions?", "Use face", async () => {
+      if (!sameAvatar) button("Use account avatar", () => confirm("Replace this device’s saved account pilot and laser positions?", "Use face", async () => {
         if (!savePilot(profile!.pilot)) throw new Error("Could not save locally.");
         location.reload();
       }));
-      button("Remove cloud face", () => confirm("Delete the private cloud face and laser positions? Device saves and World portraits stay as they are.", "Remove", async () => {
+      button("Remove account avatar", () => confirm("Delete the private cloud face and laser positions? Device saves and World portraits stay as they are.", "Remove", async () => {
         await syncProfile(null);
-        render("Cloud face removed.");
+        render("Account avatar removed. Your local pilot is unchanged.");
       }));
     }
-    button("Link guest World score", async () => {
-      status.textContent = "Checking World…";
-      const { guest, account, confirmation } = await api("/link", {});
+    settings.addEventListener("toggle", async () => {
+      if (!settings.open) return;
+      let preview;
+      try { preview = await api("/link", {}); }
+      catch { return; } // No guest cookie or no posted entry on this browser.
+      if (!settings.isConnected || !preview.guest || editing) return;
+      const { guest, account, confirmation } = preview;
       const show = (row: { name: string; score: number; portrait: boolean }) =>
         row.name + " · " + row.score.toLocaleString() + (row.portrait ? " with portrait" : "");
-      confirm(`Move ${show(guest)} to this account${account ? " and permanently merge with " + show(account) : ""}? The higher score keeps its initials and portrait. Your account wins ties. Guest recovery codes stop working.`,
-        "Link score", async () => {
-          const result = await api("/link", { confirmMerge: confirmation });
-          if (!result.linked) return render("Entries changed. Check them again.");
-          location.reload();
-        });
-    });
+      const message = account
+        ? `Combine guest ${show(guest)} with your World entry ${show(account)}? Only ${show(account.score >= guest.score ? account : guest)} will remain on World.`
+        : `Move ${show(guest)} from this browser to your account on the World leaderboard?`;
+      const move = button("Review guest World score", () =>
+        confirm(message + " This is permanent. The guest recovery code will stop working. Private progress won’t change.",
+          account ? "Combine scores" : "Move score", async () => {
+            const result = await api("/link", { confirmMerge: confirmation });
+            render(result.linked ? "World score moved to your account." : "Scores changed. Review them again.");
+          }));
+      info.after(move);
+    }, { once: true });
     button("Sign out", async () => {
       const { error } = await auth!.signOut({ scope: "local" });
       if (error) throw error;
       location.reload();
     });
-    button("Back", () => dialog.close());
+    group = actions;
+    button("Back", () => dialog.close()).className = "primary";
   }
-  render();
+  render(message);
   dialog.showModal();
 }

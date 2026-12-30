@@ -164,6 +164,7 @@ button.primary:active {
     transform: translateX(-50%);
   }
 }
+#upload-screen,
 .cabinet,
 #intermission.campaign-map {
   background: linear-gradient(var(--sky), var(--horizon) 69%, var(--afterglow));
@@ -225,6 +226,12 @@ header .tip-jar {
 @keyframes coin-glint {
   0%, 88%, 100% { opacity: 0; }
   94% { opacity: 1; }
+}
+.credits-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 24px;
 }
 #credits a {
   display: inline-flex;
@@ -901,6 +908,37 @@ progress {
   from { transform: translateY(6px); opacity: 0; }
 }
 
+@media (scripting: enabled) {
+  #upload-screen > #game-info { display: none; }
+}
+.loading-owl {
+  place-self: center;
+  display: grid;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--owl-glow) 55%, transparent));
+}
+.loading-owl canvas {
+  grid-area: 1 / 1;
+  width: 96px;
+  height: 72px;
+}
+.loading-owl canvas + canvas { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .loading-owl { animation: owl-bob 480ms ease-in-out infinite alternate; }
+  .loading-owl canvas { animation: owl-flap 480ms steps(1) infinite; }
+  .loading-owl canvas:nth-child(2) { animation-delay: -240ms; }
+  .loading-owl canvas:last-child { animation: owl-blink 2400ms steps(1) infinite; }
+}
+@keyframes owl-bob {
+  to { transform: translateY(-4px); }
+}
+@keyframes owl-flap {
+  0%, 100% { visibility: visible; }
+  50% { visibility: hidden; }
+}
+@keyframes owl-blink {
+  0%, 29%, 100% { visibility: hidden; }
+  25% { visibility: visible; }
+}
 #game-info {
   display: flex;
   align-items: center;

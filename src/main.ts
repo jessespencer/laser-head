@@ -1,5 +1,5 @@
 import { accountId, accountsEnabled } from "./account";
-import { bootProfile, recordStats } from "./profile";
+import { bootProfile, recordStats, syncProfile } from "./profile";
 import { profileButton, showProfile } from "./profile-view";
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent, bindClearPhotos } from "./portrait-consent";
@@ -12,13 +12,15 @@ import { showBoard } from "./board-view";
 import { bindWorldBoard, bindWorldPost, type WorldPilot } from "./world-view";
 import { fetchTop } from "./leaderboard";
 import { drawTitleSky, reducedMotion } from "./flatirons-view";
+import { loadingOwl } from "./aspen-sprites-view";
 import { drawMarquee } from "./marquee-view";
 import { defaultSprite, drawLaserFrame, laserPreview, pilotCanvas, pilotPixels, portrait, spriteImage, spriteSize } from "./avatar-view";
+import { unpackPixels } from "./pilot-pixels";
 import { readPilot, savePilot } from "./saved-pilot";
 import type { EyeOffsets, Pilot } from "./types";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
 
-const gameInfo = document.getElementById("game-info")!;
+const privacyLink = document.querySelector<HTMLAnchorElement>("#game-info a")!;
 const uploadScreen = document.getElementById("upload-screen")!;
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 
@@ -193,12 +195,16 @@ function showUploadScreen() {
         </p>
         <p>Laser Circuit pixel font<br>Sound and music made with Web Audio</p>
         <p>Portraits use MediaPipe Tasks Vision and Selfie Multiclass on your device.</p>
-        <a href="${import.meta.env.BASE_URL}third-party-notices.txt" target="_blank" rel="noopener">
-          Licenses and credits
-        </a>
+        <div class="credits-links">
+          <a href="${import.meta.env.BASE_URL}third-party-notices.txt" target="_blank" rel="noopener">
+            Licenses and credits
+          </a>
+        </div>
         <form method="dialog"><button autofocus>Back</button></form>
       </dialog>
     </section>`;
+
+  uploadScreen.querySelector(".credits-links")!.append(privacyLink);
 
   const sky = drawTitleSky(document.querySelector(".backdrop")!);
   const marquee = drawMarquee(document.querySelector("#logo")!);
@@ -210,7 +216,6 @@ function showUploadScreen() {
 
   // The pixel GIF uses all eight frames of default-preview.gif, including
   // the eye lasers, with the same 44×44 palette treatment as the game.
-  uploadScreen.querySelector(".cabinet")!.append(gameInfo);
   const pilot = document.querySelector<HTMLImageElement>(".pilot")!;
   const still = document.querySelector<HTMLSourceElement>(".scene source")!;
   const swap = document.getElementById("swap");
@@ -280,8 +285,9 @@ function showUploadScreen() {
   const board = document.getElementById("leaderboard")!;
   const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
   scores.onclick = bindWorldBoard(dialog, worldPilot);
-  profileButton(dialog);
-  if (!playtest) profileButton(uploadScreen.querySelector(".actions")!, "home");
+  const uploadAvatar = (file: File) => handleFile(file, true);
+  profileButton(dialog, "board", uploadAvatar);
+  if (!playtest) profileButton(uploadScreen.querySelector(".actions")!, "home", uploadAvatar);
   async function refreshBoard() {
     const entries = await fetchTop();
     if (!entries.length) return;
@@ -363,6 +369,7 @@ function showUploadScreen() {
 
 window.addEventListener("keydown", (e) => {
   if (!e.repeat && uploadScreen.style.display !== "none") syncTitleMusic();
+  if (uploadScreen.querySelector(".portrait-editor[inert]")) return;
   if (e.key === "Escape") {
     uploadScreen.querySelectorAll(".icon-button").forEach((button) => button.setAttribute("data-dismissed", ""));
     uploadScreen.querySelector<HTMLButtonElement>("#back, #photo-cancel")?.click();
@@ -371,7 +378,14 @@ window.addEventListener("keydown", (e) => {
     document.getElementById("play-btn")?.click();
 });
 
-function handleFile(file: File) {
+function returnToProfile(message = "") {
+  showUploadScreen();
+  const trigger = uploadScreen.querySelector<HTMLButtonElement>(".actions .profile-trigger")!;
+  trigger.focus();
+  showProfile("home", undefined, file => handleFile(file, true), message);
+}
+
+function handleFile(file: File, avatar = false) {
   stopTitle();
   uploadScreen.innerHTML = `
     <section class="panel">
@@ -385,6 +399,7 @@ function handleFile(file: File) {
   const reader = new FileReader();
   back.onclick = () => {
     reader.abort();
+    if (avatar) return returnToProfile();
     showUploadScreen();
     document.getElementById("drop-zone")!.focus();
   };
@@ -422,16 +437,16 @@ function handleFile(file: File) {
       const crop = document.createElement("button");
       crop.className = "primary";
       crop.textContent = "Crop original";
-      crop.onclick = () => showAlignScreen(img, true);
+      crop.onclick = () => showAlignScreen(img, true, undefined, avatar);
       const retry = document.createElement("button");
       retry.textContent = "Retry";
-      retry.onclick = () => handleFile(file);
+      retry.onclick = () => handleFile(file, avatar);
       back.before(crop, retry);
       crop.focus();
       return;
     }
     // The user may have cancelled or selected another photo during inference.
-    if (status.isConnected) showAlignScreen(cutout);
+    if (status.isConnected) showAlignScreen(cutout, false, undefined, avatar, img);
   };
   reader.readAsDataURL(file);
 }
@@ -440,7 +455,7 @@ function handleFile(file: File) {
 
 const PREVIEW_SIZE = 300;
 
-function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeOffsets) {
+function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeOffsets, avatar = false, original?: HTMLImageElement) {
   canvas.style.display = "none";
   // Initial scale: fit the smaller dimension to the preview
   const minDim = Math.min(img.width, img.height);
@@ -469,6 +484,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
         <label>Chin line <input id="chin" type="range" min="65" max="100" value="84"></label>
         <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
       </div>
+      ${avatar ? "<p>Replace your private pilot and laser positions. Your original photo stays here.</p>" : ""}
       <label class="remember-pilot">
         <input type="checkbox" id="remember" ${!savedEyes || remembered ? "checked" : ""}>
         Remember this pilot and laser positions in this browser
@@ -476,7 +492,8 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
       ${remembered ? "<p>Leaving this off removes the previously saved pilot.</p>" : ""}
       <p role="alert" id="pilot-error"></p>
       <div class="portrait-actions">
-        <button id="lock-in-btn" class="primary">${savedEyes ? "Save" : "Lock in"}</button>
+        <button id="lock-in-btn" class="primary">${avatar ? "Save avatar" : savedEyes ? "Save" : "Lock in"}</button>
+        ${original ? '<button id="original-crop">Crop original</button>' : ""}
         <button id="reset-crop">Reset</button>
         <button id="back">${savedEyes ? "Cancel" : "Back"}</button>
       </div>
@@ -642,6 +659,8 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
       { chin: chin.valueAsNumber, roundness: roundness.valueAsNumber, manual },
     );
   }
+  const originalCrop = document.getElementById("original-crop");
+  if (original && originalCrop) originalCrop.onclick = () => showAlignScreen(original, true, undefined, avatar);
   document.getElementById("reset-crop")!.onclick = () => {
     eyes = initialEyes();
     selectEye(-1);
@@ -652,12 +671,38 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
     draw();
   };
   document.getElementById("back")!.onclick = () => {
+    if (avatar) return returnToProfile();
     showUploadScreen();
     document.getElementById(savedEyes ? "edit-eyes" : "drop-zone")!.focus();
   };
-  document.getElementById("lock-in-btn")!.onclick = () => {
+  const lock = document.querySelector<HTMLButtonElement>("#lock-in-btn")!;
+  lock.onclick = async () => {
     const remember = uploadScreen.querySelector<HTMLInputElement>("#remember")!.checked;
-    if ((remember || remembered) && !savePilot(remember ? { pixels: pilotPixels(sprite), eyes } : null)) {
+    const pilotData = { pixels: pilotPixels(sprite), eyes };
+    if (!unpackPixels(pilotData.pixels)?.some(Boolean)) {
+      document.getElementById("pilot-error")!.textContent = "No visible pixels. Move your face into the frame or reset the crop.";
+      return;
+    }
+    if (avatar) {
+      const editor = uploadScreen.querySelector<HTMLElement>(".portrait-editor")!;
+      editor.inert = true;
+      lock.disabled = true;
+      lock.textContent = "Saving…";
+      try {
+        await syncProfile(pilotData);
+      } catch {
+        document.getElementById("pilot-error")?.replaceChildren("Couldn’t save your avatar. Try again.");
+        return;
+      } finally {
+        editor.inert = false;
+        lock.disabled = false;
+        lock.textContent = "Save avatar";
+        lock.focus();
+      }
+      if (!lock.isConnected) return;
+    }
+    if ((remember || remembered) && !savePilot(remember ? pilotData : null)) {
+      if (avatar) return returnToProfile("Avatar saved to your account. Browser storage couldn’t be updated.");
       document.getElementById("pilot-error")!.textContent = "Couldn’t update the saved pilot. Check browser storage or try again.";
       return;
     }
@@ -665,11 +710,12 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
     const image = sprite instanceof HTMLImageElement ? sprite : spriteImage(sprite);
     uploaded = { image, eyeOffsets: eyes, preview: laserPreview(sprite, eyes) };
     selectedPilot = uploaded;
+    if (avatar) return returnToProfile("Avatar saved.");
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
     if (accountsEnabled && !playtest && !savedEyes) {
       showProfile("home", {
-        pilot: { pixels: pilotPixels(sprite), eyes }, preview: uploaded.preview,
+        pilot: pilotData, preview: uploaded.preview,
         fly() { unlockAudio(); launchGame(); },
       });
     }
@@ -690,7 +736,10 @@ function launchGame() {
     { onResults: (dialog, run, firstBest) => {
       recordStats(run);
       if (run.score > 0) bindWorldPost(dialog, worldPilot(), run.name, run.score);
-      if (accountId || firstBest) profileButton(dialog.querySelector(".run-board")!, "progress");
+      if (accountId || firstBest) profileButton(dialog.querySelector(".run-board")!, "progress", file => {
+        dialog.querySelector<HTMLButtonElement>("#menu")!.click();
+        handleFile(file, true);
+      });
     } },
   );
 }
@@ -713,6 +762,7 @@ function bootBench(): boolean {
 }
 
 async function boot() {
+  uploadScreen.replaceChildren(loadingOwl());
   const fly = await bootProfile();
   const saved = readPilot();
   if (saved) {

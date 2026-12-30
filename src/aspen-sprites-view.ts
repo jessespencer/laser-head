@@ -26,6 +26,25 @@ function flyingOwl(up: boolean) {
   });
 }
 
+// Keep the loading animation separate from the cached combat sprites.
+export function loadingOwl() {
+  const down = flyingOwl(false);
+  const blink = down.slice();
+  blink[8] = mirror("......#W#WW#");
+  blink[9] = mirror("......#W####");
+  const owl = document.createElement("div");
+  owl.className = "loading-owl";
+  owl.setAttribute("role", "status");
+  owl.setAttribute("aria-label", "Loading Laser Head");
+  owl.style.setProperty("--owl-glow", aura.owl);
+  for (const frame of [down, flyingOwl(true), blink]) {
+    const sprite = pixelSprite(frame, palette);
+    sprite.setAttribute("aria-hidden", "true");
+    owl.append(sprite);
+  }
+  return owl;
+}
+
 const gondola = [
   "........##", ".......#LM", ".......#DM", "....######",
   "..##WWWWWW", ".#RRROORRR", ".#RAAAAAAA", ".#########",

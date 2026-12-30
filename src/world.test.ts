@@ -431,9 +431,12 @@ test("pilot signup can update initials without lowering a returning player's bes
   await account("profile", old);
   const pilot = { pixels, eyes: [{ x: -0.1, y: 0 }, { x: 0.1, y: 0 }] };
   const incoming = { ...old, name: "JWS", initials: "JWS", gear: 2, best: 100 };
-  await account("profile", incoming, 400);
+  await account("profile", { ...incoming, initials: "BAD" }, 400);
   const result = await account("profile", { ...incoming, pilot });
   assert.deepEqual(result, { name: "JWS", pilot, best: 900, gear: 3, games: 2, kills: 55, chain: 4 });
   assert.equal((await account("profile", { ...old, pilot })).name, "JWS");
+  const renamed = await account("profile", { ...old, name: "ACE", initials: "ACE" });
+  assert.deepEqual(renamed, { ...result, name: "ACE" });
+  assert.deepEqual(await account("profile", old), renamed);
   assert.deepEqual((await guest()("board")).top, []);
 });

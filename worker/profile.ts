@@ -23,7 +23,7 @@ export async function syncProfile(db: Env["DB"], owner: string, input: Record<st
   if (!validInitials(name) || !count(best, 99999999) || !count(gear, 511) ||
     typeof device !== "string" || !/^[a-f0-9-]{36}$/.test(device) ||
     !count(games) || !count(kills) || !count(chain)) return reply({}, 400);
-  if (input.initials !== undefined && (!pilot || input.initials !== name)) return reply({}, 400);
+  if (input.initials !== undefined && input.initials !== name) return reply({}, 400);
   let sprite = null;
   if (pilot !== undefined && pilot !== null) {
     const { pixels, eyes } = pilot as { pixels: string; eyes: { x: number; y: number }[] };

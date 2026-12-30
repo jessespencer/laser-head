@@ -173,12 +173,10 @@
 .pilot-profile dt { color: var(--muted); }
 .pilot-profile dd { margin: 0; font-weight: bold; }
 
-.actions > .profile-trigger, .pilot-welcome {
+.actions > .profile-trigger {
   grid-column: 1 / -1;
   justify-self: center;
   width: min(100%, 360px);
-}
-.actions > .profile-trigger {
   --fill: var(--surface);
   --highlight: var(--hover);
   --bevel: var(--edge);
@@ -188,12 +186,31 @@
   color: var(--text);
   border: 2px solid var(--edge);
 }
-.pilot-welcome {
-  padding: 10px;
+.actions > .pilot-welcome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+}
+.actions > .pilot-welcome {
+  width: auto;
+  max-width: 100%;
+  padding: 6px 16px 10px 10px;
+  text-align: left;
+  text-transform: none;
+  font: 700 16px/1.35 system-ui, sans-serif;
+}
+.pilot-welcome :is(img, canvas) {
+  width: 44px;
+  height: 44px;
+}
+.pilot-welcome small {
+  display: block;
   color: var(--accent);
-  background: var(--surface);
-  font: 700 16px/1.4 system-ui, sans-serif;
-  text-align: center;
+}
+.pilot-welcome span:last-child {
+  color: var(--accent);
+  font-size: 26px;
 }
 .ready-pilot {
   display: flex;
@@ -284,4 +301,86 @@
 .pilot-sign-in details p {
   margin: 0 0 10px;
   text-align: left;
+}
+
+.account-profile {
+  width: min(420px, 94vw);
+  padding: clamp(16px, 4vw, 26px);
+  box-shadow: 0 8px var(--shadow);
+}
+.pilot-wings {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.pilot-wings > svg { width: min(24%, 84px); }
+.pilot-wings > svg:last-child { transform: scaleX(-1); }
+.pilot-wings :is(canvas, img) {
+  width: clamp(68px, 12dvh, 100px);
+  aspect-ratio: 1;
+}
+.account-profile h2 {
+  font-size: clamp(18px, 5vw, 24px);
+  color: var(--text);
+}
+.account-profile h2:focus { outline: none; box-shadow: none; }
+.account-profile .details strong { font-variant-numeric: tabular-nums; }
+.account-profile dl { margin: 14px 0 0; }
+.account-profile dt { font-size: 14px; }
+.account-profile dd { font-size: 20px; }
+.account-profile .details input[name=initials] { margin: 6px auto; }
+.account-profile .details label { display: block; margin-top: 14px; }
+.account-profile [role=status] { color: var(--accent); font-weight: 600; }
+.save-options { display: grid; gap: 10px; }
+.account-profile summary { padding: 12px; }
+.account-profile details { font-size: 15px; }
+.account-profile details p { margin: 0 0 8px; }
+.account-profile .save-options { padding-bottom: 16px; }
+.account-profile button.primary { min-height: 52px; font-size: 14px; }
+
+.account-profile .edit-avatar {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.edit-avatar svg {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 30px;
+  height: 30px;
+  background: var(--gold);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px var(--shadow), inset 0 -3px var(--gold-edge);
+}
+.edit-avatar:is(:hover, :focus-visible, .drag) svg {
+  background: var(--aqua);
+  box-shadow: 0 3px var(--shadow), inset 0 -3px var(--aqua-edge);
+  transform: translateY(-2px);
+}
+.edit-avatar:active svg { transform: translateY(1px); }
+.edit-avatar [role="tooltip"] {
+  right: 50%;
+  transform: translateX(50%);
+  font: 700 14px system-ui, sans-serif;
+  text-transform: none;
+}
+
+.profile-edits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.profile-edits button {
+  padding: 10px 4px 14px;
+  text-wrap: balance;
+}
+.profile-edits button:only-child { grid-column: 1 / -1; }
+@media (max-width: 440px) {
+  .profile-edits button { padding-inline: 14%; }
 }
