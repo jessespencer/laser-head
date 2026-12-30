@@ -1,3 +1,6 @@
+import { accountId, accountsEnabled } from "./account";
+import { bootProfile, recordStats } from "./profile";
+import { profileButton, showProfile } from "./profile-view";
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent, bindClearPhotos } from "./portrait-consent";
 import { playtest, startGame } from "./game";
@@ -277,6 +280,8 @@ function showUploadScreen() {
   const board = document.getElementById("leaderboard")!;
   const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
   scores.onclick = bindWorldBoard(dialog, worldPilot);
+  profileButton(dialog);
+  if (!playtest) profileButton(uploadScreen.querySelector(".actions")!, "home");
   async function refreshBoard() {
     const entries = await fetchTop();
     if (!entries.length) return;
@@ -662,6 +667,12 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
     selectedPilot = uploaded;
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
+    if (accountsEnabled && !playtest && !savedEyes) {
+      showProfile("home", {
+        pilot: { pixels: pilotPixels(sprite), eyes }, preview: uploaded.preview,
+        fly() { unlockAudio(); launchGame(); },
+      });
+    }
   };
 }
 
@@ -676,7 +687,11 @@ function launchGame() {
     () => launchGame(), // restart
     () => showUploadScreen(), // back to upload (ESC skips align screen)
     startingLevel,
-    { onResults: (dialog, name, score) => bindWorldPost(dialog, worldPilot(), name, score) },
+    { onResults: (dialog, run, firstBest) => {
+      recordStats(run);
+      if (run.score > 0) bindWorldPost(dialog, worldPilot(), run.name, run.score);
+      if (accountId || firstBest) profileButton(dialog.querySelector(".run-board")!, "progress");
+    } },
   );
 }
 
@@ -698,6 +713,7 @@ function bootBench(): boolean {
 }
 
 async function boot() {
+  const fly = await bootProfile();
   const saved = readPilot();
   if (saved) {
     const sprite = pilotCanvas(saved.pixels)!;
@@ -710,5 +726,6 @@ async function boot() {
     } catch { /* If the browser cannot decode a sprite the default is still playable. */ }
   }
   showUploadScreen();
+  if (fly && uploaded) launchGame();
 }
 if (!bootBench()) void boot();

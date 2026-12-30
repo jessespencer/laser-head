@@ -1,3 +1,4 @@
+import { accountOwner, syncProfile } from "./profile";
 import { type WorldEntry, validInitials, worldNotice } from "../src/world";
 import { unpackPixels } from "../src/pilot-pixels";
 
@@ -8,7 +9,9 @@ interface Statement {
   all<T>(): Promise<{ results: T[] }>;
   run(): Promise<{ meta: { changes: number } }>;
 }
-interface Env {
+export interface Env {
+  SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
   DB: {
     prepare(query: string): Statement;
     batch(statements: Statement[]): Promise<{ meta: { changes: number } }[]>;
@@ -47,7 +50,7 @@ async function handle(request: Request, env: Env) {
   if (allowed) {
     headers.set("Access-Control-Allow-Origin", origin!);
     headers.set("Access-Control-Allow-Credentials", "true");
-    headers.set("Access-Control-Allow-Headers", "Content-Type");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   }
   const reply = (data: unknown, status = 200) => Response.json(data, { status, headers });
@@ -55,12 +58,17 @@ async function handle(request: Request, env: Env) {
 
   const cookie = local ? "laser-dev" : "__Host-laser-pilot";
   const token = request.headers.get("Cookie")?.split(/;\s*/).find(s => s.startsWith(cookie + "="))?.slice(cookie.length + 1);
-  const owner = token && uuid.test(token) ? await digest(token) : null;
+  const guest = token && uuid.test(token) ? await digest(token) : null;
   function setSession(value: string) {
     headers.set("Set-Cookie", cookie + "=" + value + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
       (value ? 31536000 : 0) + (local ? "" : "; Secure"));
   }
 
+  const authorization = request.headers.get("Authorization");
+  if (authorization !== null && !allowed) return reply({}, 403);
+  const account = authorization !== null ? await accountOwner(env, authorization) : null;
+  if (authorization !== null && !account) return reply({}, 401);
+  const owner = account ?? guest;
   const db = env.DB;
   if (pathname === "/board" && request.method === "GET") {
     const fields = "name,score,portrait,default_head AS defaultHead";
@@ -84,15 +92,20 @@ async function handle(request: Request, env: Env) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return reply({}, 400);
 
   if (pathname === "/session") {
+    if (account) return reply({});
     setSession(owner ? token! : crypto.randomUUID());
     return reply({});
   }
   if (!owner) return reply({}, 401);
-  if (pathname === "/restore" && typeof input.code === "string" && uuid.test(input.code)) {
-    const code = await digest(input.code);
+  if (pathname === "/profile") return account ? syncProfile(db, account, input, reply) : reply({}, 401);
+  if (account && (pathname === "/recovery" || pathname === "/restore")) return reply({}, 403);
+  const linking = pathname === "/link";
+  if (linking && (!account || !guest)) return reply({}, 404);
+  if (linking || (pathname === "/restore" && typeof input.code === "string" && uuid.test(input.code))) {
+    const code = linking ? "" : await digest(input.code);
     const fields = "id,owner,name,score,achieved,posted,notice,portrait,consented,default_head AS defaultHead,recovery";
-    const recovered = await db.prepare(`SELECT ${fields} FROM pilots WHERE recovery=?`)
-      .bind(code).first<PilotRow>();
+    const recovered = await db.prepare(`SELECT ${fields} FROM pilots WHERE ${linking ? "owner" : "recovery"}=?`)
+      .bind(linking ? guest : code).first<PilotRow>();
     if (!recovered) return reply({}, 404);
     const current = owner === recovered.owner ? recovered
       : await db.prepare(`SELECT ${fields} FROM pilots WHERE owner=?`).bind(owner).first<PilotRow>();
@@ -107,6 +120,26 @@ async function handle(request: Request, env: Env) {
       AND notice=? AND portrait IS ? AND consented IS ? AND default_head=? AND recovery IS ?`;
     const values = (row: PilotRow) => [row.id, row.owner, row.name, row.score, row.achieved,
       row.posted, row.notice, row.portrait, row.consented, row.defaultHead, row.recovery];
+    if (linking) {
+      const confirmation = await digest(JSON.stringify([owner, values(recovered), current && values(current)]));
+      const show = (row: PilotRow) => ({ name: row.name, score: row.score, portrait: !!row.portrait });
+      if (input.confirmMerge !== confirmation) {
+        return reply({ confirmation, guest: show(recovered), account: current && show(current) });
+      }
+      // One guarded statement transfers the cookie-owned row. REPLACE removes
+      // the account's previous row only if both confirmed snapshots still match.
+      const winner = current && current.score >= recovered.score ? current : recovered;
+      const result = await db.prepare(`UPDATE OR REPLACE pilots SET owner=?, recovery=NULL,
+        name=?,score=?,achieved=?,posted=?,notice=?,portrait=?,consented=?,default_head=?
+        WHERE ${snapshot} AND ${current ? "EXISTS (SELECT 1 FROM pilots WHERE " + snapshot + ")"
+          : "NOT EXISTS (SELECT 1 FROM pilots WHERE owner=?)"}`)
+        .bind(owner, winner.name, winner.score, winner.achieved, winner.posted, winner.notice,
+          winner.portrait, winner.consented, winner.defaultHead, ...values(recovered),
+          ...(current ? values(current) : [owner])).run();
+      if (!result.meta.changes) return reply({}, 409);
+      setSession("");
+      return reply({ linked: true });
+    }
     const conflict = async () => reply({}, await db.prepare("SELECT id FROM pilots WHERE recovery=?")
       .bind(code).first() ? 409 : 404);
     if (!current || current.id === recovered.id) {
@@ -182,7 +215,7 @@ async function handle(request: Request, env: Env) {
   }
   if (pathname === "/delete") {
     await db.prepare("DELETE FROM pilots WHERE owner=?").bind(owner).run();
-    setSession("");
+    if (!account) setSession("");
     return reply({});
   }
   if (pathname === "/recovery") {

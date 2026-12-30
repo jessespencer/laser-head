@@ -48,9 +48,10 @@ function setup(t) {
   };
   function guest() {
     let cookie = "";
-    return async (path, input?, status = 200, source = origin) => {
+    return async (path, input?, status = 200, source = origin, bearer = "") => {
       const body = JSON.stringify(input);
       const headers = new Headers({ origin: source, cookie });
+      if (bearer) headers.set("Authorization", "Bearer " + bearer);
       if (body) {
         headers.set("Content-Type", "application/json");
         headers.set("Content-Length", String(Buffer.byteLength(body)));
@@ -345,4 +346,94 @@ test("an off-board guest sees their own best below the public ten, with stable e
   assert.equal(board.own.score, 1200);
   assert.equal(board.own.defaultHead, true);
   assert.equal((await guest()("board")).own, null);
+});
+
+function accounts(t) {
+  const { guest, db, env } = setup(t);
+  env.SUPABASE_URL = "https://project.supabase.co";
+  env.SUPABASE_PUBLISHABLE_KEY = "publishable";
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, env.SUPABASE_URL + "/auth/v1/user");
+    assert.equal(init.headers.apikey, "publishable");
+    const id = init.headers.authorization.split(" ")[1];
+    if (id === "invalid") return new Response(null, { status: 401 });
+    return Response.json({ id, app_metadata: { providers: ["google"] } });
+  });
+  const signed = (id, request = guest()) => (path, input?, status = 200) => request(path, input, status, origin, id);
+  return { guest, db, signed };
+}
+
+test("verified accounts combine devices without double counting retries or leaking private pilots", async t => {
+  const { guest, signed } = accounts(t);
+  const a = signed("a"), b = signed("a"), other = signed("other");
+  const pilot = { pixels, eyes: [{ x: -0.1, y: 0 }, { x: 0.1, y: 0 }] };
+  const body = { device: crypto.randomUUID(), name: "JWS", best: 900, games: 2, kills: 55, chain: 4, gear: 1 };
+  await guest()("profile", body, 401);
+  await a("profile", { ...body, pilot: { ...pilot, eyes: [] } }, 400);
+  await a("profile", { ...body, gear: 512 }, 400);
+  await a("profile", { ...body, pilot });
+  await a("profile", body);
+  const lower = { ...body, device: crypto.randomUUID(), name: "NEW", best: 30, gear: 2, chain: 7 };
+  assert.deepEqual(await b("profile", lower),
+    { name: "JWS", best: 900, games: 4, kills: 110, chain: 7, gear: 3, pilot });
+  assert.equal((await other("profile", lower)).pilot, null);
+  assert.equal((await b("profile", { ...lower, pilot: null })).pilot, null);
+  assert.deepEqual((await guest()("board")).top, []);
+});
+
+test("account World ownership spans devices and invalid credentials never fall back to the guest cookie", async t => {
+  const { signed, guest } = accounts(t);
+  const browser = guest();
+  await browser("session", {});
+  await browser("score", post);
+  await signed("invalid", browser)("delete", {}, 401);
+  const a = signed("a", browser);
+  const otherDevice = signed("a");
+  await a("score", { ...post, score: 200 });
+  const prompt = await a("link", {});
+  assert.equal(prompt.guest.score, 1200);
+  assert.equal(prompt.account.score, 200);
+  await otherDevice("score", { ...post, score: 900 });
+  const retry = await a("link", { confirmMerge: prompt.confirmation });
+  assert.notEqual(retry.confirmation, prompt.confirmation);
+  assert.equal((await browser("board")).top.length, 2);
+  assert.deepEqual(await a("link", { confirmMerge: retry.confirmation }), { linked: true });
+  await otherDevice("score", { ...post, score: 10 });
+  const board = await otherDevice("board");
+  assert.equal(board.top.length, 1);
+  assert.equal(board.top[0].score, 1200);
+  assert.equal(board.top[0].mine, true);
+  assert.equal((await browser("board")).top[0].mine, false);
+  await a("recovery", {}, 403);
+  await a("restore", { code: crypto.randomUUID() }, 403);
+});
+
+test("claiming a lone guest entry requires confirmation and invalidates old recovery codes", async t => {
+  const { guest, signed } = accounts(t);
+  const browser = guest();
+  await browser("session", {});
+  await browser("score", post);
+  const code = await browser("recovery", {});
+  const a = signed("a", browser);
+  const prompt = await a("link", {});
+  assert.equal(prompt.account, null);
+  assert.equal((await browser("board")).top[0].mine, true);
+  await a("link", { confirmMerge: prompt.confirmation });
+  await browser("session", {});
+  await browser("restore", code, 404);
+  assert.equal((await signed("a")("board")).top[0].mine, true);
+});
+
+test("pilot signup can update initials without lowering a returning player's best or posting to World", async t => {
+  const { signed, guest } = accounts(t);
+  const account = signed("pilot");
+  const old = { device: crypto.randomUUID(), name: "OLD", best: 900, games: 2, kills: 55, chain: 4, gear: 1 };
+  await account("profile", old);
+  const pilot = { pixels, eyes: [{ x: -0.1, y: 0 }, { x: 0.1, y: 0 }] };
+  const incoming = { ...old, name: "JWS", initials: "JWS", gear: 2, best: 100 };
+  await account("profile", incoming, 400);
+  const result = await account("profile", { ...incoming, pilot });
+  assert.deepEqual(result, { name: "JWS", pilot, best: 900, gear: 3, games: 2, kills: 55, chain: 4 });
+  assert.equal((await account("profile", { ...old, pilot })).name, "JWS");
+  assert.deepEqual((await guest()("board")).top, []);
 });

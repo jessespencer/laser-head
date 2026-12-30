@@ -1,0 +1,88 @@
+import { accountId, api, initAuth } from "./account";
+import { collection, mergeCollection, resetCollection } from "./campaign";
+import { getPersonalBest, getPlayerName, getPlayerToken, setPlayerName, submitRun, type RunSummary } from "./leaderboard";
+import { profileKey, selectAccount } from "./profile-storage";
+import { readPilot, savePilot, type SavedPilot } from "./saved-pilot";
+
+interface Stats { games: number; kills: number; chain: number }
+interface Profile extends Stats { name: string; best: number; gear: number; pilot: SavedPilot | null }
+export let profile: Profile | undefined;
+export let syncError = "";
+export let guestBest: RunSummary | null = null;
+export let guestPilot: SavedPilot | null = null;
+export let guestGear = 0;
+
+function counters(): Stats & { device: string } {
+  const key = profileKey("laserhead.stats");
+  const raw = localStorage.getItem(key);
+  if (raw) return JSON.parse(raw);
+  const stats = { device: crypto.randomUUID(), games: 0, kills: 0, chain: 0 };
+  localStorage.setItem(key, JSON.stringify(stats));
+  return stats;
+}
+
+async function sync(pilot?: SavedPilot | null, importing = false, initials?: string) {
+  const best = await getPersonalBest();
+  const high = importing && guestBest && guestBest.score > (best?.score ?? 0) ? guestBest : best;
+  const name = initials ?? ((high?.name ?? getPlayerName()).replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
+  const result: Profile = await api("/profile", {
+    ...counters(), name, best: high?.score ?? 0, gear: collection() | (importing ? guestGear : 0),
+    pilot, initials,
+  });
+  mergeCollection(result.gear);
+  const current = await getPersonalBest();
+  if (result.best > (current?.score ?? 0)) {
+    await submitRun({ name: result.name, score: result.best, playerToken: getPlayerToken(), ts: Date.now(),
+      avatarThumb: "", kills: 0, maxCombo: 0, framesSurvived: 0, difficulty: 0 });
+  }
+  setPlayerName(result.name);
+  profile = result;
+  syncError = "";
+}
+
+// Serialize writes so a delayed progress response cannot undo a pilot change.
+let pending = Promise.resolve();
+export function syncProfile(pilot?: SavedPilot | null, importing = false, initials?: string) {
+  if (!accountId) return Promise.resolve();
+  const task = pending.then(() => sync(pilot, importing, initials));
+  pending = task.catch(() => { syncError = "Sync failed. Your local progress will retry next time."; });
+  return task;
+}
+
+export async function bootProfile() {
+  try {
+    const intent = await initAuth();
+    if (!accountId) return;
+    guestBest = await getPersonalBest();
+    guestPilot = readPilot();
+    guestGear = collection();
+    selectAccount(accountId);
+    resetCollection();
+    const flight = intent?.kind === "pilot" ? intent : undefined;
+    await syncProfile(flight?.pilot, !!flight || intent?.kind === "progress", flight?.name);
+    if (flight && !savePilot(flight.pilot)) {
+      syncError = "Pilot saved online. Could not save on this device.";
+      return;
+    }
+    // Only restore automatically on a fresh device. Respect a local Clear photo.
+    const initialized = profileKey("laserhead.pilotInitialized");
+    if (profile?.pilot && !localStorage.getItem(initialized) && !readPilot()) savePilot(profile.pilot);
+    localStorage.setItem(initialized, "1");
+    if (intent) history.replaceState(null, "", location.pathname);
+    return !!flight;
+  } catch {
+    syncError = accountId ? "Couldn’t sync. Playing with this device’s save." : "Sign-in didn’t finish. Try again or play as a guest.";
+  }
+}
+
+export function recordStats(run: RunSummary) {
+  if (!accountId) return;
+  try {
+    const stats = counters();
+    stats.games++;
+    stats.kills += run.kills;
+    stats.chain = Math.max(stats.chain, run.maxCombo);
+    localStorage.setItem(profileKey("laserhead.stats"), JSON.stringify(stats));
+    void syncProfile().catch(() => {});
+  } catch { syncError = "Could not save stats. Check browser storage."; }
+}

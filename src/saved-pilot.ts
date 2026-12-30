@@ -1,3 +1,4 @@
+import { profileKey } from "./profile-storage";
 import type { EyeOffsets } from "./types";
 import { unpackPixels } from "./pilot-pixels";
 
@@ -9,7 +10,7 @@ export interface SavedPilot {
 
 export function readPilot(): SavedPilot | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+    const saved = JSON.parse(localStorage.getItem(profileKey(key)) ?? "null");
     const eyes = saved?.eyes;
     if (!Array.isArray(eyes) || eyes.length !== 2 || !eyes.every(eye =>
       [eye.x, eye.y].every(n => Number.isFinite(n) && Math.abs(n) <= 0.5))) return null;
@@ -21,8 +22,8 @@ export function readPilot(): SavedPilot | null {
 
 export function savePilot(pilot: SavedPilot | null) {
   try {
-    if (pilot) localStorage.setItem(key, JSON.stringify(pilot));
-    else localStorage.removeItem(key);
+    if (pilot) localStorage.setItem(profileKey(key), JSON.stringify(pilot));
+    else localStorage.removeItem(profileKey(key));
     return true;
   } catch {
     return false;

@@ -3,8 +3,8 @@
 ## Local and World
 
 Every normal run still uses `src/leaderboard.ts` to store up to 50 local scores
-and thumbnails, including skipped initials. Never post these records or migrate
-old scores. Remembering a playable pilot separately saves only the finished
+and thumbnails, including skipped initials. Rank only the best per profile.
+Never publish a local score without an explicit World post. Remembering a playable pilot separately saves only the finished
 sprite and two eye positions in browser storage. Forgetting a pilot, clearing
 score thumbnails and removing a public portrait are separate actions.
 
@@ -57,6 +57,17 @@ It does not verify gameplay or guarantee one entry per human.
   removes the row and invalidates its recovery code. Active entries remain
   until deleted. Free D1 Time Travel can retain backups for seven days.
   Check for withdrawn entries before serving any restored database.
+
+## Account setup
+
+1. In [Laser Head Auth](https://supabase.com/dashboard/project/hyqoakyooneyklwvkipa/auth/url-configuration), set the site URL to `https://jessespencer.dev/laser-head/`. Allow that exact callback and the local Vite URL including its port and trailing slash.
+2. Follow [Supabase’s Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google). Register the web client redirect `https://hyqoakyooneyklwvkipa.supabase.co/auth/v1/callback` with Google. Save the Google client ID and secret only in Supabase’s Google provider settings and enable it.
+3. Use the project URL without a trailing slash and its publishable key for `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Configure both as Worker bindings (Wrangler secrets persist across deployments) and GitHub Pages environment variables for Actions. The workflow supplies the Vite prefix. Never put a service role key or OAuth secret in Vite. See the README for local settings.
+4. Apply the additive schema and deploy the Worker before enabling the Pages variables. Verify Google login, sign-out, guest import and two-device sync with a test account.
+
+The SDK uses PKCE. The Worker validates bearer tokens with the configured Supabase Auth user endpoint and derives ownership from the returned user ID. Account requests never fall back to guest cookies. Only a confirmed link can move a guest row to an account. Recovery codes are guest-only. Keep the Supabase project identity stable across deployments.
+
+D1 stores private best scores, initials, unlock masks and optional pixel pilots with eye coordinates in `profiles`. The `profile_stats` table holds monotonic counters by account and random device ID so retries do not inflate totals. Stats start at sign-in. These tables are separate from public `pilots`. Private sync never publishes to World. Deleting a World entry does not erase a private profile. Supabase handles email and sign-in sessions. No game tables are required in Supabase.
 
 ## Deployment
 

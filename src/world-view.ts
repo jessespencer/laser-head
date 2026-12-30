@@ -1,37 +1,9 @@
+import { api, accountId } from "./account";
 import { boardPortrait } from "./board-view";
 import { defaultSprite, pilotCanvas, pilotPixels, spriteSize } from "./avatar-view";
 import type { Pilot } from "./types";
 import { validInitials, worldNotice, type WorldBoard, type WorldEntry } from "./world";
 import "./world.css";
-
-const origin = import.meta.env.DEV ? "/laser-head/api" : "https://laser-scores.jessespencer.dev";
-
-async function api(path: string, body?: object) {
-  const response = await fetch(origin + path, {
-    credentials: "include",
-    cache: "no-store",
-    signal: AbortSignal.timeout(9500),
-    ...(body && {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-  });
-  if (!response.ok) {
-    if (response.status === 429) throw new Error("Too many attempts. Try again in a minute.");
-    if (response.status === 401) throw new Error("Enable cookies to manage your World entry.");
-    if (path === "/restore" && response.status === 404) throw new Error("That recovery code is invalid or has already been used.");
-    if (path === "/restore" && response.status === 409) {
-      // A merge needs explicit confirmation of the exact entries; hand that
-      // prompt back to the caller instead of treating it as a failure.
-      const data = await response.json().catch(() => null);
-      if (data?.error === "merge_required") return data;
-      throw new Error("Your entry changed just now. Try restoring again.");
-    }
-    throw new Error("World is unavailable. You can still play locally.");
-  }
-  return response.json();
-}
 
 function button(text: string, action: () => void) {
   const element = document.createElement("button");
@@ -76,8 +48,8 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
         I’m at least 13 and old enough to consent where I live.</label>
       <details><summary>Privacy &amp; removal</summary>
         <p>In Leaderboard → World, remove your portrait and keep your score, or delete your whole entry.</p>
-        <p>Cloudflare stores your initials, best score, sharing choices and any shared portrait until deletion. Recovery backups may last seven days.</p>
-        <p>A cookie lets anyone using this browser manage your entry. Get a recovery code in World before clearing cookies.</p>
+        <p>Laser Head stores your initials, best score, sharing choices and any shared portrait until deletion. Recovery backups may last seven days.</p>
+        <p>${accountId ? "Sign in with this account to manage your entry on another device." : "A cookie lets anyone using this browser manage your entry. Get a recovery code in World before clearing cookies."}</p>
       </details>
       <div class="world-actions"><button type="submit" class="primary">${current ? "Save changes" : "Post to World"}</button></div>
       <p role="status"></p>
@@ -131,7 +103,7 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
     controls.forEach(control => control.setAttribute("disabled", ""));
     message(form, "Posting score…");
     try {
-      await api("/session", {});
+      if (!accountId) await api("/session", {});
       if (!form.isConnected) return;
       const saved = await api("/score", post);
       const note = useDefault ? "Score posted with the default pilot."
@@ -307,8 +279,8 @@ async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
           if (list.isConnected) message(host, failure(error));
         }
       });
-      actions.append(recovery, restoreEntry());
-    } else {
+      if (!accountId) actions.append(recovery, restoreEntry());
+    } else if (!accountId) {
       actions.append(restoreEntry());
     }
   } catch (error) {

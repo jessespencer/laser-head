@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
@@ -9,6 +10,12 @@ const license = readFileSync(new URL("public/apache-2.0.txt", root), "utf8");
 export function notices() {
   const packages = Object.keys(manifest.dependencies).map((name) => {
     const metadata = JSON.parse(readFileSync(new URL(`node_modules/${name}/package.json`, root), "utf8"));
+    if (name === "@supabase/auth-js" && metadata.license === "MIT") {
+      const dir = new URL(`node_modules/${name}/`, root);
+      const require = createRequire(new URL("package.json", dir));
+      return [`${name} ${metadata.version} · MIT`, readFileSync(new URL("LICENSE", dir), "utf8"),
+        "tslib", readFileSync(require.resolve("tslib/LICENSE.txt"), "utf8")].join("\n");
+    }
     if (name !== "@mediapipe/tasks-vision" || metadata.license !== "Apache-2.0") {
       throw new Error(`Review the third-party notices for ${name}`);
     }

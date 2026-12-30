@@ -1,3 +1,4 @@
+import { profileKey } from "./profile-storage";
 // This record stays local, including when the player skips entering initials.
 // World posts use a separate, explicitly approved set of fields.
 export interface RunSummary {
@@ -61,14 +62,9 @@ export function getPlayerToken(): string {
   return token;
 }
 
-// How many runs we retain locally. Bounds localStorage; well above the top-N
-// we ever display. (Per-player dedup is deliberately NOT done here — a local
-// board is arcade-style, every run competes for a slot, repeats allowed. The
-// World keeps one best per guest.)
+// Retain run history separately from the one-row-per-profile standings.
 const MAX_STORED = 50;
 
-// Persist a finished run, then return the resulting top board. Every run is a
-// distinct entry; we keep the highest MAX_STORED by score.
 export async function submitRun(summary: RunSummary): Promise<LeaderboardEntry[]> {
   const board = readBoard();
   board.push(summary);
@@ -92,23 +88,24 @@ export function hasScorePortraits(): boolean {
 // player never gets a false confirmation that the photos have been removed.
 export function clearScorePortraits(): boolean {
   try {
-    const raw = localStorage.getItem(BOARD_KEY);
+    const raw = localStorage.getItem(profileKey(BOARD_KEY));
     if (!raw) return true;
     const runs: RunSummary[] = JSON.parse(raw);
     for (const run of runs) run.avatarThumb = "";
-    localStorage.setItem(BOARD_KEY, JSON.stringify(runs));
+    localStorage.setItem(profileKey(BOARD_KEY), JSON.stringify(runs));
     return true;
   } catch {
     return false;
   }
 }
 
-// Would this score earn a spot on the visible board? True if the board isn't
-// full yet, or the score beats the current lowest shown entry. Zero never
-// places. This is the "enter your initials" gate.
+// Ask for initials only when this run improves the player's visible standing or score.
 export async function qualifies(score: number): Promise<boolean> {
   if (score <= 0) return false;
   const ranked = rank(readBoard());
+  const token = getPlayerToken();
+  const best = ranked.find(entry => entry.playerToken === token);
+  if (best && score <= best.score) return false;
   if (ranked.length < LEADERBOARD_SIZE) return true;
   return score > ranked[LEADERBOARD_SIZE - 1].score;
 }
@@ -145,8 +142,15 @@ export function makeThumbnail(img: HTMLImageElement, size = 64): string {
 // ── internals ────────────────────────────────────────────────────────
 
 function rank(board: RunSummary[]): LeaderboardEntry[] {
+  // Filter after sorting so existing histories work without a storage migration.
+  const seen = new Set<string>();
   return [...board]
-    .sort((a, b) => b.score - a.score || a.ts - b.ts) // ties: earlier run wins
+    .sort((a, b) => b.score - a.score || a.ts - b.ts)
+    .filter(run => {
+      if (seen.has(run.playerToken)) return false;
+      seen.add(run.playerToken);
+      return true;
+    })
     .map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
@@ -181,7 +185,7 @@ function generateUUID(): string {
 // no-op / null rather than crashing the game.
 function safeGet(key: string): string | null {
   try {
-    return localStorage.getItem(key);
+    return localStorage.getItem(profileKey(key));
   } catch {
     return null;
   }
@@ -189,7 +193,7 @@ function safeGet(key: string): string | null {
 
 function safeSet(key: string, value: string): void {
   try {
-    localStorage.setItem(key, value);
+    localStorage.setItem(profileKey(key), value);
   } catch {
     /* Local scores are best-effort when browser storage is unavailable. */
   }

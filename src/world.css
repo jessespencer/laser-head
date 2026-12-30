@@ -143,3 +143,145 @@
   .world .rank b, .world-preview b { font-size: 14px; }
   .world-preview { padding: 8px 4px; gap: 6px; }
 }
+
+.pilot-profile {
+  max-height: 92dvh;
+  overflow: auto;
+}
+.pilot-profile .world-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+.pilot-profile button, .profile-trigger {
+  min-height: 44px;
+}
+.pilot-profile .world-check {
+  text-align: left;
+  cursor: pointer;
+}
+.pilot-profile strong {
+  color: var(--accent);
+  font-size: 1.2em;
+}
+.pilot-profile dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding-block: 10px;
+  border-block: 1px solid var(--edge);
+  font-variant-numeric: tabular-nums;
+}
+.pilot-profile dt { color: var(--muted); }
+.pilot-profile dd { margin: 0; font-weight: bold; }
+
+.actions > .profile-trigger, .pilot-welcome {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 360px);
+}
+.actions > .profile-trigger {
+  --fill: var(--surface);
+  --highlight: var(--hover);
+  --bevel: var(--edge);
+  --relief: inset 0 -4px var(--edge);
+  min-height: 52px;
+  font-size: clamp(12px, 3.5vw, 16px);
+  color: var(--text);
+  border: 2px solid var(--edge);
+}
+.pilot-welcome {
+  padding: 10px;
+  color: var(--accent);
+  background: var(--surface);
+  font: 700 16px/1.4 system-ui, sans-serif;
+  text-align: center;
+}
+.ready-pilot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 14px;
+  background: var(--hover);
+}
+.ready-pilot > div {
+  width: clamp(84px, 14dvh, 128px);
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.ready-pilot img {
+  display: block;
+  image-rendering: pixelated;
+}
+.ready-pilot label { font-weight: bold; }
+.ready-pilot input { margin-top: 4px; }
+#intermission .run-board .profile-trigger {
+  width: 100%;
+  font-size: clamp(10px, 3vw, 14px);
+  white-space: normal;
+}
+
+.pilot-sign-in {
+  width: min(420px, 94vw);
+  padding: clamp(16px, 5vw, 28px);
+  padding-bottom: 10px;
+  box-shadow: 0 8px var(--shadow);
+}
+.pilot-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: -10px auto 8px;
+}
+.pilot-banner img {
+  display: block;
+  width: clamp(64px, 11dvh, 96px);
+  aspect-ratio: 1;
+}
+.pilot-banner::before, .pilot-banner::after {
+  content: "";
+  width: 60px;
+  height: 24px;
+  --stripe: linear-gradient(var(--accent), var(--accent));
+  background:
+    var(--stripe) right top / 100% 4px no-repeat,
+    var(--stripe) right center / 80% 4px no-repeat,
+    var(--stripe) right bottom / 60% 4px no-repeat;
+}
+.pilot-banner::after { transform: scaleX(-1); }
+.pilot-sign-in h2 { font-size: clamp(18px, 5vw, 22px); }
+.pilot-sign-in .details p {
+  margin: 10px auto;
+  text-wrap: balance;
+}
+.pilot-sign-in .world-check {
+  font-size: 15px;
+  margin-top: 16px;
+  padding: 12px;
+  background: var(--hover);
+  border: 2px solid transparent;
+}
+.pilot-sign-in .world-check:is(:hover, :focus-within, :has(:checked)) {
+  border-color: var(--accent);
+}
+.pilot-sign-in .world-actions { gap: 14px; }
+.pilot-sign-in button { min-height: 48px; }
+.pilot-sign-in button.primary {
+  min-height: 56px;
+  padding-bottom: 14px;
+  font-size: clamp(12px, 3.5vw, 15px);
+}
+.pilot-sign-in details {
+  margin-top: 16px;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  font-size: 14px;
+}
+.pilot-sign-in summary { padding: 12px; }
+.pilot-sign-in summary::marker { content: ""; }
+.pilot-sign-in summary::after { content: " +"; }
+.pilot-sign-in details[open] summary::after { content: " −"; }
+.pilot-sign-in details p {
+  margin: 0 0 10px;
+  text-align: left;
+}
