@@ -1,6 +1,6 @@
 import { accountId, api, initAuth } from "./account";
 import { collection, mergeCollection, resetCollection } from "./campaign";
-import { getPersonalBest, getPlayerName, getPlayerToken, setPlayerName, submitRun, type RunSummary } from "./leaderboard";
+import { guestHistory, type GuestStats, getPersonalBest, getPlayerName, getPlayerToken, setPlayerName, submitRun, type RunSummary } from "./leaderboard";
 import { profileKey, selectAccount } from "./profile-storage";
 import { readPilot, savePilot, type SavedPilot } from "./saved-pilot";
 
@@ -11,6 +11,12 @@ export let syncError = "";
 export let guestBest: RunSummary | null = null;
 export let guestPilot: SavedPilot | null = null;
 export let guestGear = 0;
+let guestStats: GuestStats | undefined;
+export let pendingGuestGames = 0;
+
+function importedKey(device: string) {
+  return profileKey("laserhead.importedGames." + device);
+}
 
 function counters(): Stats & { device: string } {
   const key = profileKey("laserhead.stats");
@@ -25,10 +31,18 @@ async function sync(pilot?: SavedPilot | null, importing = false, initials?: str
   const best = await getPersonalBest();
   const high = importing && guestBest && guestBest.score > (best?.score ?? 0) ? guestBest : best;
   const name = initials ?? ((high?.name ?? getPlayerName()).replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
-  const result: Profile = await api("/profile", {
+  const guest = importing && guestStats?.games ? guestStats : undefined;
+  const result: Profile & { guestImported?: boolean } = await api("/profile", {
     ...counters(), name, best: high?.score ?? 0, gear: collection() | (importing ? guestGear : 0),
     pilot, initials,
+    guestStats: guest && { device: guest.device, games: guest.games, kills: guest.kills, chain: guest.chain },
   });
+  if (guest && result.guestImported) {
+    pendingGuestGames = 0;
+    // This receipt only controls the prompt. D1 handles deduplication even
+    // if the browser loses the receipt or the response never arrives.
+    try { localStorage.setItem(importedKey(guest.device), String(guest.games)); } catch { /* best effort */ }
+  }
   mergeCollection(result.gear);
   const current = await getPersonalBest();
   if (result.best > (current?.score ?? 0)) {
@@ -53,10 +67,12 @@ export async function bootProfile() {
   try {
     const intent = await initAuth();
     if (!accountId) return;
+    guestStats = guestHistory();
     guestBest = await getPersonalBest();
     guestPilot = readPilot();
     guestGear = collection();
     selectAccount(accountId);
+    pendingGuestGames = Math.max(0, guestStats.games - Number(localStorage.getItem(importedKey(guestStats.device)) ?? 0));
     resetCollection();
     const flight = intent?.kind === "pilot" ? intent : undefined;
     await syncProfile(flight?.pilot, !!flight || intent?.kind === "progress", flight?.name);

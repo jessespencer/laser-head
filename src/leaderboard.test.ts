@@ -157,3 +157,33 @@ test('guest and two account saves remain separate on the same browser', async t 
   selectAccount('');
   assert.equal((await getPersonalBest())?.score, 450);
 });
+
+test('guest recovery ignores repeated rows, other pilots, invalid stats and synced best placeholders', async t => {
+  const { guestHistory } = await import('./leaderboard.ts');
+  const { selectAccount } = await import('./profile-storage.ts');
+  t.after(() => selectAccount(''));
+  const playerToken = getPlayerToken();
+  const first = run(400, { playerToken, kills: 5, maxCombo: 3, framesSurvived: 80 });
+  const next = run(600, { playerToken, kills: 4, maxCombo: 2, framesSurvived: 100 });
+  stored.set('laserhead.board.v1', JSON.stringify([next, first, { ...first, name: 'OLD' },
+    run(500, { playerToken }), run(20, { framesSurvived: 50, kills: 6 }),
+    run(30, { playerToken, framesSurvived: 99, kills: -3 })]));
+  assert.deepEqual(guestHistory(), { device: playerToken, games: 2, kills: 9, chain: 3, lastRun: next.ts });
+  selectAccount('account');
+  await submitRun(run(400, { playerToken: getPlayerToken(), kills: 5, maxCombo: 3, framesSurvived: 80 }));
+  assert.equal(guestHistory().games, 0);
+  selectAccount('');
+  assert.equal(guestHistory().games, 2);
+});
+
+test('guest totals retain legacy games and new runs outside the top 50, including on retry', async () => {
+  const { guestHistory } = await import('./leaderboard.ts');
+  const playerToken = getPlayerToken();
+  const legacy = Array.from({ length: 50 }, () => run(100, { playerToken, framesSurvived: 10, kills: 2, maxCombo: 1 }));
+  stored.set('laserhead.board.v1', JSON.stringify(legacy));
+  const low = run(10, { playerToken, framesSurvived: 5, kills: 3, maxCombo: 3 });
+  await submitRun(low);
+  await submitRun(low);
+  assert.deepEqual(guestHistory(), { device: playerToken, games: 51, kills: 103, chain: 3, lastRun: low.ts });
+  assert.equal(JSON.parse(stored.get('laserhead.board.v1')!).length, 50);
+});

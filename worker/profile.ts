@@ -24,6 +24,9 @@ export async function syncProfile(db: Env["DB"], owner: string, input: Record<st
     typeof device !== "string" || !/^[a-f0-9-]{36}$/.test(device) ||
     !count(games) || !count(kills) || !count(chain)) return reply({}, 400);
   if (input.initials !== undefined && input.initials !== name) return reply({}, 400);
+  const guest = input.guestStats as Record<string, unknown> | undefined;
+  if (guest !== undefined && (!guest || typeof guest.device !== "string" || !/^[a-f0-9-]{36}$/.test(guest.device) ||
+    !count(guest.games) || !count(guest.kills) || !count(guest.chain))) return reply({}, 400);
   let sprite = null;
   if (pilot !== undefined && pilot !== null) {
     const { pixels, eyes } = pilot as { pixels: string; eyes: { x: number; y: number }[] };
@@ -31,18 +34,23 @@ export async function syncProfile(db: Env["DB"], owner: string, input: Record<st
       !eyes.every(e => e && [e.x, e.y].every(n => Number.isFinite(n) && Math.abs(n) <= 0.5))) return reply({}, 400);
     sprite = JSON.stringify({ pixels, eyes: eyes.map(({ x, y }) => ({ x, y })) });
   }
+  // Separate cumulative guest and signed-in counters, even on the same
+  // browser. A repeated or stale import can never add a second copy.
+  const stats = (id: string, games: unknown, kills: unknown, chain: unknown) =>
+    db.prepare(`INSERT INTO profile_stats VALUES(?,?,?,?,?) ON CONFLICT(owner,device) DO UPDATE SET
+      games=max(games,excluded.games),kills=max(kills,excluded.kills),chain=max(chain,excluded.chain)`)
+      .bind(owner, id, Number(games), Number(kills), Number(chain));
   await db.batch([
     db.prepare(`INSERT INTO profiles(owner,name,best,gear,pilot) VALUES(?,?,?,?,?)
       ON CONFLICT(owner) DO UPDATE SET gear=gear | excluded.gear,
         name=CASE WHEN ? OR excluded.best>best THEN excluded.name ELSE name END,
         best=max(best,excluded.best), pilot=CASE WHEN ? THEN excluded.pilot ELSE pilot END`)
       .bind(owner, name, Number(best), Number(gear), sprite, Number(input.initials !== undefined), Number(pilot !== undefined)),
-    db.prepare(`INSERT INTO profile_stats VALUES(?,?,?,?,?) ON CONFLICT(owner,device) DO UPDATE SET
-      games=max(games,excluded.games),kills=max(kills,excluded.kills),chain=max(chain,excluded.chain)`)
-      .bind(owner, device, Number(games), Number(kills), Number(chain)),
+    stats(device, games, kills, chain),
+    ...(guest ? [stats("guest:" + guest.device, guest.games, guest.kills, guest.chain)] : []),
   ]);
   const row = await db.prepare(`SELECT name,best,gear,pilot,sum(games) games,sum(kills) kills,max(chain) chain
     FROM profiles JOIN profile_stats USING(owner) WHERE owner=? GROUP BY owner`)
     .bind(owner).first<{ pilot: string | null }>();
-  return reply({ ...row, pilot: row?.pilot ? JSON.parse(row.pilot) : null });
+  return reply({ ...row, ...(guest && { guestImported: true }), pilot: row?.pilot ? JSON.parse(row.pilot) : null });
 }

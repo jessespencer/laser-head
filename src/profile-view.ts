@@ -1,7 +1,7 @@
 import { getPlayerName, setPlayerName } from "./leaderboard";
 import { validInitials } from "./world";
 import { accountId, accountsEnabled, api, auth, email, signIn } from "./account";
-import { guestBest, guestGear, guestPilot, profile, syncError, syncProfile } from "./profile";
+import { guestBest, guestGear, guestPilot, pendingGuestGames, profile, syncError, syncProfile } from "./profile";
 import { readPilot, savePilot, type SavedPilot } from "./saved-pilot";
 import { defaultSprite, pilotCanvas } from "./avatar-view";
 import { bindPortraitConsent } from "./portrait-consent";
@@ -145,10 +145,10 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
           field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
         };
         line(accountId ? "Save this pixel pilot and laser positions to your account, replacing any previous pilot."
-          : "Sign in to save this pixel pilot, laser positions, best score and unlocks across devices. This replaces any previous account pilot.");
+          : "Sign in to save this pixel pilot, laser positions, best score, stats and unlocks across devices. This replaces any previous account pilot.");
         line("Your original photo stays here. Posting to World is optional.");
       } else if (entry === "progress") {
-        line("Keep your best score and unlocks on any device. Your guest save stays here.");
+        line("Keep your best score, stats and unlocks on any device. Your guest save stays here.");
       } else {
         line("Take your pilot, high score and unlocks to any device.");
       }
@@ -312,9 +312,20 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
     const info = document.createElement("p");
     info.textContent = "Your progress syncs when you sign in and after each run. World scores are posted separately.";
     group.append(info);
-    if ((guestBest?.score ?? 0) > (profile?.best ?? 0) || (guestGear & ~(profile?.gear ?? 0))) button("Import guest progress", () =>
-      confirm(`Combine this browser’s guest unlocks and best score (${guestBest?.score.toLocaleString() ?? 0}) with your account? The higher score wins. Your guest save stays here.`,
-        "Import", async () => { await syncProfile(undefined, true); location.reload(); }));
+    if (pendingGuestGames || (guestBest?.score ?? 0) > (profile?.best ?? 0) || (guestGear & ~(profile?.gear ?? 0))) {
+      const recovery = pendingGuestGames
+        ? `Recover ${pendingGuestGames} guest ${pendingGuestGames === 1 ? "game" : "games"} from this browser with kills and best chain. `
+        : "";
+      button("Import guest progress", () =>
+        confirm(`${recovery}Combine unlocks and keep the higher best score? Already imported games won’t count twice. Your guest save stays here.`,
+          "Import", async () => {
+            status.textContent = "Importing progress…";
+            await syncProfile(undefined, true);
+            if (pendingGuestGames) return render("Some stats didn’t sync. Try importing again.");
+            if (entry === "home") history.replaceState(null, "", location.pathname + "#profile");
+            location.reload();
+          }));
+    }
     const pilot = readPilot() ?? guestPilot;
     const sameAvatar = pilot && profile?.pilot && pilot.pixels === profile.pilot.pixels &&
       JSON.stringify(pilot.eyes) === JSON.stringify(profile.pilot.eyes);

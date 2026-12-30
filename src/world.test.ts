@@ -440,3 +440,22 @@ test("pilot signup can update initials without lowering a returning player's bes
   assert.deepEqual(await account("profile", old), renamed);
   assert.deepEqual((await guest()("board")).top, []);
 });
+
+test('backfill guest stats after a score-only import without counting retries or signed-in games twice', async t => {
+  const { signed } = accounts(t);
+  const account = signed("returning");
+  const body = { device: crypto.randomUUID(), games: 2, kills: 10, chain: 5, gear: 7, best: 900, name: "JWS" };
+  await account("profile", body);
+  const guestStats = { device: crypto.randomUUID(), games: 4, kills: 42, chain: 11 };
+  const importBody = { ...body, guestStats };
+  const expected = { name: "JWS", best: 900, games: 6, kills: 52, chain: 11, gear: 7, pilot: null };
+  await account("profile", { ...importBody, guestStats: { ...guestStats, games: -1 } }, 400);
+  for (let i = 0; i < 2; i++) assert.deepEqual(await account("profile", importBody), { ...expected, guestImported: true });
+  assert.deepEqual(await account("profile", body), expected);
+  const advanced = { ...guestStats, games: 5, kills: 50 };
+  await account("profile", { ...body, guestStats: advanced });
+  await account("profile", importBody);
+  await account("profile", { ...body, device: crypto.randomUUID(), games: 1, kills: 4, chain: 2 });
+  assert.deepEqual(await account("profile", body), { ...expected, games: 8, kills: 64 });
+  assert.equal((await signed("other")("profile", body)).games, 2);
+});
