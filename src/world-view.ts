@@ -1,5 +1,4 @@
-import { api, accountId, accountsEnabled } from "./account";
-import { showProfile } from "./profile-view";
+import { api } from "./account";
 import { getPersonalBest, getPlayerName } from "./leaderboard";
 import { boardPortrait } from "./board-view";
 import { defaultSprite, pilotCanvas, pilotPixels, spriteSize } from "./avatar-view";
@@ -33,7 +32,7 @@ function defaultBadge() {
   return boardPortrait(badge);
 }
 
-function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: number, cancel: () => void, current?: WorldEntry) {
+function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: number, cancel: () => void, current?: WorldEntry, posted?: (note: string) => void) {
   const useDefault = pilot === "default" && (!current || current.defaultHead);
   const pixels = pilot && pilot !== "default" ? pilotPixels(pilot.image) : current?.portrait;
   host.innerHTML = `
@@ -110,7 +109,9 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
       const note = useDefault ? "Score posted with the default pilot."
         : post.share ? "Score and portrait posted." : "Score posted with initials only.";
       const best = saved.score > score ? " Kept your higher score." : "";
-      if (form.isConnected) void renderWorld(host, pilot, note + best);
+      if (!form.isConnected) return;
+      if (posted) posted(note + best);
+      else void renderWorld(host, pilot, note + best);
     } catch (error) {
       controls.forEach(control => control.removeAttribute("disabled"));
       message(form, failure(error));
@@ -141,7 +142,7 @@ function entryRow(entry: WorldEntry, rank: string) {
   return row;
 }
 
-async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
+export async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
   host.innerHTML = '<p role="status">Loading World…</p><div class="world-list"></div><div class="world-actions"></div>';
   const list = host.querySelector<HTMLElement>(".world-list")!;
   const actions = host.querySelector<HTMLElement>(".world-actions")!;
@@ -209,6 +210,7 @@ async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
 // Keep existing recovery codes usable without exposing rankings to guests.
 export function bindGuestRestore(trigger: HTMLElement) {
   trigger.onclick = () => {
+    trigger.closest("dialog")?.close();
     const dialog = document.createElement("dialog");
     dialog.className = "world";
     dialog.setAttribute("aria-label", "Restore guest entry");
@@ -285,31 +287,7 @@ export function bindGuestRestore(trigger: HTMLElement) {
   };
 }
 
-export function bindWorldBoard(dialog: HTMLDialogElement, pilot: () => WorldPilot) {
-  const world = dialog.querySelector<HTMLElement>(".world")!;
-  dialog.addEventListener("close", () => {
-    world.replaceChildren();
-    if (location.hash === "#world") history.replaceState(null, "", location.pathname + location.search);
-  });
-  function open() {
-    if (!accountId && accountsEnabled) {
-      if (location.hash === "#world") history.replaceState(null, "", location.pathname + location.search);
-      showProfile("board");
-      return;
-    }
-    if (accountId) {
-      history.replaceState(null, "", location.pathname + location.search + "#world");
-      void renderWorld(world, pilot());
-    } else {
-      world.textContent = "Sign-in is unavailable. You can still play as a guest.";
-    }
-    dialog.showModal();
-  }
-  if (location.hash === "#world") open();
-  return open;
-}
-
-export function bindWorldPost(dialog: HTMLDialogElement, pilot: WorldPilot, name: string, score: number) {
+export function bindWorldPost(dialog: HTMLDialogElement, pilot: WorldPilot, name: string, score: number, posted: (note: string) => void) {
   const run = dialog.querySelector<HTMLElement>(".run-panel")!;
   const post = button("Post to World", () => {
     const host = document.createElement("div");
@@ -325,7 +303,7 @@ export function bindWorldPost(dialog: HTMLDialogElement, pilot: WorldPilot, name
       close();
     };
     dialog.replaceChildren(host, button("Back to results", close));
-    editor(host, pilot, name, score, close);
+    editor(host, pilot, name, score, close, undefined, posted);
   });
   post.className = "world-post";
   run.querySelector(".run-board")!.append(post);

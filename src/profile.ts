@@ -84,7 +84,7 @@ export async function bootProfile() {
     const initialized = profileKey("laserhead.pilotInitialized");
     if (profile?.pilot && !localStorage.getItem(initialized) && !readPilot()) savePilot(profile.pilot);
     localStorage.setItem(initialized, "1");
-    if (intent) history.replaceState(null, "", location.pathname + (intent.kind === "world" ? "#world" : ""));
+    if (intent) history.replaceState(null, "", location.pathname + (intent.kind === "world" ? "#world" : intent.kind === "pilot" ? "" : "#profile"));
     return !!flight;
   } catch {
     syncError = accountId ? "Couldn’t sync. Playing with this device’s save." : "Sign-in didn’t finish. Try again or play as a guest.";

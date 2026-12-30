@@ -8,7 +8,7 @@ import { showMap } from "./level-select";
 import { campaign, collection, route } from "./campaign";
 import type { Sim } from "./sim";
 import { isSceneName } from "./stress";
-import { bindGuestRestore, bindWorldBoard, bindWorldPost, type WorldPilot } from "./world-view";
+import { bindGuestRestore, renderWorld, bindWorldPost, type WorldPilot } from "./world-view";
 import { drawTitleSky, reducedMotion } from "./flatirons-view";
 import { loadingOwl } from "./aspen-sprites-view";
 import { drawMarquee } from "./marquee-view";
@@ -17,6 +17,8 @@ import { unpackPixels } from "./pilot-pixels";
 import { readPilot, savePilot } from "./saved-pilot";
 import type { EyeOffsets, Pilot } from "./types";
 import { unlockAudio, soundMuted, toggleSound, musicMuted, toggleMusic, titleMusic } from "./audio";
+
+import "./player-pages.css";
 
 const privacyLink = document.querySelector<HTMLAnchorElement>("#game-info a")!;
 const uploadScreen = document.getElementById("upload-screen")!;
@@ -113,7 +115,7 @@ function showUploadScreen() {
     <section class="cabinet">
       <div class="backdrop" aria-hidden="true"></div>
       <header>
-        <button id="scores" aria-haspopup="dialog">
+        <button id="scores">
           <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
             <path fill="var(--ink)" fill-rule="evenodd" d="M3 0h10v1h3v5h-1v1h-1v1h-2v1h-1v1H9v2h3v1h1v3H3v-3h1v-1h3v-2H5V9H4V8H2V7H1V6H0V1h3z M2 3v2h1V3z M13 3v2h1V3z"/>
             <path fill="var(--gold-edge)" fill-rule="evenodd" d="M4 1h8v1h3v4h-1v1h-3v1h-1v1H9v4H7V9H6V8H5V7H2V6H1V2h3z M2 3v2h1v1h1V3z M12 3v3h1V5h1V3z M4 13h8v2H4z"/>
@@ -172,11 +174,6 @@ function showUploadScreen() {
         <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> / <kbd>Esc</kbd> Pause / resume</span>
       </footer>
       <footer class="touch" id="touch-help"></footer>
-      <dialog id="scores-dialog" aria-labelledby="board-title">
-        <h2 id="board-title">World leaderboard</h2>
-        <div class="world"></div>
-        <form method="dialog"><button>Back</button></form>
-      </dialog>
       <dialog id="credits" aria-labelledby="credits-title">
         <h2 id="credits-title">Laser Head</h2>
         <p>Version ${import.meta.env.VITE_GAME_VERSION}</p>
@@ -275,9 +272,8 @@ function showUploadScreen() {
   const credits = document.querySelector<HTMLDialogElement>("#credits")!;
   document.getElementById("about")!.onclick = () => credits.showModal();
   if (!accountId) bindGuestRestore(document.getElementById("restore-guest")!);
-  const dialog = document.querySelector<HTMLDialogElement>("#scores-dialog")!;
-  scores.onclick = bindWorldBoard(dialog, worldPilot);
-  if (!playtest) profileButton(uploadScreen.querySelector(".actions")!, "home", file => handleFile(file, true));
+  scores.onclick = () => { location.hash = "world"; };
+  if (!playtest) profileButton(uploadScreen.querySelector(".actions")!, "home", () => { location.hash = "profile"; });
   bindClearPhotos(credits, () => {
     uploaded?.image.removeAttribute("src");
     uploaded = null;
@@ -354,7 +350,13 @@ function showUploadScreen() {
 window.addEventListener("keydown", (e) => {
   if (!e.repeat && uploadScreen.style.display !== "none") syncTitleMusic();
   if (uploadScreen.querySelector(".portrait-editor[inert]")) return;
-  if (e.key === "Escape") {
+  if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
+    if (uploadScreen.querySelector(".player-page")) {
+      const cancel = uploadScreen.querySelector<HTMLButtonElement>(".world-editor button[type=button]");
+      if (cancel) cancel.click();
+      else location.hash = "";
+      return;
+    }
     uploadScreen.querySelectorAll(".icon-button").forEach((button) => button.setAttribute("data-dismissed", ""));
     uploadScreen.querySelector<HTMLButtonElement>("#back, #photo-cancel")?.click();
   }
@@ -362,11 +364,45 @@ window.addEventListener("keydown", (e) => {
     document.getElementById("play-btn")?.click();
 });
 
-function returnToProfile(message = "") {
-  showUploadScreen();
-  const trigger = uploadScreen.querySelector<HTMLButtonElement>(".actions .profile-trigger")!;
-  trigger.focus();
-  showProfile("home", undefined, file => handleFile(file, true), message);
+let worldNote = "";
+let saveProgress = false;
+function showPage(message = "") {
+  const world = location.hash === "#world";
+  if (!world && location.hash !== "#profile") {
+    const from = uploadScreen.querySelector(".player-page [aria-current]")?.getAttribute("href");
+    showUploadScreen();
+    if (from) uploadScreen.querySelector<HTMLElement>(from === "#world" ? "#scores" : ".profile-trigger")?.focus();
+    return;
+  }
+  stopTitle();
+  applyTheme();
+  canvas.style.display = "none";
+  uploadScreen.style.display = "grid";
+  uploadScreen.scrollTop = 0;
+  uploadScreen.innerHTML = `
+    <section class="player-page">
+      <div class="backdrop" aria-hidden="true"></div>
+      <nav aria-label="Laser Head">
+        <a href="#">← Game</a>
+        <canvas aria-label="Laser Head"></canvas>
+        <a href="#profile">Profile</a>
+        <a href="#world">Leaderboard</a>
+      </nav>
+      <h1 tabindex="-1">${world ? "World leaderboard" : accountId ? "My profile" : "Sign in"}</h1>
+      <div class="world"></div>
+    </section>`;
+  const page = uploadScreen.querySelector(".player-page")!;
+  page.querySelector(world ? '[href="#world"]' : '[href="#profile"]')!.setAttribute("aria-current", "page");
+  drawMarquee(page.querySelector("nav canvas")!)(0);
+  drawTitleSky(page.querySelector(".backdrop")!)(0);
+  const host = page.querySelector<HTMLElement>(".world")!;
+  if (!accountsEnabled) host.textContent = "Sign-in is unavailable. You can still play as a guest.";
+  else if (world && accountId) {
+    void renderWorld(host, worldPilot(), worldNote);
+    worldNote = "";
+  } else showProfile(world ? "board" : saveProgress ? "progress" : "home", undefined, file => handleFile(file, true), message, host);
+  saveProgress = false;
+  page.querySelector("h1")!.focus({ preventScroll: true });
 }
 
 function handleFile(file: File, avatar = false) {
@@ -383,7 +419,7 @@ function handleFile(file: File, avatar = false) {
   const reader = new FileReader();
   back.onclick = () => {
     reader.abort();
-    if (avatar) return returnToProfile();
+    if (avatar) return showPage();
     showUploadScreen();
     document.getElementById("drop-zone")!.focus();
   };
@@ -655,7 +691,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
     draw();
   };
   document.getElementById("back")!.onclick = () => {
-    if (avatar) return returnToProfile();
+    if (avatar) return showPage();
     showUploadScreen();
     document.getElementById(savedEyes ? "edit-eyes" : "drop-zone")!.focus();
   };
@@ -686,7 +722,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
       if (!lock.isConnected) return;
     }
     if ((remember || remembered) && !savePilot(remember ? pilotData : null)) {
-      if (avatar) return returnToProfile("Avatar saved to your account. Browser storage couldn’t be updated.");
+      if (avatar) return showPage("Avatar saved to your account. Browser storage couldn’t be updated.");
       document.getElementById("pilot-error")!.textContent = "Couldn’t update the saved pilot. Check browser storage or try again.";
       return;
     }
@@ -694,7 +730,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
     const image = sprite instanceof HTMLImageElement ? sprite : spriteImage(sprite);
     uploaded = { image, eyeOffsets: eyes, preview: laserPreview(sprite, eyes) };
     selectedPilot = uploaded;
-    if (avatar) return returnToProfile("Avatar saved.");
+    if (avatar) return showPage("Avatar saved.");
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
     if (accountsEnabled && !playtest && !savedEyes) {
@@ -719,10 +755,16 @@ function launchGame() {
     startingLevel,
     { onResults: (dialog, run, firstBest) => {
       recordStats(run);
-      if (accountId && run.score > 0) bindWorldPost(dialog, worldPilot(), run.name, run.score);
-      if (accountId || firstBest) profileButton(dialog.querySelector(".run-board")!, "progress", file => {
-        dialog.querySelector<HTMLButtonElement>("#menu")!.click();
-        handleFile(file, true);
+      const menu = dialog.querySelector<HTMLButtonElement>("#menu")!;
+      if (accountId && run.score > 0) bindWorldPost(dialog, worldPilot(), run.name, run.score, note => {
+        worldNote = note;
+        menu.click();
+        location.hash = "world";
+      });
+      if (accountId || firstBest) profileButton(dialog.querySelector(".run-board")!, "progress", () => {
+        menu.click();
+        saveProgress = !accountId;
+        location.hash = "profile";
       });
     } },
   );
@@ -759,7 +801,15 @@ async function boot() {
       selectedPilot = uploaded;
     } catch { /* If the browser cannot decode a sprite the default is still playable. */ }
   }
-  showUploadScreen();
+  window.addEventListener("hashchange", () => {
+    if (uploadScreen.style.display === "none") {
+      history.replaceState(null, "", location.pathname + location.search);
+      return;
+    }
+    document.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach(dialog => dialog.close());
+    showPage();
+  });
+  showPage();
   if (fly && uploaded) launchGame();
 }
 if (!bootBench()) void boot();

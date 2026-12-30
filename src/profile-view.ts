@@ -18,21 +18,16 @@ function avatar() {
 type Flight = { pilot: SavedPilot; preview: string; fly: () => void };
 type Entry = "home" | "progress" | "board";
 
-export function profileButton(host: HTMLElement, entry: Entry = "board", upload?: (file: File) => void) {
+export function profileButton(host: HTMLElement, entry: Entry, open: () => void) {
   if (!accountsEnabled) return;
   const trigger = document.createElement("button");
   trigger.type = "button";
   trigger.className = "profile-trigger";
   trigger.textContent = accountId ? "My profile" : entry === "progress" ? "Save progress with Google"
     : entry === "home" ? "Sign in with Google" : "Save pilot";
-  trigger.setAttribute("aria-haspopup", "dialog");
-  trigger.onclick = () => showProfile(entry, undefined, upload);
+  trigger.onclick = open;
   host.append(trigger);
   if (entry === "home" && accountId) refreshWelcome();
-  if (entry === "home" && location.hash === "#profile") {
-    history.replaceState(null, "", location.pathname + location.search);
-    showProfile(entry, undefined, upload);
-  }
 }
 
 function refreshWelcome() {
@@ -53,18 +48,25 @@ const wing = `<svg aria-hidden="true" viewBox="0 0 28 22" shape-rendering="crisp
   <path fill="var(--pilot-pink)" d="M19 0h2v2h2v2h-2v2h-2V4h-2V2h2z"/>
 </svg>`;
 
-export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (file: File) => void, message = "") {
-  const dialog = document.createElement("dialog");
+export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (file: File) => void, message = "", page?: HTMLElement) {
+  const modal = page ? null : document.createElement("dialog");
+  const dialog = page ?? modal!;
   dialog.className = "world pilot-profile";
   dialog.setAttribute("aria-labelledby", "profile-title");
   if (!accountId) dialog.classList.add("pilot-sign-in");
-  document.body.append(dialog);
-  dialog.onclose = () => dialog.remove();
+  if (modal) {
+    document.body.append(modal);
+    modal.onclose = () => modal.remove();
+  }
   let editing = false;
   let saving = false;
-  dialog.oncancel = event => {
+  const cancel = (event: Event) => {
     if (saving || editing) event.preventDefault();
     if (editing && !saving) render();
+  };
+  if (modal) modal.oncancel = cancel;
+  else dialog.onkeydown = event => {
+    if (event.key === "Escape" && !event.defaultPrevented) cancel(event);
   };
   function render(note = "") {
     editing = false;
@@ -73,7 +75,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       <div class="details"></div><p role="status"></p><div class="world-actions"></div>`;
     const title = dialog.querySelector("h2")!;
     title.tabIndex = -1;
-    if (dialog.open) {
+    if (modal?.open ?? dialog.isConnected) {
       dialog.scrollTop = 0;
       title.focus({ preventScroll: true });
     }
@@ -98,7 +100,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         catch (error) { status.textContent = error instanceof Error ? error.message : "Try again."; }
         finally {
           for (const el of buttons) el.disabled = false;
-          if (dialog.open && document.activeElement === document.body && b.isConnected) b.focus();
+          if ((modal?.open ?? dialog.isConnected) && document.activeElement === document.body && b.isConnected) b.focus();
         }
       };
       return b;
@@ -165,7 +167,8 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         dialog.append(privacy);
       }
       const fly = () => {
-        dialog.close();
+        if (modal) modal.close();
+        else location.hash = "";
         flight?.fly();
       };
       button(accountId ? "Save and fly" : "Continue with Google", async () => {
@@ -184,7 +187,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
           if (accountId) {
             status.textContent = "Saving pilot…";
             await syncProfile(flight.pilot, false, name);
-            if (dialog.open) fly();
+            if (modal?.open ?? dialog.isConnected) fly();
             return;
           }
           status.textContent = "Opening Google…";
@@ -208,7 +211,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       banner.innerHTML = wing + wing;
       const portrait = avatar();
       const receiveAvatar = (file: File) => {
-        dialog.close();
+        modal?.close();
         upload?.(file);
       };
       const edit = document.createElement("button");
@@ -235,7 +238,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       title.textContent = profile.name;
       title.setAttribute("aria-label", "My profile, " + profile.name);
       const best = document.createElement("strong");
-      best.textContent = `Best ${profile.best.toLocaleString()}`;
+      best.innerHTML = `<span>Personal best</span> ${profile.best.toLocaleString()}`;
       const stats = document.createElement("dl");
       for (const [label, value] of [["Games", profile.games], ["Kills", profile.kills], ["Best chain", profile.chain]] as const) {
         const cell = document.createElement("div");
@@ -371,11 +374,9 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
     button("Sign out", async () => {
       const { error } = await auth!.signOut({ scope: "local" });
       if (error) throw error;
-      location.reload();
+      location.replace(location.pathname + location.search);
     });
-    group = actions;
-    button("Back", () => dialog.close()).className = "primary";
   }
   render(message);
-  dialog.showModal();
+  modal?.showModal();
 }

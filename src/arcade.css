@@ -858,7 +858,7 @@ progress {
   cursor: crosshair;
 }
 
-#scores-dialog, .world {
+.world {
   --portrait-size: clamp(42px, 13vw, 52px);
 }
 .board-portrait {
@@ -866,11 +866,11 @@ progress {
   height: var(--portrait-size, 34px);
   flex: none;
 }
-#scores-dialog .rank.mine, .world .rank.mine {
+.world .rank.mine {
   background: var(--hover);
   box-shadow: inset 3px 0 var(--accent);
 }
-#scores-dialog .rank, .world .rank {
+.world .rank {
   padding-inline: 8px;
   gap: 8px;
 }

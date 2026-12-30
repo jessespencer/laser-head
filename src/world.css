@@ -1,13 +1,7 @@
-#scores-dialog {
-  width: min(470px, 94vw);
-  max-height: 92dvh;
-  overflow: auto;
-  padding: clamp(14px, 4vw, 24px);
-}
-#scores-dialog h2, .world h2 { margin: 0; }
+.world h2 { margin: 0; }
 .world button { margin: 0; }
 #intermission .run-board .world-post { width: 100%; margin: 6px 0; }
-#scores-dialog .world button.primary { font-size: 13px; padding: 12px 14px 16px; }
+.player-page .world button.primary { font-size: 13px; padding: 12px 14px 16px; }
 #intermission .world-post {
   color: var(--ink);
   background: var(--aqua);
@@ -131,7 +125,7 @@
 .world-preview label { flex: none; }
 .world .rank { white-space: nowrap; }
 @media (max-width: 360px) {
-  #scores-dialog .world .rank, #intermission .world .rank {
+  .player-page .world .rank, #intermission .world .rank {
     padding-inline: 4px;
     gap: 4px;
     font-size: 14px;

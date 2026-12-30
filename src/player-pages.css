@@ -1,0 +1,148 @@
+.player-page {
+  width: 100%;
+  min-width: 0;
+  min-height: 100dvh;
+  position: relative;
+  isolation: isolate;
+  text-align: center;
+  padding: max(18px, env(safe-area-inset-top)) 14px 80px;
+}
+.player-page nav {
+  max-width: 1040px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.player-page nav canvas { width: min(25vw, 228px); margin-right: auto; }
+.player-page a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding-inline: clamp(8px, 2vw, 20px);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 4px var(--shadow);
+  font: 700 16px system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.player-page a:first-child { margin-right: 10px; }
+.player-page a[aria-current] { background: var(--aqua); color: var(--ink); }
+.player-page a:hover { background: var(--gold); color: var(--ink); }
+.player-page a:focus-visible { outline: 3px solid var(--beam); outline-offset: 3px; }
+.player-page h1 {
+  margin: clamp(28px, 6vh, 68px) auto 28px;
+  color: var(--beam);
+  font-size: clamp(16px, 4vw, 34px);
+  text-shadow: 0 4px var(--ink), 3px 0 var(--ink), -3px 0 var(--ink), 0 -3px var(--ink);
+  box-shadow: none;
+  outline: none;
+}
+.player-page .world {
+  background: var(--surface);
+  color: var(--text);
+  width: min(100%, 520px);
+  margin: auto;
+  padding: clamp(16px, 3vw, 32px);
+  max-height: none;
+  overflow: visible;
+  border: none;
+  border-top: 4px solid var(--aqua);
+  box-shadow: 0 7px var(--shadow);
+}
+.player-page .pilot-sign-in h2 { display: none; }
+.player-page .world:has(.world-list, .profile-edits) { width: min(100%, 820px); }
+.player-page .world:has(.profile-edits) {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  align-items: center;
+  column-gap: 24px;
+}
+.player-page .pilot-wings :is(canvas,img) { width: clamp(92px, 13vw, 132px); }
+.player-page .account-profile:has(.profile-edits) h2 {
+  grid-area: 2 / 1;
+  font-size: 26px;
+}
+.player-page .details:has(dl) { grid-area: 1 / 2 / 3; }
+.player-page .details:has(dl) strong {
+  display: block;
+  background: var(--gold);
+  color: var(--ink);
+  padding: 16px 4px;
+  box-shadow: inset 0 -5px var(--gold-edge);
+  font: clamp(20px, 3vw, 30px)/1.5 Circuit, monospace;
+}
+.player-page strong span {
+  display: block;
+  font: bold 14px system-ui, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.player-page .account-profile dl { border: none; margin: 10px 0 0; }
+.player-page dd { font-size: 24px; }
+.player-page dl div + div { border-left: 1px solid var(--edge); }
+.player-page .world-actions, .player-page [role=status] { grid-column: 1/-1; }
+.player-page .profile-edits button { padding: 12px 4px; }
+.player-page .world-list + .world-actions { max-width: 520px; margin-inline: auto; }
+.player-page .world-list + .world-actions:empty { display: none; }
+.player-page .world:has(.world-list) > p { margin: 0 auto 20px; }
+.player-page .world-list:has(.rank:nth-child(3)) {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 0 clamp(4px,1vw,12px);
+  align-items: end;
+}
+.player-page .world-list > * { grid-column: 1/-1; }
+.player-page .rank b { font-size: 19px; }
+.player-page .rank small { color: var(--accent); }
+.player-page .world-list:has(.rank:nth-child(3)) .rank:nth-child(-n+3) {
+  grid-row: 1;
+  grid-column: 1;
+  flex-direction: column;
+  position: relative;
+  padding: 12px 0 0;
+  margin-bottom: 16px;
+  gap: 6px;
+  background: color-mix(in srgb, var(--medal) 12%, var(--surface));
+  border: 0;
+  box-shadow: inset 0 3px var(--medal);
+  --portrait-size: clamp(46px, 10vw, 80px);
+  font: clamp(13px, 2.6vw, 21px)/1.5 Circuit, monospace;
+}
+.player-page .world-list:has(.rank:nth-child(3)) .rank:first-child {
+  grid-column: 2;
+  padding-top: 24px;
+  --portrait-size: clamp(56px, 12vw, 100px);
+}
+.player-page .world-list:has(.rank:nth-child(3)) .rank:nth-child(3) {
+  grid-column: 3;
+  padding-top: 6px;
+}
+.player-page .world-list:has(.rank:nth-child(3)) .rank:nth-child(-n+3) b {
+  width: 100%;
+  margin: 4px 0 0;
+  background: var(--medal);
+  color: var(--ink);
+  font: 800 clamp(13px, 3.4vw, 24px)/1.9 system-ui, sans-serif;
+  box-shadow: inset 0 -4px #140f2938;
+}
+.player-page .world-list:has(.rank:nth-child(3)) .rank:nth-child(-n+3) small {
+  position: absolute;
+  top: -10px;
+  right: 0;
+  padding: 1px 5px;
+  background: var(--ink);
+  color: var(--aqua);
+  font: bold 12px system-ui, sans-serif;
+}
+@media (max-width: 680px) {
+  .player-page nav canvas { display: none; }
+  .player-page nav a:first-child { margin-right: auto; }
+  .player-page nav a { font-size: 14px; }
+  .player-page .world:has(.profile-edits) { display: block; }
+  .player-page .details:has(dl) { margin-top: 18px; }
+  .player-page .world:has(.world-list) { padding-inline: 8px; }
+  .player-page .rank b { font-size: 16px; }
+  .player-page .profile-edits button { font-size: 10px; }
+}
