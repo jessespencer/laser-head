@@ -1,3 +1,4 @@
+import type { SavedPilot } from "./saved-pilot";
 import type { AuthClient } from "@supabase/auth-js";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -7,6 +8,23 @@ export let accountId = "";
 export let email = "";
 export let auth: InstanceType<typeof AuthClient> | undefined;
 
+export type SignInIntent = { kind: "pilot"; pilot: SavedPilot; name: string } | { kind: "progress" } | { kind: "home" };
+const pendingKey = "laserhead.signIn";
+
+export async function signIn(intent: SignInIntent) {
+  if (!auth) throw new Error("Sign-in unavailable. Reload and try again.");
+  // Carry only the finished pixel sprite through the redirect in this tab.
+  sessionStorage.setItem(pendingKey, JSON.stringify(intent));
+  try {
+    const { error } = await auth.signInWithOAuth({ provider: "google",
+      options: { redirectTo: location.origin + location.pathname } });
+    if (error) throw error;
+  } catch (error) {
+    sessionStorage.removeItem(pendingKey);
+    throw error;
+  }
+}
+
 export async function initAuth() {
   if (!accountsEnabled) return;
   const { AuthClient } = await import("@supabase/auth-js");
@@ -15,10 +33,14 @@ export async function initAuth() {
     storageKey: "laserhead.auth", flowType: "pkce", detectSessionInUrl: false,
   });
   const params = new URLSearchParams(location.search);
+  let intent: SignInIntent | undefined;
+  const pending = sessionStorage.getItem(pendingKey);
+  sessionStorage.removeItem(pendingKey);
   if (params.has("code") || params.has("error")) {
     history.replaceState(null, "", location.pathname + "#profile");
     const code = params.get("code");
     if (!code || (await auth.exchangeCodeForSession(code)).error) throw new Error("Sign-in failed");
+    if (pending) intent = JSON.parse(pending);
   }
   const { data } = await auth.getSession();
   accountId = data.session?.user.id ?? "";
@@ -26,6 +48,7 @@ export async function initAuth() {
   auth.onAuthStateChange((event, session) => {
     if ((event === "SIGNED_OUT" || event === "SIGNED_IN") && (session?.user.id ?? "") !== accountId) location.reload();
   });
+  return intent;
 }
 
 const origin = import.meta.env.DEV ? "/laser-head/api" : "https://laser-scores.jessespencer.dev";

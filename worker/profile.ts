@@ -23,6 +23,7 @@ export async function syncProfile(db: Env["DB"], owner: string, input: Record<st
   if (!validInitials(name) || !count(best, 99999999) || !count(gear, 511) ||
     typeof device !== "string" || !/^[a-f0-9-]{36}$/.test(device) ||
     !count(games) || !count(kills) || !count(chain)) return reply({}, 400);
+  if (input.initials !== undefined && (!pilot || input.initials !== name)) return reply({}, 400);
   let sprite = null;
   if (pilot !== undefined && pilot !== null) {
     const { pixels, eyes } = pilot as { pixels: string; eyes: { x: number; y: number }[] };
@@ -33,9 +34,9 @@ export async function syncProfile(db: Env["DB"], owner: string, input: Record<st
   await db.batch([
     db.prepare(`INSERT INTO profiles(owner,name,best,gear,pilot) VALUES(?,?,?,?,?)
       ON CONFLICT(owner) DO UPDATE SET gear=gear | excluded.gear,
-        name=CASE WHEN excluded.best>best THEN excluded.name ELSE name END,
+        name=CASE WHEN ? OR excluded.best>best THEN excluded.name ELSE name END,
         best=max(best,excluded.best), pilot=CASE WHEN ? THEN excluded.pilot ELSE pilot END`)
-      .bind(owner, name, Number(best), Number(gear), sprite, Number(pilot !== undefined)),
+      .bind(owner, name, Number(best), Number(gear), sprite, Number(input.initials !== undefined), Number(pilot !== undefined)),
     db.prepare(`INSERT INTO profile_stats VALUES(?,?,?,?,?) ON CONFLICT(owner,device) DO UPDATE SET
       games=max(games,excluded.games),kills=max(kills,excluded.kills),chain=max(chain,excluded.chain)`)
       .bind(owner, device, Number(games), Number(kills), Number(chain)),

@@ -423,3 +423,17 @@ test("claiming a lone guest entry requires confirmation and invalidates old reco
   await browser("restore", code, 404);
   assert.equal((await signed("a")("board")).top[0].mine, true);
 });
+
+test("pilot signup can update initials without lowering a returning player's best or posting to World", async t => {
+  const { signed, guest } = accounts(t);
+  const account = signed("pilot");
+  const old = { device: crypto.randomUUID(), name: "OLD", best: 900, games: 2, kills: 55, chain: 4, gear: 1 };
+  await account("profile", old);
+  const pilot = { pixels, eyes: [{ x: -0.1, y: 0 }, { x: 0.1, y: 0 }] };
+  const incoming = { ...old, name: "JWS", initials: "JWS", gear: 2, best: 100 };
+  await account("profile", incoming, 400);
+  const result = await account("profile", { ...incoming, pilot });
+  assert.deepEqual(result, { name: "JWS", pilot, best: 900, gear: 3, games: 2, kills: 55, chain: 4 });
+  assert.equal((await account("profile", { ...old, pilot })).name, "JWS");
+  assert.deepEqual((await guest()("board")).top, []);
+});

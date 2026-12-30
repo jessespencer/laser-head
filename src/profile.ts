@@ -21,50 +21,57 @@ function counters(): Stats & { device: string } {
   return stats;
 }
 
-async function sync(pilot?: SavedPilot | null, importing = false) {
+async function sync(pilot?: SavedPilot | null, importing = false, initials?: string) {
   const best = await getPersonalBest();
   const high = importing && guestBest && guestBest.score > (best?.score ?? 0) ? guestBest : best;
-  const name = ((high?.name ?? getPlayerName()).replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
+  const name = initials ?? ((high?.name ?? getPlayerName()).replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
   const result: Profile = await api("/profile", {
     ...counters(), name, best: high?.score ?? 0, gear: collection() | (importing ? guestGear : 0),
-    pilot,
+    pilot, initials,
   });
   mergeCollection(result.gear);
   const current = await getPersonalBest();
   if (result.best > (current?.score ?? 0)) {
     await submitRun({ name: result.name, score: result.best, playerToken: getPlayerToken(), ts: Date.now(),
       avatarThumb: "", kills: 0, maxCombo: 0, framesSurvived: 0, difficulty: 0 });
-    setPlayerName(result.name);
   }
+  setPlayerName(result.name);
   profile = result;
   syncError = "";
 }
 
 // Serialize writes so a delayed progress response cannot undo a pilot change.
 let pending = Promise.resolve();
-export function syncProfile(pilot?: SavedPilot | null, importing = false) {
+export function syncProfile(pilot?: SavedPilot | null, importing = false, initials?: string) {
   if (!accountId) return Promise.resolve();
-  const task = pending.then(() => sync(pilot, importing));
+  const task = pending.then(() => sync(pilot, importing, initials));
   pending = task.catch(() => { syncError = "Sync failed. Your local progress will retry next time."; });
   return task;
 }
 
 export async function bootProfile() {
   try {
-    await initAuth();
+    const intent = await initAuth();
     if (!accountId) return;
     guestBest = await getPersonalBest();
     guestPilot = readPilot();
     guestGear = collection();
     selectAccount(accountId);
     resetCollection();
-    await syncProfile();
+    const flight = intent?.kind === "pilot" ? intent : undefined;
+    await syncProfile(flight?.pilot, !!flight || intent?.kind === "progress", flight?.name);
+    if (flight && !savePilot(flight.pilot)) {
+      syncError = "Pilot saved online. Could not save on this device.";
+      return;
+    }
     // Only restore automatically on a fresh device. Respect a local Clear photo.
     const initialized = profileKey("laserhead.pilotInitialized");
     if (profile?.pilot && !localStorage.getItem(initialized) && !readPilot()) savePilot(profile.pilot);
     localStorage.setItem(initialized, "1");
+    if (intent) history.replaceState(null, "", location.pathname);
+    return !!flight;
   } catch {
-    syncError = accountId ? "Offline. Playing with this device’s save." : "Sign-in failed. Try again.";
+    syncError = accountId ? "Couldn’t sync. Playing with this device’s save." : "Sign-in didn’t finish. Try again or play as a guest.";
   }
 }
 

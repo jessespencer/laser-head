@@ -1,30 +1,42 @@
-import { accountId, accountsEnabled, api, auth, email } from "./account";
+import { getPlayerName, setPlayerName } from "./leaderboard";
+import { validInitials } from "./world";
+import { accountId, accountsEnabled, api, auth, email, signIn } from "./account";
 import { guestBest, guestGear, guestPilot, profile, syncError, syncProfile } from "./profile";
-import { readPilot, savePilot } from "./saved-pilot";
+import { readPilot, savePilot, type SavedPilot } from "./saved-pilot";
 
-export function profileButton(host: HTMLElement) {
+type Flight = { pilot: SavedPilot; preview: string; fly: () => void };
+type Entry = "home" | "progress" | "board";
+
+export function profileButton(host: HTMLElement, entry: Entry = "board") {
   if (!accountsEnabled) return;
   const trigger = document.createElement("button");
   trigger.type = "button";
   trigger.className = "profile-trigger";
-  trigger.textContent = accountId ? "My profile" : "Save pilot";
+  trigger.textContent = accountId ? "My profile" : entry === "progress" ? "Save progress with Google"
+    : entry === "home" ? "Sign in with Google" : "Save pilot";
   trigger.setAttribute("aria-haspopup", "dialog");
-  trigger.onclick = showProfile;
+  trigger.onclick = () => showProfile(entry);
   host.append(trigger);
+  if (entry === "home" && accountId && profile) {
+    const welcome = document.createElement("div");
+    welcome.className = "pilot-welcome";
+    welcome.textContent = `Welcome back, ${profile.name}` + (profile.best ? " · Best " + profile.best.toLocaleString() : "");
+    host.prepend(welcome);
+  }
   if (location.hash === "#profile") {
     history.replaceState(null, "", location.pathname + location.search);
     showProfile();
   }
 }
 
-function showProfile() {
+export function showProfile(entry: Entry = "board", flight?: Flight) {
   const dialog = document.createElement("dialog");
   dialog.className = "world pilot-profile";
   dialog.setAttribute("aria-labelledby", "profile-title");
   document.body.append(dialog);
   dialog.onclose = () => dialog.remove();
   function render(note = "") {
-    dialog.innerHTML = `<h2 id="profile-title">${accountId ? "My profile" : "Save your pilot"}</h2>
+    dialog.innerHTML = `<h2 id="profile-title">${flight ? "Your pilot is ready" : accountId ? "My profile" : entry === "home" ? "Sign in" : "Save your pilot"}</h2>
       <div class="details"></div><p role="status"></p><div class="world-actions"></div>`;
     const details = dialog.querySelector(".details")!;
     const status = dialog.querySelector('[role="status"]')!;
@@ -55,26 +67,76 @@ function showProfile() {
       button("Cancel", () => render()).focus();
       button(label, action);
     }
-    if (!accountId) {
-      line("Keep your best score, initials, stats and unlocks across devices. You choose whether to import guest progress or save your pixel portrait. World posts stay optional.");
-      line("Google and Supabase handle sign-in. Cloudflare stores your game profile. Anyone using this browser can play as you until you sign out.");
+    if (!accountId || flight) {
+      let initials: HTMLInputElement | undefined;
+      if (flight) {
+        // Keep the keyboard closed on phones until the player taps their initials.
+        dialog.querySelector("h2")!.setAttribute("tabindex", "-1");
+        dialog.querySelector("h2")!.setAttribute("autofocus", "");
+        details.innerHTML = `<div class="ready-pilot">
+          <div><img class="laser-preview" alt="Your pixel pilot"></div>
+          <label>Initials<input name="initials" maxlength="3" autocomplete="off" autocapitalize="characters"></label>
+        </div>`;
+        details.querySelector("img")!.src = flight.preview;
+        const field = details.querySelector("input")!;
+        initials = field;
+        field.value = (getPlayerName().replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
+        field.onfocus = () => field.select();
+        field.oninput = () => {
+          field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+        };
+        line(accountId ? "Save this pixel pilot and laser positions to your account, replacing any previous pilot."
+          : "Sign in to save this pixel pilot, laser positions, best score and unlocks across devices. This replaces any previous account pilot.");
+        line("Your original photo stays here. Posting to World is optional.");
+      } else if (entry === "progress") {
+        line("Sign in to keep your best score and unlocks across devices. The higher score wins. Your guest save stays here.");
+      } else {
+        line("Bring back your pilot, best score and unlocks on any device. Import guest progress anytime from My profile.");
+      }
       const check = document.createElement("label");
-      check.className = "world-check";
-      check.innerHTML = '<input type="checkbox"> I’m at least 13 and old enough to consent where I live.';
-      details.append(check);
-      check.onchange = () => { status.textContent = ""; };
-      button("Continue with Google", async () => {
-        if (!check.querySelector("input")!.checked) {
-          status.textContent = "Confirm your age to sign in.";
+      if (!accountId) {
+        check.className = "world-check";
+        check.innerHTML = '<input type="checkbox"> I’m at least 13 and old enough to consent where I live.';
+        details.append(check);
+        check.onchange = () => { status.textContent = ""; };
+        const privacy = document.createElement("details");
+        privacy.innerHTML = "<summary>How your save works</summary><p>Google and Supabase handle sign-in. Cloudflare stores your private game profile and stats. Only save faces you have permission to use. Sign out on shared devices.</p>";
+        details.append(privacy);
+      }
+      const fly = () => {
+        dialog.close();
+        flight?.fly();
+      };
+      button(accountId ? "Save and fly" : "Continue with Google", async () => {
+        if (initials && !validInitials(initials.value)) {
+          status.textContent = "Enter three letters or numbers.";
+          initials.focus();
           return;
         }
-        if (!auth) return location.reload();
-        status.textContent = "Opening Google…";
-        const { error } = await auth.signInWithOAuth({ provider: "google",
-          options: { redirectTo: location.origin + location.pathname } });
-        if (error) throw error;
+        if (!accountId && !check.querySelector("input")!.checked) {
+          status.textContent = "Confirm your age to sign in.";
+          check.querySelector("input")!.focus();
+          return;
+        }
+        if (flight && initials) {
+          const name = setPlayerName(initials.value);
+          if (accountId) {
+            status.textContent = "Saving pilot…";
+            await syncProfile(flight.pilot, false, name);
+            if (dialog.open) fly();
+            return;
+          }
+          status.textContent = "Opening Google…";
+          await signIn({ kind: "pilot", pilot: flight.pilot, name });
+        } else {
+          status.textContent = "Opening Google…";
+          await signIn({ kind: entry === "progress" ? "progress" : "home" });
+        }
       }).className = "primary";
-      button("Keep playing as guest", () => dialog.close());
+      button(flight ? accountId ? "Fly without saving online" : "Fly as guest" : "Keep playing as guest", () => {
+        if (initials && validInitials(initials.value)) setPlayerName(initials.value);
+        fly();
+      });
       return;
     }
     line(email);

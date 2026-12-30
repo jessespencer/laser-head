@@ -172,3 +172,45 @@
 }
 .pilot-profile dt { color: var(--muted); }
 .pilot-profile dd { margin: 0; font-weight: bold; }
+
+.actions > .profile-trigger {
+  --fill: var(--surface);
+  --highlight: var(--hover);
+  --bevel: var(--edge);
+  --relief: inset 0 -4px var(--edge);
+  min-height: 52px;
+  font-size: clamp(12px, 3.5vw, 16px);
+  color: var(--text);
+  border-color: var(--edge);
+}
+.pilot-welcome {
+  padding: 10px;
+  color: var(--accent);
+  background: var(--surface);
+  font: 700 16px/1.4 system-ui, sans-serif;
+  text-align: center;
+}
+.ready-pilot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 14px;
+  background: var(--hover);
+}
+.ready-pilot > div {
+  width: clamp(84px, 14dvh, 128px);
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.ready-pilot img {
+  display: block;
+  image-rendering: pixelated;
+}
+.ready-pilot label { font-weight: bold; }
+.ready-pilot input { margin-top: 4px; }
+#intermission .run-board .profile-trigger {
+  width: 100%;
+  font-size: clamp(10px, 3vw, 14px);
+  white-space: normal;
+}
