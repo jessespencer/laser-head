@@ -48,7 +48,7 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
         I’m at least 13 and old enough to consent where I live.</label>
       <details><summary>Privacy &amp; removal</summary>
         <p>In Leaderboard → World, remove your portrait and keep your score, or delete your whole entry.</p>
-        <p>Cloudflare stores your initials, best score, sharing choices and any shared portrait until deletion. Recovery backups may last seven days.</p>
+        <p>Laser Head stores your initials, best score, sharing choices and any shared portrait until deletion. Recovery backups may last seven days.</p>
         <p>${accountId ? "Sign in with this account to manage your entry on another device." : "A cookie lets anyone using this browser manage your entry. Get a recovery code in World before clearing cookies."}</p>
       </details>
       <div class="world-actions"><button type="submit" class="primary">${current ? "Save changes" : "Post to World"}</button></div>

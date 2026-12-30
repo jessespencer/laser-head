@@ -33,6 +33,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight) {
   const dialog = document.createElement("dialog");
   dialog.className = "world pilot-profile";
   dialog.setAttribute("aria-labelledby", "profile-title");
+  if (!accountId) dialog.classList.add("pilot-sign-in");
   document.body.append(dialog);
   dialog.onclose = () => dialog.remove();
   function render(note = "") {
@@ -68,6 +69,14 @@ export function showProfile(entry: Entry = "board", flight?: Flight) {
       button(label, action);
     }
     if (!accountId || flight) {
+      if (!flight) {
+        dialog.insertAdjacentHTML("afterbegin", `<div class="pilot-banner" aria-hidden="true">
+          <picture>
+            <source media="(prefers-reduced-motion: reduce)" srcset="${import.meta.env.BASE_URL}default-preview-still.png">
+            <img src="${import.meta.env.BASE_URL}default-preview-pixel.gif" alt="">
+          </picture>
+        </div>`);
+      }
       let initials: HTMLInputElement | undefined;
       if (flight) {
         // Keep the keyboard closed on phones until the player taps their initials.
@@ -89,9 +98,9 @@ export function showProfile(entry: Entry = "board", flight?: Flight) {
           : "Sign in to save this pixel pilot, laser positions, best score and unlocks across devices. This replaces any previous account pilot.");
         line("Your original photo stays here. Posting to World is optional.");
       } else if (entry === "progress") {
-        line("Sign in to keep your best score and unlocks across devices. The higher score wins. Your guest save stays here.");
+        line("Keep your best score and unlocks on any device. Your guest save stays here.");
       } else {
-        line("Bring back your pilot, best score and unlocks on any device. Import guest progress anytime from My profile.");
+        line("Take your pilot, high score and unlocks to any device.");
       }
       const check = document.createElement("label");
       if (!accountId) {
@@ -100,8 +109,8 @@ export function showProfile(entry: Entry = "board", flight?: Flight) {
         details.append(check);
         check.onchange = () => { status.textContent = ""; };
         const privacy = document.createElement("details");
-        privacy.innerHTML = "<summary>How your save works</summary><p>Google and Supabase handle sign-in. Cloudflare stores your private game profile and stats. Only save faces you have permission to use. Sign out on shared devices.</p>";
-        details.append(privacy);
+        privacy.innerHTML = "<summary>How your save works</summary><p>Laser Head stores only your game profile and stats. Only save faces you have permission to use. Sign out on shared devices.</p>";
+        dialog.append(privacy);
       }
       const fly = () => {
         dialog.close();
