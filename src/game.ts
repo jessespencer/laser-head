@@ -90,7 +90,7 @@ let animId = 0;
 let dpr = 1;
 let onRestart: () => void;
 let onUpload: () => void;
-type ResultsHandler = (dialog: HTMLDialogElement, run: RunSummary, firstBest: boolean) => void;
+type ResultsHandler = (dialog: HTMLDialogElement, run: RunSummary, record: boolean) => void;
 let onResults: ResultsHandler | undefined;
 
 export const playtest = import.meta.env.DEV && new URLSearchParams(location.search).has("playtest");
@@ -647,7 +647,7 @@ async function endGame() {
   openIntermission(result + `<section class="run-board">
     <h3>${status}</h3>
   </section>` + actions, record);
-  onResults?.(overlay, summary, record && !priorBest?.score);
+  onResults?.(overlay, summary, record);
   document.getElementById("retry")!.onclick = () => leave(true);
 }
 

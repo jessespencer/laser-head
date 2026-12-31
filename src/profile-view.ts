@@ -156,7 +156,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       } else if (entry === "board") {
         line("Sign in to see the top ten and post your best score. Nothing is posted automatically.");
       } else if (entry === "progress") {
-        line("Keep your best score, stats and unlocks on any device. Your guest save stays here.");
+        line("Save your best score, stats and unlocks with Google. Then choose Post personal best on the leaderboard. Nothing is posted automatically.");
       } else {
         line("Take your pilot, high score and unlocks to any device.");
       }

@@ -808,7 +808,7 @@ function launchGame() {
     () => launchGame(), // restart
     () => showUploadScreen(), // back to upload (ESC skips align screen)
     startingLevel,
-    { onResults: (dialog, run, firstBest) => {
+    { onResults: (dialog, run, record) => {
       recordStats(run);
       const menu = dialog.querySelector<HTMLButtonElement>("#menu")!;
       if (accountId && run.score > 0) bindWorldPost(dialog, worldPilot(), run.name, run.score, note => {
@@ -816,11 +816,24 @@ function launchGame() {
         menu.click();
         location.hash = "world";
       });
-      if (accountId || firstBest) profileButton(dialog.querySelector(".run-board")!, "progress", () => {
+      const board = dialog.querySelector<HTMLElement>(".run-board")!;
+      if (accountId || record) profileButton(board, "progress", () => {
         menu.click();
         saveProgress = !accountId;
         location.hash = "profile";
       });
+      if (record && accountsEnabled) {
+        const action = board.querySelector<HTMLButtonElement>(accountId ? ".world-post" : ".profile-trigger")!;
+        action.textContent = accountId ? "Post to leaderboard" : "Sign in to post";
+        action.classList.add("primary");
+        dialog.querySelector("#retry")!.classList.remove("primary");
+        const hint = document.createElement("p");
+        hint.textContent = accountId ? "Review your entry before posting." : "Save your progress with Google, then post to the leaderboard.";
+        hint.id = "post-hint";
+        action.before(hint);
+        action.setAttribute("aria-describedby", hint.id);
+        action.focus();
+      }
     } },
   );
 }
