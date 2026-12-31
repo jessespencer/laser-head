@@ -1,6 +1,6 @@
 import { accountId, accountsEnabled } from "./account";
 import { bootProfile, recordStats, syncProfile } from "./profile";
-import { avatar, profileButton, showProfile } from "./profile-view";
+import { profileButton, showProfile } from "./profile-view";
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent, bindClearPhotos } from "./portrait-consent";
 import { playtest, startGame } from "./game";
@@ -145,14 +145,23 @@ function bindSettings() {
   return labels;
 }
 
-function showUploadScreen() {
-  const progress = campaign(collection());
-  canvas.style.display = "none";
-  uploadScreen.style.display = "grid";
-  uploadScreen.innerHTML = `
-    <section class="cabinet">
-      <div class="backdrop" aria-hidden="true"></div>
-      <header>
+const tipJar = `<a class="tip-jar" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
+           aria-label="Tip jar (opens in a new tab)">
+          <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="var(--ink)" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/>
+            <path fill="var(--gold-edge)" d="M5 1h6v1h2v2h1v1h1v6h-1v1h-1v2h-2v1H5v-1H3v-2H2v-1H1V5h1V4h1V2h2z"/>
+            <path fill="var(--gold)" d="M5 1h6v1h1v1h1v2h1v5h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
+            <path fill="var(--gold-edge)" d="M7 4h2v7H7V6H6V5h1z"/>
+            <path fill="var(--beam)" d="M5 2h5v1H5v2H4v2H3V5h1V3h1z"/>
+            <path class="glint" fill="var(--shade-glint)" d="M12 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/>
+          </svg>
+          Tip jar
+        </a>`;
+
+function gameHeader() {
+  return `
+      <header class="game-header">
+        <button id="home">Game</button>
         <button id="scores">
           <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
             <path fill="var(--ink)" fill-rule="evenodd" d="M3 0h10v1h3v5h-1v1h-1v1h-2v1h-1v1H9v2h3v1h1v3H3v-3h1v-1h3v-2H5V9H4V8H2V7H1V6H0V1h3z M2 3v2h1V3z M13 3v2h1V3z"/>
@@ -171,6 +180,60 @@ function showUploadScreen() {
           ${iconButton("theme", "Change theme")}
         </nav>
       </header>
+      <dialog id="credits" aria-labelledby="credits-title">
+        <h2 id="credits-title">Laser Head</h2>
+        <p>Version ${import.meta.env.VITE_GAME_VERSION}</p>
+        <p>Created by <strong>Jesse Spencer</strong><br>
+          <a href="https://jessespencer.dev/" target="_blank" rel="noopener">jessespencer.dev</a>
+        </p>
+        <p>Laser Circuit pixel font<br>Sound and music made with Web Audio</p>
+        <p>Portraits use MediaPipe Tasks Vision and Selfie Multiclass on your device.</p>
+        <div class="credits-links">
+          <a href="${import.meta.env.BASE_URL}third-party-notices.txt" target="_blank" rel="noopener">
+            Licenses and credits
+          </a>
+        </div>
+        <button type="button" id="clear-scores-photos" aria-haspopup="dialog" hidden>Clear portraits</button>
+        ${!accountId ? '<button type="button" id="restore-guest" aria-haspopup="dialog">Restore guest entry</button>' : ""}
+        <form method="dialog"><button autofocus>Back</button></form>
+      </dialog>
+`;
+}
+
+function bindHeader(active: "home" | "profile" | "world") {
+  uploadScreen.querySelector(".credits-links")!.append(privacyLink);
+  const home = document.getElementById("home")!;
+  home.onclick = () => { location.hash = ""; };
+  const labels = bindSettings();
+  const scores = document.getElementById("scores")!;
+  const credits = document.querySelector<HTMLDialogElement>("#credits")!;
+  document.getElementById("about")!.onclick = () => credits.showModal();
+  if (!accountId) bindGuestRestore(document.getElementById("restore-guest")!);
+  scores.onclick = () => { location.hash = "world"; };
+  if (!playtest) profileButton(uploadScreen.querySelector(".home-account")!, "home", () => { location.hash = "profile"; });
+  bindClearPhotos(credits, () => {
+    uploaded?.image.removeAttribute("src");
+    uploaded = null;
+    remembered = false;
+    selectedPilot = null;
+    showPage();
+    document.getElementById("drop-zone")?.focus();
+  });
+
+  const current = active === "home" ? home : active === "world" ? scores : uploadScreen.querySelector(".profile-trigger");
+  current?.setAttribute("aria-current", "page");
+  if (active !== "home") document.getElementById("story")!.onclick = () => { location.hash = "story"; };
+  return labels;
+}
+
+function showUploadScreen() {
+  const progress = campaign(collection());
+  canvas.style.display = "none";
+  uploadScreen.style.display = "grid";
+  uploadScreen.innerHTML = `
+    <section class="cabinet">
+      <div class="backdrop" aria-hidden="true"></div>
+      ${gameHeader()}
       <div class="stage">
         <h1 class="scene" aria-label="Laser Head">
           <picture>
@@ -202,39 +265,11 @@ function showUploadScreen() {
         <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> / <kbd>Esc</kbd> Pause / resume</span>
       </footer>
       <footer class="touch" id="touch-help"></footer>
-        <a class="tip-jar" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
-           aria-label="Tip jar (opens in a new tab)">
-          <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
-            <path fill="var(--ink)" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/>
-            <path fill="var(--gold-edge)" d="M5 1h6v1h2v2h1v1h1v6h-1v1h-1v2h-2v1H5v-1H3v-2H2v-1H1V5h1V4h1V2h2z"/>
-            <path fill="var(--gold)" d="M5 1h6v1h1v1h1v2h1v5h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
-            <path fill="var(--gold-edge)" d="M7 4h2v7H7V6H6V5h1z"/>
-            <path fill="var(--beam)" d="M5 2h5v1H5v2H4v2H3V5h1V3h1z"/>
-            <path class="glint" fill="var(--shade-glint)" d="M12 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/>
-          </svg>
-          Tip jar
-        </a>
+        ${tipJar}
       </div>
-      <dialog id="credits" aria-labelledby="credits-title">
-        <h2 id="credits-title">Laser Head</h2>
-        <p>Version ${import.meta.env.VITE_GAME_VERSION}</p>
-        <p>Created by <strong>Jesse Spencer</strong><br>
-          <a href="https://jessespencer.dev/" target="_blank" rel="noopener">jessespencer.dev</a>
-        </p>
-        <p>Laser Circuit pixel font<br>Sound and music made with Web Audio</p>
-        <p>Portraits use MediaPipe Tasks Vision and Selfie Multiclass on your device.</p>
-        <div class="credits-links">
-          <a href="${import.meta.env.BASE_URL}third-party-notices.txt" target="_blank" rel="noopener">
-            Licenses and credits
-          </a>
-        </div>
-        <button type="button" id="clear-scores-photos" aria-haspopup="dialog" hidden>Clear portraits</button>
-        ${!accountId ? '<button type="button" id="restore-guest" aria-haspopup="dialog">Restore guest entry</button>' : ""}
-        <form method="dialog"><button autofocus>Back</button></form>
-      </dialog>
     </section>`;
 
-  uploadScreen.querySelector(".credits-links")!.append(privacyLink);
+
 
   const sky = drawTitleSky(document.querySelector(".backdrop")!);
   const marquee = drawMarquee(document.querySelector("#logo")!);
@@ -275,22 +310,7 @@ function showUploadScreen() {
     };
   }
 
-  const labels = bindSettings();
-  const scores = document.getElementById("scores")!;
-  const credits = document.querySelector<HTMLDialogElement>("#credits")!;
-  document.getElementById("about")!.onclick = () => credits.showModal();
-  if (!accountId) bindGuestRestore(document.getElementById("restore-guest")!);
-  scores.onclick = () => { location.hash = "world"; };
-  if (!playtest) profileButton(uploadScreen.querySelector(".home-account")!, "home", () => { location.hash = "profile"; });
-  bindClearPhotos(credits, () => {
-    uploaded?.image.removeAttribute("src");
-    uploaded = null;
-    remembered = false;
-    selectedPilot = null;
-    showUploadScreen();
-    document.getElementById("drop-zone")!.focus();
-  });
-
+  const labels = bindHeader("home");
   const start = document.getElementById("play-btn")!;
   function showControls() {
     const movementKeys = "<kbd>WASD</kbd> / <kbd>Arrows</kbd>";
@@ -359,7 +379,7 @@ window.addEventListener("keydown", (e) => {
   if (!e.repeat && uploadScreen.style.display !== "none") syncTitleMusic();
   if (uploadScreen.querySelector(".portrait-editor[inert]")) return;
   if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
-    const tip = uploadScreen.querySelector<HTMLElement>('.player-page :is(.items button, .page-tools button):focus:not([data-dismissed])');
+    const tip = uploadScreen.querySelector<HTMLElement>('.player-page :is(.items button, .game-header .icon-button):focus:not([data-dismissed])');
     if (tip) { tip.setAttribute("data-dismissed", ""); return; }
     if (uploadScreen.querySelector(".player-page")) {
       const cancel = uploadScreen.querySelector<HTMLButtonElement>(".world-editor button[type=button]");
@@ -381,15 +401,16 @@ function showPage(message = "") {
   const world = location.hash === "#world" || editPortrait;
   if (editPortrait) history.replaceState(null, "", location.pathname + location.search + "#world");
   if (!world && location.hash !== "#profile") {
-    const from = uploadScreen.querySelector(".player-page [aria-current]")?.getAttribute("href");
-    const quest = location.hash === "#quest";
+    const from = uploadScreen.querySelector(".player-page [aria-current]");
+    const quest = location.hash === "#quest" || location.hash === "#story";
+    const story = location.hash === "#story";
     if (quest) history.replaceState(null, "", location.pathname + location.search);
     showUploadScreen();
     if (quest) {
-      document.getElementById("play-btn")!.click();
+      document.getElementById(story ? "story" : "play-btn")!.click();
       return;
     }
-    if (from) uploadScreen.querySelector<HTMLElement>(from === "#world" ? "#scores" : ".profile-trigger")?.focus();
+    if (from) uploadScreen.querySelector<HTMLElement>(from.id === "scores" ? "#scores" : ".profile-trigger")?.focus();
     return;
   }
   stopTitle();
@@ -400,21 +421,13 @@ function showPage(message = "") {
   uploadScreen.innerHTML = `
     <section class="player-page">
       <div class="backdrop" aria-hidden="true"></div>
-      <nav aria-label="Laser Head">
-        <a href="#">← Game</a>
-        <canvas aria-label="Laser Head"></canvas>
-        <div class="page-tools">${iconButton("sound", "Sound effects")}${iconButton("music", "Music")}${iconButton("theme", "Change theme")}</div>
-        <a href="#profile">Profile</a>
-        <a href="#world">Leaderboard</a>
-      </nav>
+      ${gameHeader()}
       <h1 tabindex="-1">${world ? "World leaderboard" : accountId ? "My profile" : "Sign in"}</h1>
       <div class="world"></div>
+      <div class="cabinet-bottom">${tipJar}</div>
     </section>`;
   const page = uploadScreen.querySelector(".player-page")!;
-  page.querySelector(world ? '[href="#world"]' : '[href="#profile"]')!.setAttribute("aria-current", "page");
-  if (accountId) page.querySelector('[href="#profile"]')!.prepend(avatar());
-  bindSettings();
-  drawMarquee(page.querySelector("nav canvas")!)(0);
+  bindHeader(world ? "world" : "profile");
   drawTitleSky(page.querySelector(".backdrop")!)(0);
   const host = page.querySelector<HTMLElement>(".world")!;
   if (!accountsEnabled) host.textContent = "Sign-in is unavailable. You can still play as a guest.";

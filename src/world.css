@@ -177,13 +177,10 @@
 .cabinet-bottom footer { margin-inline: auto; flex-wrap: wrap; }
 .cabinet-bottom .tip-jar { margin: 0; min-height: 44px; font-size: 12px; }
 @media (max-width: 950px) {
-  .cabinet header { flex-wrap: wrap; }
-  .cabinet header nav { margin-left: auto; }
   .cabinet-bottom footer { gap: 6px 12px; }
 }
 @media (max-width: 740px) {
   .home-account { margin-right: 0; }
-  .cabinet header nav { width: 100%; justify-content: space-between; }
   .home-account .profile-trigger { font: 700 14px system-ui,sans-serif; text-transform: none; }
   .cabinet-bottom .tip-jar { padding: 4px 6px; font-size: 10px; }
   .cabinet-bottom footer { font-size: 12px; padding: 8px; }

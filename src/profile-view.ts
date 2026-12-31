@@ -8,7 +8,7 @@ import { readPilot, savePilot, type SavedPilot } from "./saved-pilot";
 import { defaultSprite, pilotCanvas } from "./avatar-view";
 import { bindPortraitConsent } from "./portrait-consent";
 
-export function avatar() {
+function avatar() {
   const image = profile?.pilot && pilotCanvas(profile.pilot.pixels);
   if (image) return image;
   const fallback = new Image();
@@ -74,8 +74,6 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
   function render(note = "") {
     editing = false;
     refreshWelcome();
-    const nav = document.querySelector('.player-page a[href="#profile"]');
-    if (nav && profile) nav.replaceChildren(avatar(), "Profile");
     dialog.innerHTML = `<h2 id="profile-title">${flight ? "Your pilot is ready" : accountId ? "My profile" : entry === "board" ? "World leaderboard" : entry === "home" ? "Sign in" : "Save your pilot"}</h2>
       <div class="details"></div><p role="status"></p><div class="world-actions"></div>`;
     const title = dialog.querySelector("h2")!;
