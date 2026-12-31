@@ -6,10 +6,22 @@ import type { Player } from "./types";
 import type { Sim } from "./sim";
 
 type Sector = Sim["sector"];
-type Mood = "pause" | "out" | "dazed" | "win";
+type Mood = "pause" | "out" | "dazed" | "win" | "locker";
 
 export const gear = {
-  1: { name: "Boulder cap", pixels: [
+  1: { name: "Hipster fedora", pixels: [
+    "....iiiii...iiii.....",
+    "....iaaaaiiiaaaai....",
+    "...ia++aaaaaaaaai....",
+    "...iaaaaaaaaaaaai....",
+    "...iaaaaaaaaaaaaai...",
+    "...bbbbbbbbbbbbbbb...",
+    "...baaabbbbbbbbbbb...",
+    "..iiiiiiiiiiiiiiiii..",
+    "aaaaaaaaaaaaaaaaaaaaa",
+    ".iiiiiiiiiiiiiiiiiii.",
+  ] },
+  2: { name: "Boulder cap", pixels: [
     "....aaaaaaa.......",
     "..aaaaaaaaaaa.....",
     ".aaabbbbbbaaaa....",
@@ -19,18 +31,20 @@ export const gear = {
     "bbbbbbbbbbbbbbbbbb",
     "..........aaaaaaaa",
   ] },
-  2: { name: "Santa hat", pixels: [
-    ".....pppppp.......",
-    "...ppprrrrpp......",
-    "..pprrrrrrrpp.....",
-    ".ppprrrrrrrrpp....",
-    ".++rrrrrrrrrrpp...",
-    "++++rrrrrrrrrrpp..",
-    ".++.rrrrrrrrrrrp..",
-    "...++++++++++++++.",
-    "...++++++++++++++.",
+  3: { name: "Santa hat", pixels: [
+    ".....rrrrrr...........",
+    "...rrppprrrrr.........",
+    "..rrr..rrrrrrr........",
+    "..rr..rrprrrrrr.......",
+    ".+++.rrprrrrrrrr......",
+    "+++++rrprrrrrrrrr.....",
+    "+++++rprrrrrrrrrrr....",
+    ".+++.rrrrrrrrrrrrrr...",
+    "....++++++++++++++++..",
+    "...++++++++++++++++++.",
+    "....++++++++++++++++..",
   ] },
-  3: { name: "Conductor cap", pixels: [
+  4: { name: "Conductor cap", pixels: [
     "...bbbbbbbbbbbb...",
     ".bbbvvvvvvvvvvbbb.",
     "bbvvvvvvgggvvvvvbb",
@@ -40,8 +54,8 @@ export const gear = {
     "..bbbbbbbbbbbbbbb.",
     ".......bbbbbbbbbbb",
   ] },
-  4: { name: "Ski goggles", pixels: [] },
-  5: { name: "Aspen beanie", pixels: [
+  5: { name: "Ski goggles", pixels: [] },
+  6: { name: "Aspen beanie", pixels: [
     "....ppp...........",
     "...p++pp..........",
     "...ppppp..........",
@@ -57,7 +71,7 @@ export const gear = {
     "prpprpprpprpp+++pp",
     ".rrrrrrrrrrrrrrrr.",
   ] },
-  6: { name: "Raft helmet", pixels: [
+  7: { name: "Raft helmet", pixels: [
     "......oooooo......",
     "....oggggggggo....",
     "...ogg++++ggggo...",
@@ -74,7 +88,7 @@ export const gear = {
     "..ogo.............",
     "..ooo.............",
   ] },
-  7: { name: "Cowboy hat", pixels: [
+  8: { name: "Cowboy hat", pixels: [
     ".......ooo...ooo.......",
     "......ogggggggggo......",
     "......ogggggggggo......",
@@ -85,7 +99,7 @@ export const gear = {
     ".ooooooooooooooooooooo.",
     "...ggggggggggggggggg...",
   ] },
-  8: { name: "Champion crown", pixels: [
+  9: { name: "Champion crown", pixels: [
     ".......g.......",
     "g.....g+g.....g",
     "gg...ggggg...gg",
@@ -94,17 +108,6 @@ export const gear = {
     ".g+++g+++g+++g.",
     ".ooooooooooooo.",
     ".ggggggggggggg.",
-  ] },
-  9: { name: "Captain’s cap", pixels: [
-    ".....++++++++++.....",
-    "..+++aaaaaaaaaa+++..",
-    ".++aaaaaaaaaaaaaa++.",
-    "++aaaaggggggggaaaa++",
-    ".aaabbbgg++ggbbbaaa.",
-    "..bbbbbbggggbbbbbb..",
-    "..gggggggggggggggg..",
-    "...bbbbbbbbbbbbbbbbb",
-    "............bbbbbbbb",
   ] },
 } satisfies Record<Sector, { name: string; pixels: string[] }>;
 
@@ -231,13 +234,15 @@ export function dialogPortrait(player: Pick<Player, "image" | "eyeOffsets">, moo
       const z = ["aaaaa", "...a.", "..a..", ".a...", "aaaaa"];
       stamp(z, 78, 24);
       stamp(z, 88, 14, 2);
-    } else if (mood === "win") {
-      if (level === 4) glasses(true, 0);
-      else stamp(gear[level].pixels, 56, level === 5 ? 17 : level === 6 ? 23 : 14, 2);
-      stamp(shine, 24, 25, 2);
-      stamp(shine, 88, 36, 2);
-      stamp(shine, 28, 44);
-      stamp(shine, 83, 16);
+    } else if (mood === "win" || mood === "locker") {
+      if (level === 5) glasses(true, 0);
+      else stamp(gear[level].pixels, 56, level === 6 ? 20 : level === 7 ? 26 : 17, 2);
+      if (mood === "win") {
+        stamp(shine, 24, 25, 2);
+        stamp(shine, 88, 36, 2);
+        stamp(shine, 28, 44);
+        stamp(shine, 83, 16);
+      }
     } else if (mood === "dazed") {
       const squint = ["+..", ".+.", "..+", ".+.", "+.."];
       for (const [i, eye] of eyes.entries()) stamp(i ? mirror(squint) : squint, eye.x, eye.y);
