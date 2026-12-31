@@ -27,6 +27,7 @@ export function profileButton(host: HTMLElement, entry: Entry, open: () => void)
   trigger.className = "profile-trigger";
   trigger.textContent = accountId ? "My profile" : entry === "progress" ? "Save progress with Google"
     : entry === "home" ? "Sign in with Google" : "Save pilot";
+  if (entry === "home" && !accountId) trigger.innerHTML = "Sign in<span> with Google</span>";
   trigger.onclick = open;
   host.append(trigger);
   if (entry === "home" && accountId) refreshWelcome();
@@ -37,9 +38,6 @@ function refreshWelcome() {
   if (trigger && profile) {
     trigger.classList.add("pilot-welcome");
     trigger.textContent = "Profile";
-    const initials = document.createElement("b");
-    initials.textContent = profile.name;
-    trigger.append(initials);
     trigger.prepend(avatar());
   }
 }
@@ -74,7 +72,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
   function render(note = "") {
     editing = false;
     refreshWelcome();
-    dialog.innerHTML = `<h2 id="profile-title">${flight ? "Your pilot is ready" : accountId ? "My profile" : entry === "board" ? "World leaderboard" : entry === "home" ? "Sign in" : "Save your pilot"}</h2>
+    dialog.innerHTML = `<h2 id="profile-title">${flight ? "Your pilot is ready" : accountId ? "My profile" : entry === "board" ? "Leaderboard" : entry === "home" ? "Sign in" : "Save your pilot"}</h2>
       <div class="details"></div><p role="status"></p><div class="world-actions"></div>`;
     const title = dialog.querySelector("h2")!;
     title.tabIndex = -1;
@@ -95,6 +93,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
     function button(label: string, action: () => void | Promise<void>) {
       const b = document.createElement("button");
       b.textContent = label;
+        if (label === "Back") b.className = "back-action";
       group.append(b);
       b.onclick = async () => {
         const buttons = dialog.querySelectorAll("button");
@@ -116,7 +115,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       line(text);
       actions.replaceChildren();
       status.textContent = "";
-      button("Cancel", () => render()).focus();
+      button("Back", () => render()).focus();
       button(label, async () => {
         saving = true;
         try { await action(); }
@@ -151,7 +150,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         };
         line(accountId ? "Save this pixel pilot and laser positions to your account, replacing any previous pilot."
           : "Sign in to save this pixel pilot, laser positions, best score, stats and unlocks across devices. This replaces any previous account pilot.");
-        line("Your original photo stays here. These initials also apply to any posted World score.");
+        line("Your photo stays on this device. These initials also appear on any leaderboard entry.");
       } else if (entry === "board") {
         line("Sign in to see the top ten and post your best score. Nothing is posted automatically.");
       } else if (entry === "progress") {
@@ -162,7 +161,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       const check = document.createElement("label");
       if (!accountId) {
         check.className = "world-check";
-        check.innerHTML = '<input type="checkbox"> I’m at least 13 and old enough to consent where I live.';
+        check.innerHTML = '<input type="checkbox"> I’m 13+ and old enough to consent where I live.';
         details.append(check);
         check.onchange = () => { status.textContent = ""; };
         const privacy = document.createElement("details");
@@ -261,7 +260,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         if (!rank.isConnected) return;
         const place = board.top.findIndex(row => row.mine);
         const entry = board.own ?? board.top[place];
-        rank.textContent = place >= 0 ? `#${place + 1} in the world →` : entry ? "View posted score →" :
+        rank.textContent = place >= 0 ? `#${place + 1} on the leaderboard →` : entry ? "View posted score →" :
           profile?.best ? "Post personal best →" : "View leaderboard →";
         if (entry && profile && entry.score < profile.best) rank.textContent = (place >= 0 ? "#" + (place + 1) + " · " : "") + entry.score.toLocaleString() + " posted · Update →";
         if (entry && profile && entry.name !== profile.name) {
@@ -318,7 +317,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         });
         save.className = "primary";
         field.onkeydown = event => { if (event.key === "Enter") save.click(); };
-        button("Cancel", () => render());
+        button("Back", () => render());
         field.focus();
         field.select();
       });
@@ -331,9 +330,9 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
     }
     group = actions;
     if (syncError || !profile) button("Retry save", async () => {
-      status.textContent = "Syncing progress…";
+      status.textContent = "Saving progress…";
       await syncProfile();
-      render("Progress synced.");
+      render("Progress saved.");
     });
     const settings = document.createElement("details");
     settings.innerHTML = "<summary>Account &amp; saves</summary><p></p><div class='save-options'></div>";
@@ -349,11 +348,11 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         ? `Recover ${pendingGuestGames} guest ${pendingGuestGames === 1 ? "game" : "games"} from this browser with kills and best chain. `
         : "";
       button("Add guest progress", () =>
-        confirm(`${recovery}Combine unlocks and keep the higher best score? Already imported games won’t count twice. Your guest save stays here.`,
-          "Import", async () => {
-            status.textContent = "Importing progress…";
+        confirm(`${recovery}Combine unlocks and keep the higher best score? Games you’ve already added won’t count twice. Your guest save stays here.`,
+          "Add progress", async () => {
+            status.textContent = "Adding progress…";
             await syncProfile(undefined, true);
-            if (pendingGuestGames) return render("Some stats didn’t sync. Try importing again.");
+            if (pendingGuestGames) return render("Some stats didn’t save. Try again.");
             if (entry === "home") history.replaceState(null, "", location.pathname + "#profile");
             location.reload();
           }));
@@ -362,20 +361,20 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
     const sameAvatar = pilot && profile?.pilot && pilot.pixels === profile.pilot.pixels &&
       JSON.stringify(pilot.eyes) === JSON.stringify(profile.pilot.eyes);
     if (pilot && !sameAvatar) button("Use browser avatar", () =>
-      confirm(`Replace your private account pilot with this browser’s ${readPilot() ? "saved" : "guest"} pixel face and laser positions? Your original photo stays here. Only save a face you have permission to use.`,
-        "Save face", async () => {
+      confirm(`Use this browser’s ${readPilot() ? "saved" : "guest"} avatar and laser positions for your profile? Only save faces you have permission to use.`,
+        "Save avatar", async () => {
           await syncProfile(pilot);
           if (!savePilot(pilot)) throw new Error("Saved online. Could not save locally.");
           location.reload();
         }));
     if (profile?.pilot) {
-      if (!sameAvatar) button("Use account avatar", () => confirm("Replace this device’s saved account pilot and laser positions?", "Use face", async () => {
+      if (!sameAvatar) button("Use account avatar", () => confirm("Replace the avatar and laser positions on this device with the ones from your profile?", "Use avatar", async () => {
         if (!savePilot(profile!.pilot)) throw new Error("Could not save locally.");
         location.reload();
       }));
-      button("Remove saved avatar", () => confirm("Delete the private cloud face and laser positions? Device saves and World portraits stay as they are.", "Remove", async () => {
+      button("Remove saved avatar", () => confirm("Remove your saved avatar and laser positions from your profile? Your browser copy and leaderboard portrait will stay.", "Remove", async () => {
         await syncProfile(null);
-        render("Account avatar removed. Your local pilot is unchanged.");
+        render("Saved avatar removed. Your pilot on this device is unchanged.");
       }));
     }
     settings.addEventListener("toggle", async () => {
@@ -388,14 +387,14 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       const show = (row: { name: string; score: number; portrait: boolean }) =>
         row.name + " · " + row.score.toLocaleString() + (row.portrait ? " with portrait" : "");
       const message = account
-        ? `Combine guest ${show(guest)} with your World entry ${show(account)}? The higher score and its portrait choice will stay on World.`
-        : `Move ${show(guest)} from this browser to your account on the World leaderboard?`;
+        ? `Combine guest ${show(guest)} with your leaderboard entry ${show(account)}? The leaderboard keeps the higher score and its portrait.`
+        : `Move ${show(guest)} from this browser to your account on the leaderboard?`;
       group = settings.querySelector(".save-options")!;
       const move = button("Review guest score", () =>
         confirm(message + " Your profile initials will appear on the score. This is permanent. The guest recovery code will stop working. Private progress won’t change.",
           account ? "Combine scores" : "Move score", async () => {
             const result = await api("/link", { confirmMerge: confirmation });
-            render(result.linked ? "World score moved to your account." : "Scores changed. Review them again.");
+            render(result.linked ? "Leaderboard score added to your account." : "Scores changed. Review them again.");
           }));
       info.after(move);
     }, { once: true });

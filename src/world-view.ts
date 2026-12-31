@@ -15,6 +15,7 @@ function button(text: string, action: () => void) {
   const element = document.createElement("button");
   element.type = "button";
   element.textContent = text;
+  if (text === "Back") element.className = "back-action";
   element.onclick = action;
   return element;
 }
@@ -24,7 +25,7 @@ function message(host: HTMLElement, text: string) {
 }
 
 function failure(error: unknown) {
-  return error instanceof Error && error.name === "Error" ? error.message : "Couldn’t reach World. Please try again.";
+  return error instanceof Error && error.name === "Error" ? error.message : "Couldn’t load the leaderboard. Please try again.";
 }
 
 // A player who switched away from an uploaded pilot (null) keeps initials.
@@ -52,7 +53,7 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
   const pixels = profile?.pilot?.pixels ?? (pilot && pilot !== "default" ? pilotPixels(pilot.image) : null);
   host.innerHTML = `
     <form class="world-editor">
-      <h2>${current?.score === score ? "Edit entry" : "Post to World"}</h2>
+      <h2>${current?.score === score ? "Edit entry" : "Post score"}</h2>
       <div class="world-preview">
         <strong></strong><b>${score.toLocaleString()}</b>
       </div>
@@ -62,7 +63,7 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
         I have permission to share this face.</label>
       ${confirmedAge() ? "" : `<label class="world-check"><input type="checkbox" name="eligible" required>
         I’m 13+ and old enough to consent where I live.</label>`}
-      <div class="world-actions"><button type="submit" class="primary">${current?.score === score ? "Save changes" : "Post to World"}</button></div>
+      <div class="world-actions"><button type="submit" class="primary">${current?.score === score ? "Save changes" : "Post score"}</button></div>
       <p role="status"></p>
       <a class="post-privacy" href="./privacy.html#world" target="_blank" rel="noopener" aria-label="Privacy (opens in a new tab)">Privacy ↗</a>
     </form>`;
@@ -98,7 +99,7 @@ function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: numbe
   field.onchange = update;
   update();
   const actions = form.querySelector(".world-actions")!;
-  actions.append(button("Cancel", cancel));
+  actions.append(button("Back", cancel));
   field.focus();
   form.onsubmit = async event => {
     event.preventDefault();
@@ -166,7 +167,7 @@ function entryRow(entry: WorldEntry, rank: string) {
 }
 
 export async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "", editPortrait = false) {
-  host.innerHTML = '<p role="status">Loading World…</p><div class="world-list"></div><div class="world-actions"></div>';
+  host.innerHTML = '<p role="status">Loading leaderboard…</p><div class="world-list"></div><div class="world-actions"></div>';
   const list = host.querySelector<HTMLElement>(".world-list")!;
   const actions = host.querySelector<HTMLElement>(".world-actions")!;
   const refresh = (status = "") => void renderWorld(host, pilot, status);
@@ -185,7 +186,7 @@ export async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "
       }
     });
     confirm.className = "danger";
-    const cancel = button("Cancel", () => refresh());
+    const cancel = button("Back", () => refresh());
     actions.replaceChildren(cancel, confirm);
     cancel.focus();
   }
@@ -210,12 +211,12 @@ export async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "
     const goal = document.createElement("span");
     const projected = board.top.filter(row => !row.mine && row.score >= best).length + 1;
     goal.textContent = best > (mine?.score ?? 0) && projected <= 10 && board.top.length && (place < 0 || projected < place + 1)
-      ? `Post your personal best for #${projected}.` : place === 0 ? "You lead the world!" : !board.top.length ? "Be first on the board." :
+      ? `Post your personal best for #${projected}.` : place === 0 ? "You’re #1 on the leaderboard!" : !board.top.length ? "Be first on the leaderboard." :
       target ? `Beat ${target.score.toLocaleString()} for ${place > 0 ? "#" + place : "the top 10"}.` :
       best ? "Post your best to join the top ten." : "Finish a run to join the top ten.";
     summary.append(heading, goal);
     if (best > (mine?.score ?? 0)) {
-      const post = button(mine ? "Post " + best.toLocaleString() : "Post best score", () =>
+      const post = button(mine ? "Post " + best.toLocaleString() : "Post personal best", () =>
         editor(host, pilot, getPlayerName(), best, () => refresh(), mine));
       post.className = "primary";
       summary.append(post);
@@ -238,7 +239,7 @@ export async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "
       if (mine.portrait || mine.defaultHead) manage.append(button("Remove portrait", () =>
         confirmAction("Remove", "Remove your leaderboard portrait and keep your score?", "/remove", "Portrait removed.")));
       manage.append(button("Delete entry", () =>
-        confirmAction("Delete", "Delete your leaderboard entry? Your private stats and best score stay saved.", "/delete", "Entry deleted.")));
+        confirmAction("Delete", "Delete your leaderboard entry? Your private stats and best score stay saved.", "/delete", "Leaderboard entry deleted.")));
       actions.append(manage);
     }
   } catch (error) {
@@ -264,7 +265,7 @@ export function bindGuestRestore(trigger: HTMLElement) {
     const actions = host.querySelector<HTMLElement>(".world-actions")!;
     list.innerHTML = '<label>Private recovery code<input name="code" autocomplete="off" maxlength="36"></label>';
     const code = list.querySelector("input")!;
-    message(host, "Restore a previous guest entry to this browser. Sign in and review it under Account & saves to add it to World.");
+    message(host, "Restore your guest score on this browser. Then sign in and open Account & saves to add it to the leaderboard.");
     // The Worker decides at submission time whether a merge is needed —
     // another tab may have posted an entry since this form opened — and
     // answers merge_required naming both entries. Nothing changes until
@@ -303,7 +304,7 @@ export function bindGuestRestore(trigger: HTMLElement) {
             ? ", including its portrait" : ""}, its recovery code stops working, ` +
           "and the previous browser is signed out. Nothing has changed yet.");
         code.disabled = true;
-        const cancel = button("Cancel", () => dialog.close());
+        const cancel = button("Back", () => dialog.close());
         const merge = button("Merge entries", async () => {
           merge.disabled = true;
           cancel.disabled = true;
@@ -323,14 +324,14 @@ export function bindGuestRestore(trigger: HTMLElement) {
       await attempt();
       restore.disabled = false;
     });
-    actions.replaceChildren(button("Cancel", () => dialog.close()), restore);
+    actions.replaceChildren(button("Back", () => dialog.close()), restore);
     code.focus();
   };
 }
 
 export function bindWorldPost(dialog: HTMLDialogElement, pilot: WorldPilot, name: string, score: number, posted: (note: string) => void) {
   const run = dialog.querySelector<HTMLElement>(".run-panel")!;
-  const post = button("Post to World", async () => {
+  const post = button("Post score", async () => {
     const host = document.createElement("div");
     host.className = "world";
     const previousCancel = dialog.oncancel;
@@ -343,14 +344,14 @@ export function bindWorldPost(dialog: HTMLDialogElement, pilot: WorldPilot, name
       event.preventDefault();
       close();
     };
-    dialog.replaceChildren(host, button("Back to results", close));
+    dialog.replaceChildren(host, button("Back", close));
     host.textContent = "Checking your posted score…";
     try {
       const board: WorldBoard = await api("/board");
       if (!host.isConnected) return;
       const current = board.own ?? board.top.find(row => row.mine);
       if (current && current.score >= score) {
-        host.textContent = "Your posted best of " + current.score.toLocaleString() + " stays on the board.";
+        host.textContent = "Your best score of " + current.score.toLocaleString() + " stays on the leaderboard.";
         host.append(button("View leaderboard", () => posted("")));
         return;
       }

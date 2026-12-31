@@ -74,9 +74,9 @@ export async function api(path: string, body?: object) {
   if (!response.ok) {
     if (path === "/profile" && response.status >= 500) throw new Error("Profile unavailable. Try again later.");
     if (response.status === 429) throw new Error("Too many attempts. Try again in a minute.");
-    if (path === "/link" && response.status === 404) throw new Error("No guest World entry found on this browser.");
+    if (path === "/link" && response.status === 404) throw new Error("No guest leaderboard entry found in this browser.");
     if (accountId && response.status === 401) throw new Error("Sign in again to continue.");
-    if (response.status === 401) throw new Error("Enable cookies to manage your World entry.");
+    if (response.status === 401) throw new Error("Enable cookies to manage your leaderboard entry.");
     if (path === "/restore" && response.status === 404) throw new Error("That recovery code is invalid or has already been used.");
     if (path === "/restore" && response.status === 409) {
       // A merge needs explicit confirmation of the exact entries; hand that
@@ -85,7 +85,7 @@ export async function api(path: string, body?: object) {
       if (data?.error === "merge_required") return data;
       throw new Error("Your entry changed just now. Try restoring again.");
     }
-    throw new Error("World is unavailable. You can still play locally.");
+    throw new Error("The leaderboard is unavailable. You can still play.");
   }
   return response.json();
 }
