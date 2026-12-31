@@ -1,3 +1,4 @@
+import { usingMissiles } from "./airport";
 import { aspenLocation } from "./aspen-chapters-view";
 import { drawHeart } from "./ordnance-view";
 import { CANVAS_W, COMBO_WINDOW } from "./types";
@@ -68,7 +69,7 @@ export function drawHUD(c: CanvasRenderingContext2D, sim: Sim) {
   c.textAlign = "right";
   const ready = sector === 9 ? bombReady(sim) : bombCharge === BOMB_CAPACITY;
   const energy = bombCharge;
-  const action = (matchMedia("(pointer: coarse)").matches ? "" : "X ") + (bomb?.fuse ? "BURST" : "BOMB");
+  const action = (matchMedia("(pointer: coarse)").matches ? "" : "X ") + (bomb?.fuse ? "BURST" : usingMissiles(sim) ? "MISSILE" : "BOMB");
   const stock = sim.reserveTicks ? " X2 " + Math.ceil(sim.reserveTicks / 60) + "S" : " READY";
   label(ready && !bomb ? action + stock : action, right, 26, ready ? "#ffe26d" : "#faafff", small ? 12 : 14);
   for (let i = 0; i < BOMB_CAPACITY; i++) {

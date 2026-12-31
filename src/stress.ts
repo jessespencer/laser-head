@@ -1,6 +1,6 @@
 import { PHANTOM_CYCLE, railDistance, bossPart, duckUnder, jumpCue } from "./train";
 import { dropSight, onPlane } from "./airport";
-import { hoof, horseEye } from "./blucifer";
+import { horseEye } from "./blucifer";
 import { onTrail } from "./ski-route";
 import { particleCount } from "./effects";
 import { summarize, type Summary } from "./frame-stats";
@@ -180,7 +180,7 @@ function dunesPilot(sim: Sim, input: SimInput) {
     (boss ? boss.tick > 100 : ahead.length >= 6 || ahead.some(u => "type" in u && u.attack?.phase === "attack"));
 }
 
-// In the air, drop onto the lit hoof. Strafe out of the aimed beam, then
+// In the air, launch missiles. Strafe out of the aimed beam, then
 // follow the eye during each stun. After ejection, duck beneath the fork.
 function airportPilot(sim: Sim, input: SimInput) {
   const { airport, player, heart } = sim;
@@ -192,19 +192,18 @@ function airportPilot(sim: Sim, input: SimInput) {
     const eye = horseEye(boss.pose);
     const phase = boss.pose.phase;
     const dodge = boss.beams.some(b => b.warning < 16);
-    let x = hoof(boss).x - 55, y = 133;
+    let x = eye.x - CANVAS_W * 0.36, y = eye.y;
     if (phase === 1) {
       if (dodge && boss.beams.some(b => b.angle !== Math.PI)) x += 110;
     } else if (phase === 2) {
-      if (boss.pose.run > 0) x = CANVAS_W * 0.58;
-      else if (boss.stun) y = eye.y;
+      if (boss.pose.run > 0) y = 133;
     } else {
       x = eye.x - 150;
       y = eye.y + (dodge ? 145 : 0);
     }
     if (Math.abs(x - player.x) > 6) input.keys.add(x < player.x ? "a" : "d");
     if (Math.abs(y - player.y) > 6) input.keys.add(y < player.y ? "w" : "s");
-    input.bombRequested = bombReady(sim) && (phase === 3 ? !sim.bomb : sight.locked);
+    input.bombRequested = bombReady(sim) && !sim.bomb;
     return;
   }
   const ahead = [...airport.raiders, ...airport.bags].filter(u => u.x > player.x + 22 && u.x < CANVAS_W);

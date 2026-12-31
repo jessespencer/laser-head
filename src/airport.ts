@@ -1,6 +1,6 @@
 import {
-  CHARGE_HP, DUEL_HP, DUEL, EJECT, createBlucifer, stepBlucifer, horseEye, hoof, horseHits,
-  hitHoof, hitMustangLasers, ejecting, runway, updatePose, type Mustang,
+  CHARGE_HP, DUEL_HP, DUEL, EJECT, createBlucifer, stepBlucifer, horseEye, horseJoints, horseHits,
+  hitMissile, hitMustangLasers, ejecting, runway, updatePose, type Mustang,
 } from "./blucifer";
 import { playSound } from "./audio";
 import { spawnBlastRing, spawnBombExplosion, spawnExplosion, triggerShake } from "./effects";
@@ -10,7 +10,7 @@ import { clearLasers, clearUltraLasers, getLasers, getUltraLasers } from "./lase
 import { easeBetween, rememberPosition, shotHits } from "./motion";
 import { updatePlayer } from "./player";
 import { clearPowerUp, tryDropPowerUp } from "./powerup";
-import { BLAST_TICKS, BOMB_CAPACITY, FINALE_TICKS, type Sim, type SimInput } from "./sim";
+import { FUSE_TICKS, BLAST_TICKS, BOMB_CAPACITY, FINALE_TICKS, type Sim, type SimInput } from "./sim";
 import { CANVAS_H as H, CANVAS_W as W, PLAYER_HURT_FRACTION, PLAYER_SPEED, PLAYER_SIZE, type Player } from "./types";
 
 export { runway };
@@ -105,29 +105,9 @@ function dropHeight(start: number, progress: number) {
   return start + (runway() - 28 - start) * progress ** 2;
 }
 
-function reachesHoof(b: Mustang, x: number, y: number, landed: boolean) {
-  const at = hoof(b);
-  return Math.abs(at.x - x) <= RADIUS && (landed || y >= at.y - 22);
-}
-
-// Blucifer can run through a vertical drop before it lands. Advance only
-// the pose, never the live AI, to mark the same contact the bomb will use.
-function interceptsHoof(b: Mustang, p: Player) {
-  const future = { ...b, pose: { ...b.pose } };
-  const duration = fallTime(p.y);
-  for (let t = 1; t <= duration; t++) {
-    future.age = b.age + t;
-    updatePose(future);
-    if (reachesHoof(future, p.x, dropHeight(p.y + 45, t / duration), t === duration)) return true;
-  }
-  return false;
-}
-
 // The sight is painted on the moving surface, not directly under the cockpit.
 // Offset by the exact distance the target will travel before impact.
 export function dropSight(airport: Airport, player: Player) {
-  const b = airport.boss;
-  if (b) return { x: player.x, locked: b.pose.phase !== 3 && interceptsHoof(b, player) };
   const ticks = fallTime(player.y);
   const x = player.x + speed() * ticks;
   return { x, locked: airport.carts.some(u => inRange(u, x)) };
@@ -240,13 +220,6 @@ function advance(a: Airport, p: Player) {
 function impact(sim: Sim, actions: Actions, x: number) {
   const a = sim.airport;
   const y = runway() - 28;
-  const b = a.boss;
-  if (b && b.pose.phase !== 3 && Math.abs(hoof(b).x - x) <= RADIUS) {
-    hitHoof(b);
-    playSound("bomb");
-    triggerShake(6);
-    return;
-  }
   const before = sim.state.score;
   const hit = new Set(a.carts.filter(u => inRange(u, x) && u.x < W + 40));
   // A red case sets off its neighbours, including the next case in a train.
@@ -281,24 +254,29 @@ function impact(sim: Sim, actions: Actions, x: number) {
   }
 }
 
-function stepDrops(sim: Sim, actions: Actions, activate: boolean) {
+export function usingMissiles(sim: Sim) {
+  return sim.sector === 9 && !!sim.airport.boss && onPlane(sim);
+}
+
+function stepPlaneOrdnance(sim: Sim, actions: Actions, activate: boolean) {
   const { airport: a, player: p } = sim;
   for (let i = a.drops.length - 1; i >= 0; i--) {
     const d = a.drops[i];
     rememberPosition(d);
     d.y = dropHeight(d.start, ++d.age / d.duration);
-    if (d.age < d.duration && !(a.boss && reachesHoof(a.boss, d.x, d.y, false))) continue;
+    if (d.age < d.duration) continue;
     a.drops.splice(i, 1);
     impact(sim, actions, d.x);
   }
   const duration = a.boss?.pose.phase === 1 ? 78 : RELOAD;
   if (a.reload) a.reload--;
-  if (activate && !a.reload) {
+  if (activate && !a.reload && !a.boss) {
     const start = p.y + 45;
     a.drops.push({ x: p.x, y: start, start, age: 0, duration: fallTime(p.y) });
     a.reload = duration;
     playSound("drop");
   }
+  if (a.boss && sim.bomb?.fuse === FUSE_TICKS) a.reload = duration;
   sim.bombCharge = BOMB_CAPACITY * (1 - a.reload / duration);
 }
 
@@ -317,7 +295,15 @@ function airCombat(sim: Sim, actions: Actions) {
     const b = a.boss;
     if (b && !bomb.hit.has(b)) {
       const eye = horseEye(b.pose);
-      if (Math.hypot(eye.x - bomb.x, eye.y - bomb.y) <= bomb.radius + 30) {
+      const reaches = (at: Point) => Math.hypot(at.x - bomb.x, at.y - bomb.y) <= bomb.radius + 30;
+      if (b.pose.phase !== 3) {
+        const { shoulder, hip } = horseJoints(b.pose);
+        const target = [eye, shoulder, hip].find(reaches);
+        if (target) {
+          hitMissile(b, target);
+          bomb.hit.add(b);
+        }
+      } else if (reaches(eye)) {
         b.hp = Math.max(1, b.hp - 8);
         b.beams.length = 0;
         b.pose.hit = 7;
@@ -492,7 +478,10 @@ export function stepAirport(sim: Sim, input: SimInput, activate: boolean, action
     actions.offerHeart(sim, p, true);
   }
   if (tick === MUSTANG - 112) playSound("neigh");
-  if (tick === MUSTANG) a.boss = createBlucifer();
+  if (tick === MUSTANG) {
+    a.drops.length = a.reload = 0;
+    a.boss = createBlucifer();
+  }
   const b = a.boss;
   if (b) {
     const cutscene = ejecting(b);
@@ -519,8 +508,8 @@ export function stepAirport(sim: Sim, input: SimInput, activate: boolean, action
   if (!b) spawn(a, tick - BOARD);
   advance(a, p);
   updateEnemyShots();
-  actions.stepWeapons(sim, input, firing, !plane && activate);
-  if (plane) stepDrops(sim, actions, activate);
+  actions.stepWeapons(sim, input, firing, (!plane || !!b) && activate);
+  if (plane) stepPlaneOrdnance(sim, actions, activate);
   airCombat(sim, actions);
   if (!b || sim.state.gameOver) return;
   const hits = hitMustangLasers(b);
