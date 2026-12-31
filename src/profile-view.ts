@@ -33,12 +33,13 @@ export function profileButton(host: HTMLElement, entry: Entry, open: () => void)
 }
 
 function refreshWelcome() {
-  const trigger = document.querySelector(".actions > .profile-trigger");
+  const trigger = document.querySelector(".home-account > .profile-trigger");
   if (trigger && profile) {
     trigger.classList.add("pilot-welcome");
-    trigger.innerHTML = '<span>Welcome back, <b></b><small></small></span><span aria-hidden="true">›</span>';
-    trigger.querySelector("b")!.textContent = profile.name;
-    trigger.querySelector("small")!.textContent = "My profile" + (profile.best ? " · Best " + profile.best.toLocaleString() : "");
+    trigger.textContent = "Profile";
+    const initials = document.createElement("b");
+    initials.textContent = profile.name;
+    trigger.append(initials);
     trigger.prepend(avatar());
   }
 }

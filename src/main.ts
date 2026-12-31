@@ -162,18 +162,7 @@ function showUploadScreen() {
           </svg>
           Leaderboard
         </button>
-        <a class="tip-jar" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
-           aria-label="Tipjar (opens in a new tab)">
-          <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
-            <path fill="var(--ink)" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/>
-            <path fill="var(--gold-edge)" d="M5 1h6v1h2v2h1v1h1v6h-1v1h-1v2h-2v1H5v-1H3v-2H2v-1H1V5h1V4h1V2h2z"/>
-            <path fill="var(--gold)" d="M5 1h6v1h1v1h1v2h1v5h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
-            <path fill="var(--gold-edge)" d="M7 4h2v7H7V6H6V5h1z"/>
-            <path fill="var(--beam)" d="M5 2h5v1H5v2H4v2H3V5h1V3h1z"/>
-            <path class="glint" fill="var(--shade-glint)" d="M12 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/>
-          </svg>
-          Tipjar
-        </a>
+        <div class="home-account"></div>
         <nav aria-label="Cabinet settings">
           <button id="story" aria-haspopup="dialog">Story</button>
           ${iconButton("about", "About", infoIcon)}
@@ -207,11 +196,25 @@ function showUploadScreen() {
             </div>` : ""}
         </div>
       </div>
+      <div class="cabinet-bottom">
       <footer class="keys">
         <span id="move-keys"></span><span id="action-keys"></span>
         <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> / <kbd>Esc</kbd> Pause / resume</span>
       </footer>
       <footer class="touch" id="touch-help"></footer>
+        <a class="tip-jar" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
+           aria-label="Tip jar (opens in a new tab)">
+          <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="var(--ink)" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/>
+            <path fill="var(--gold-edge)" d="M5 1h6v1h2v2h1v1h1v6h-1v1h-1v2h-2v1H5v-1H3v-2H2v-1H1V5h1V4h1V2h2z"/>
+            <path fill="var(--gold)" d="M5 1h6v1h1v1h1v2h1v5h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
+            <path fill="var(--gold-edge)" d="M7 4h2v7H7V6H6V5h1z"/>
+            <path fill="var(--beam)" d="M5 2h5v1H5v2H4v2H3V5h1V3h1z"/>
+            <path class="glint" fill="var(--shade-glint)" d="M12 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/>
+          </svg>
+          Tip jar
+        </a>
+      </div>
       <dialog id="credits" aria-labelledby="credits-title">
         <h2 id="credits-title">Laser Head</h2>
         <p>Version ${import.meta.env.VITE_GAME_VERSION}</p>
@@ -278,7 +281,7 @@ function showUploadScreen() {
   document.getElementById("about")!.onclick = () => credits.showModal();
   if (!accountId) bindGuestRestore(document.getElementById("restore-guest")!);
   scores.onclick = () => { location.hash = "world"; };
-  if (!playtest) profileButton(uploadScreen.querySelector(".actions")!, "home", () => { location.hash = "profile"; });
+  if (!playtest) profileButton(uploadScreen.querySelector(".home-account")!, "home", () => { location.hash = "profile"; });
   bindClearPhotos(credits, () => {
     uploaded?.image.removeAttribute("src");
     uploaded = null;
