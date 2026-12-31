@@ -197,7 +197,7 @@
 .pause-actions :is(.show-tips, #menu, #resume) {
   grid-column: 1 / -1;
 }
-#intermission .pause-actions button {
+#intermission .level-actions.pause-actions button {
   min-height: 44px;
   font-size: clamp(10px, 3vw, 14px);
 }
