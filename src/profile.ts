@@ -1,3 +1,4 @@
+import { rememberAge } from "./eligibility";
 import { accountId, api, initAuth } from "./account";
 import { collection, mergeCollection, resetCollection } from "./campaign";
 import { guestHistory, type GuestStats, getPersonalBest, getPlayerName, getPlayerToken, setPlayerName, submitRun, type RunSummary } from "./leaderboard";
@@ -67,6 +68,8 @@ export async function bootProfile() {
   try {
     const intent = await initAuth();
     if (!accountId) return;
+    // A completed OAuth intent follows the required age check in showProfile.
+    if (intent) rememberAge();
     guestStats = guestHistory();
     guestBest = await getPersonalBest();
     guestPilot = readPilot();

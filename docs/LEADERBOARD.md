@@ -10,13 +10,10 @@ Private history in `src/leaderboard.ts` retains up to 50 scores for personal bes
 
 Guest rows remain in D1 but are excluded from rankings. The signed-in owner may review and claim a cookie-owned guest score via `/link`. Old one-time codes remain usable via About → Restore guest entry while signed out. Guest recovery does not post to World. Ownership uses a hash of the guest cookie or the verified account ID. A guest cookie alone cannot authorize leaderboard access.
 
-- New posts without a loaded photo set `defaultHead` and use the bundled game
-  sprite. Both the default head and initials-only options omit image bytes.
-  A loaded but unshared pilot shows initials even after switching to the default
-  pilot. Existing entries without a flag retain their previous appearance.
-  No upload history is tracked.
+- Players may use initials alone, the default pilot, a game character or a shared pixel face. Characters are packed as palette sprites. Initials alone and the default pilot omit image bytes. New private faces are never preselected. Score updates preserve the existing portrait by default.
+- Posting and claiming use the current profile initials when available. An explicit initials change updates the profile and its existing World row in one D1 batch. Older run names cannot overwrite that choice.
 - Notice v2 in `src/world-view.ts` asks players to confirm they are at least 13
-  and old enough to consent locally. The optional portrait control starts off.
+  and old enough to consent locally. A successful sign-in or confirmed post remembers the age check per account, browser and notice version. Missing confirmation triggers a required checkbox. New face sharing always starts off.
   Players affirm permission to share the displayed portrait and are told signed-in players
   can see and copy it. Keep this text in version history and increment
   `worldNotice` if the sharing terms change.
@@ -52,7 +49,7 @@ Guest rows remain in D1 but are excluded from rankings. The signed-in owner may 
 
 The SDK uses PKCE. The Worker validates bearer tokens with the configured Supabase Auth user endpoint and derives ownership from the returned user ID. Account requests never fall back to guest cookies. Only a confirmed link can move a guest row to an account. Recovery codes are guest-only. Keep the Supabase project identity stable across deployments.
 
-D1 stores private best scores, initials, unlock masks and optional pixel pilots with eye coordinates in `profiles`. The `profile_stats` table holds monotonic counters by account and random device ID so retries do not inflate totals. Signed-in counters and imported guest counters use distinct device keys. A confirmed import writes cumulative guest totals under `guest:<browser UUID>` in the same batch. Maxima make repeated imports idempotent. The browser seeds totals from unique completed guest runs for its player token before switching account storage, then counts new guest runs before leaderboard trimming. Only the retained top 50 legacy rows can be recovered. These tables are separate from public `pilots`. Private sync never publishes to World. Deleting a World entry does not erase a private profile. Supabase handles email and sign-in sessions. No game tables are required in Supabase.
+D1 stores private best scores, initials, unlock masks and optional pixel pilots with eye coordinates in `profiles`. The `profile_stats` table holds monotonic counters by account and random device ID so retries do not inflate totals. Signed-in counters and imported guest counters use distinct device keys. A confirmed import writes cumulative guest totals under `guest:<browser UUID>` in the same batch. Maxima make repeated imports idempotent. The browser seeds totals from unique completed guest runs for its player token before switching account storage, then counts new guest runs before leaderboard trimming. Only the retained top 50 legacy rows can be recovered. These tables are separate from public `pilots`. Private sync never creates a World entry or shares a new face. Deleting a World entry does not erase a private profile. Supabase handles email and sign-in sessions. No game tables are required in Supabase.
 
 ## Deployment
 

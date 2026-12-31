@@ -509,3 +509,16 @@ test("a guest cannot post or fetch scores after recovering a legacy entry", asyn
   await restored("board", undefined, 401);
   assert.deepEqual((await signed("player", restored)("board")).top, []);
 });
+
+test("explicit initials follow the account across old runs and World edits without sharing a private face", async t => {
+  const account = accounts(t).signed("one-pilot");
+  const old = { device: crypto.randomUUID(), name: "OLD", best: 900, games: 2, kills: 55, chain: 4, gear: 1 };
+  await account("profile", old);
+  await account("score", post);
+  await account("profile", { ...old, name: "JWS", initials: "JWS", pilot: { pixels, eyes: [{ x: -0.1, y: 0 }, { x: 0.1, y: 0 }] } });
+  const expected = { name: "JWS", score: post.score, portrait: null, defaultHead: false, mine: true };
+  assert.deepEqual((await account("board")).top, [expected]);
+  assert.equal((await account("profile", { ...old, best: 3000 })).name, "JWS");
+  await account("score", { ...post, score: 100 });
+  assert.deepEqual((await account("board")).top, [expected]);
+});

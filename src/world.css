@@ -374,3 +374,18 @@
 @media (max-width: 440px) {
   .profile-edits button { padding-inline: 14%; }
 }
+.world-editor .sharing-note { text-align: center; font-size: 15px; }
+.world-editor .world-check { border: none; padding: 6px 0; font-size: 15px; }
+.world-editor a.post-privacy {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin: 8px auto -12px;
+  width: fit-content;
+  font: 600 14px system-ui, sans-serif;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.world-editor a.post-privacy:hover { color: var(--accent); text-decoration: underline; }

@@ -31,7 +31,7 @@ export function pilotCanvas(encoded: string) {
   return canvas;
 }
 
-export function portrait(img: HTMLImageElement, x = 0, y = 0, w = 1, h = 1, crop?: PortraitMask) {
+export function portrait(img: HTMLImageElement | HTMLCanvasElement, x = 0, y = 0, w = 1, h = 1, crop?: PortraitMask) {
   const c = document.createElement("canvas");
   c.width = c.height = spriteSize;
   const g = c.getContext("2d")!;

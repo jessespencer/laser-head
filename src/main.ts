@@ -1,6 +1,6 @@
 import { accountId, accountsEnabled } from "./account";
 import { bootProfile, recordStats, syncProfile } from "./profile";
-import { profileButton, showProfile } from "./profile-view";
+import { avatar, profileButton, showProfile } from "./profile-view";
 import { extractHead } from "./extract-head";
 import { bindPortraitConsent, bindClearPhotos } from "./portrait-consent";
 import { playtest, startGame } from "./game";
@@ -105,6 +105,44 @@ function stopTitle() {
 function worldPilot(): WorldPilot {
   if (!uploaded) return "default";
   return selectedPilot === uploaded ? uploaded : null;
+}
+
+function bindSettings() {
+  const themeButton = document.getElementById("theme")!;
+  const sound = document.getElementById("sound")!;
+  const music = document.getElementById("music")!;
+  function labels() {
+    themeButton.setAttribute("aria-label", `Change theme, currently ${theme}`);
+    themeButton.querySelector("path")!.setAttribute("d", themeIcons[theme]);
+    themeButton.querySelector("span")!.textContent = `Theme · ${theme}`;
+    setAudioIcon(sound, "SFX", soundMuted(), speaker + waves, speaker);
+    setAudioIcon(music, "Music", musicMuted(), notes, singleNote);
+  }
+  labels();
+  for (const button of uploadScreen.querySelectorAll<HTMLButtonElement>(".icon-button")) {
+    button.onpointerenter = button.onfocus = () => button.removeAttribute("data-dismissed");
+  }
+  themeButton.onclick = () => {
+    theme = themes[(themes.indexOf(theme) + 1) % themes.length];
+    try {
+      localStorage.setItem("laserhead.theme", theme);
+    } catch {
+      /* session only */
+    }
+    applyTheme();
+    labels();
+  };
+  sound.onclick = () => {
+    unlockAudio();
+    toggleSound();
+    labels();
+  };
+  music.onclick = () => {
+    toggleMusic();
+    labels();
+  };
+
+  return labels;
 }
 
 function showUploadScreen() {
@@ -234,40 +272,7 @@ function showUploadScreen() {
     };
   }
 
-  const themeButton = document.getElementById("theme")!;
-  const sound = document.getElementById("sound")!;
-  const music = document.getElementById("music")!;
-  function labels() {
-    themeButton.setAttribute("aria-label", `Change theme, currently ${theme}`);
-    themeButton.querySelector("path")!.setAttribute("d", themeIcons[theme]);
-    themeButton.querySelector("span")!.textContent = `Theme · ${theme}`;
-    setAudioIcon(sound, "SFX", soundMuted(), speaker + waves, speaker);
-    setAudioIcon(music, "Music", musicMuted(), notes, singleNote);
-  }
-  labels();
-  for (const button of uploadScreen.querySelectorAll<HTMLButtonElement>(".icon-button")) {
-    button.onpointerenter = button.onfocus = () => button.removeAttribute("data-dismissed");
-  }
-  themeButton.onclick = () => {
-    theme = themes[(themes.indexOf(theme) + 1) % themes.length];
-    try {
-      localStorage.setItem("laserhead.theme", theme);
-    } catch {
-      /* session only */
-    }
-    applyTheme();
-    labels();
-  };
-  sound.onclick = () => {
-    unlockAudio();
-    toggleSound();
-    labels();
-  };
-  music.onclick = () => {
-    toggleMusic();
-    labels();
-  };
-
+  const labels = bindSettings();
   const scores = document.getElementById("scores")!;
   const credits = document.querySelector<HTMLDialogElement>("#credits")!;
   document.getElementById("about")!.onclick = () => credits.showModal();
@@ -351,6 +356,8 @@ window.addEventListener("keydown", (e) => {
   if (!e.repeat && uploadScreen.style.display !== "none") syncTitleMusic();
   if (uploadScreen.querySelector(".portrait-editor[inert]")) return;
   if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
+    const tip = uploadScreen.querySelector<HTMLElement>('.player-page :is(.items button, .page-tools button):focus:not([data-dismissed])');
+    if (tip) { tip.setAttribute("data-dismissed", ""); return; }
     if (uploadScreen.querySelector(".player-page")) {
       const cancel = uploadScreen.querySelector<HTMLButtonElement>(".world-editor button[type=button]");
       if (cancel) cancel.click();
@@ -367,10 +374,18 @@ window.addEventListener("keydown", (e) => {
 let worldNote = "";
 let saveProgress = false;
 function showPage(message = "") {
-  const world = location.hash === "#world";
+  const editPortrait = location.hash === "#portrait";
+  const world = location.hash === "#world" || editPortrait;
+  if (editPortrait) history.replaceState(null, "", location.pathname + location.search + "#world");
   if (!world && location.hash !== "#profile") {
     const from = uploadScreen.querySelector(".player-page [aria-current]")?.getAttribute("href");
+    const quest = location.hash === "#quest";
+    if (quest) history.replaceState(null, "", location.pathname + location.search);
     showUploadScreen();
+    if (quest) {
+      document.getElementById("play-btn")!.click();
+      return;
+    }
     if (from) uploadScreen.querySelector<HTMLElement>(from === "#world" ? "#scores" : ".profile-trigger")?.focus();
     return;
   }
@@ -385,6 +400,7 @@ function showPage(message = "") {
       <nav aria-label="Laser Head">
         <a href="#">← Game</a>
         <canvas aria-label="Laser Head"></canvas>
+        <div class="page-tools">${iconButton("sound", "Sound effects")}${iconButton("music", "Music")}${iconButton("theme", "Change theme")}</div>
         <a href="#profile">Profile</a>
         <a href="#world">Leaderboard</a>
       </nav>
@@ -393,12 +409,14 @@ function showPage(message = "") {
     </section>`;
   const page = uploadScreen.querySelector(".player-page")!;
   page.querySelector(world ? '[href="#world"]' : '[href="#profile"]')!.setAttribute("aria-current", "page");
+  if (accountId) page.querySelector('[href="#profile"]')!.prepend(avatar());
+  bindSettings();
   drawMarquee(page.querySelector("nav canvas")!)(0);
   drawTitleSky(page.querySelector(".backdrop")!)(0);
   const host = page.querySelector<HTMLElement>(".world")!;
   if (!accountsEnabled) host.textContent = "Sign-in is unavailable. You can still play as a guest.";
   else if (world && accountId) {
-    void renderWorld(host, worldPilot(), worldNote);
+    void renderWorld(host, worldPilot(), worldNote, editPortrait);
     worldNote = "";
   } else showProfile(world ? "board" : saveProgress ? "progress" : "home", undefined, file => handleFile(file, true), message, host);
   saveProgress = false;

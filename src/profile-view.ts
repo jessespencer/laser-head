@@ -1,3 +1,5 @@
+import { locker, questButton } from "./locker-view";
+import type { WorldBoard } from "./world";
 import { getPlayerName, setPlayerName } from "./leaderboard";
 import { validInitials } from "./world";
 import { accountId, accountsEnabled, api, auth, email, signIn } from "./account";
@@ -6,7 +8,7 @@ import { readPilot, savePilot, type SavedPilot } from "./saved-pilot";
 import { defaultSprite, pilotCanvas } from "./avatar-view";
 import { bindPortraitConsent } from "./portrait-consent";
 
-function avatar() {
+export function avatar() {
   const image = profile?.pilot && pilotCanvas(profile.pilot.pixels);
   if (image) return image;
   const fallback = new Image();
@@ -71,6 +73,8 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
   function render(note = "") {
     editing = false;
     refreshWelcome();
+    const nav = document.querySelector('.player-page a[href="#profile"]');
+    if (nav && profile) nav.replaceChildren(avatar(), "Profile");
     dialog.innerHTML = `<h2 id="profile-title">${flight ? "Your pilot is ready" : accountId ? "My profile" : entry === "board" ? "World leaderboard" : entry === "home" ? "Sign in" : "Save your pilot"}</h2>
       <div class="details"></div><p role="status"></p><div class="world-actions"></div>`;
     const title = dialog.querySelector("h2")!;
@@ -148,7 +152,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         };
         line(accountId ? "Save this pixel pilot and laser positions to your account, replacing any previous pilot."
           : "Sign in to save this pixel pilot, laser positions, best score, stats and unlocks across devices. This replaces any previous account pilot.");
-        line("Your original photo stays here. Posting to World is optional.");
+        line("Your original photo stays here. These initials also apply to any posted World score.");
       } else if (entry === "board") {
         line("Sign in to see the top ten and post your best score. Nothing is posted automatically.");
       } else if (entry === "progress") {
@@ -249,10 +253,33 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         cell.append(title, count);
         stats.append(cell);
       }
-      details.append(best, stats);
+      const rank = document.createElement("a");
+      rank.href = "#world";
+      rank.className = "rank-link";
+      rank.textContent = "View leaderboard →";
+      details.append(best, rank, stats);
+      void api("/board").then((board: WorldBoard) => {
+        if (!rank.isConnected) return;
+        const place = board.top.findIndex(row => row.mine);
+        const entry = board.own ?? board.top[place];
+        rank.textContent = place >= 0 ? `#${place + 1} in the world →` : entry ? "View posted score →" :
+          profile?.best ? "Post personal best →" : "View leaderboard →";
+        if (entry && profile && entry.score < profile.best) rank.textContent = (place >= 0 ? "#" + (place + 1) + " · " : "") + entry.score.toLocaleString() + " posted · Update →";
+        if (entry && profile && entry.name !== profile.name) {
+          const mismatch = document.createElement("p");
+          mismatch.textContent = `Posted as ${entry.name}. Save initials to update both.`;
+          details.append(mismatch);
+        }
+        if (entry && profile?.pilot && entry.portrait !== profile.pilot.pixels && (note.startsWith("Avatar saved") || entry.portrait)) {
+          const change = document.createElement("a");
+          change.href = "#portrait";
+          change.textContent = "Change your leaderboard portrait too? →";
+          details.append(change);
+        }
+      }).catch(() => { /* Profile stays usable offline. */ });
       const edits = document.createElement("div");
       edits.className = "profile-edits";
-      actions.append(edits);
+      actions.append(edits, locker(portrait, profile.pilot), questButton());
       group = edits;
       button("Change initials", () => {
         banner.querySelector("button")?.replaceWith(portrait);
@@ -268,7 +295,8 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
           field.removeAttribute("aria-invalid");
           status.textContent = "";
         };
-        line("Your posted World score keeps its initials.");
+        line("This also updates your initials on the leaderboard.");
+        group = actions;
         actions.replaceChildren();
         const save = button("Save initials", async () => {
           if (!validInitials(field.value)) {
@@ -277,7 +305,6 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
             field.focus();
             return;
           }
-          if (field.value === profile?.name) return render();
           status.textContent = "Saving initials…";
           saving = field.readOnly = true;
           try {
@@ -298,13 +325,13 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       });
       if (upload) {
         const uploadButton = document.createElement("button");
-        uploadButton.textContent = "Upload avatar";
+        uploadButton.textContent = "Change avatar";
         bindPortraitConsent(uploadButton, receiveAvatar, true);
         edits.append(uploadButton);
       }
     }
     group = actions;
-    if (syncError || !profile) button("Retry sync", async () => {
+    if (syncError || !profile) button("Retry save", async () => {
       status.textContent = "Syncing progress…";
       await syncProfile();
       render("Progress synced.");
@@ -315,13 +342,14 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
     actions.append(settings);
     group = settings.querySelector(".save-options")!;
     const info = document.createElement("p");
-    info.textContent = "Your progress syncs when you sign in and after each run. World scores are posted separately.";
+    info.textContent = "Your stats save after each game. You choose when to post a score or share a face.";
     group.append(info);
     if (pendingGuestGames || (guestBest?.score ?? 0) > (profile?.best ?? 0) || (guestGear & ~(profile?.gear ?? 0))) {
+      settings.querySelector("summary")!.textContent = "Account & saves · Guest progress available";
       const recovery = pendingGuestGames
         ? `Recover ${pendingGuestGames} guest ${pendingGuestGames === 1 ? "game" : "games"} from this browser with kills and best chain. `
         : "";
-      button("Import guest progress", () =>
+      button("Add guest progress", () =>
         confirm(`${recovery}Combine unlocks and keep the higher best score? Already imported games won’t count twice. Your guest save stays here.`,
           "Import", async () => {
             status.textContent = "Importing progress…";
@@ -334,7 +362,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
     const pilot = readPilot() ?? guestPilot;
     const sameAvatar = pilot && profile?.pilot && pilot.pixels === profile.pilot.pixels &&
       JSON.stringify(pilot.eyes) === JSON.stringify(profile.pilot.eyes);
-    if (pilot && !sameAvatar) button("Save local avatar to account", () =>
+    if (pilot && !sameAvatar) button("Use browser avatar", () =>
       confirm(`Replace your private account pilot with this browser’s ${readPilot() ? "saved" : "guest"} pixel face and laser positions? Your original photo stays here. Only save a face you have permission to use.`,
         "Save face", async () => {
           await syncProfile(pilot);
@@ -346,7 +374,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         if (!savePilot(profile!.pilot)) throw new Error("Could not save locally.");
         location.reload();
       }));
-      button("Remove account avatar", () => confirm("Delete the private cloud face and laser positions? Device saves and World portraits stay as they are.", "Remove", async () => {
+      button("Remove saved avatar", () => confirm("Delete the private cloud face and laser positions? Device saves and World portraits stay as they are.", "Remove", async () => {
         await syncProfile(null);
         render("Account avatar removed. Your local pilot is unchanged.");
       }));
@@ -361,10 +389,11 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       const show = (row: { name: string; score: number; portrait: boolean }) =>
         row.name + " · " + row.score.toLocaleString() + (row.portrait ? " with portrait" : "");
       const message = account
-        ? `Combine guest ${show(guest)} with your World entry ${show(account)}? Only ${show(account.score >= guest.score ? account : guest)} will remain on World.`
+        ? `Combine guest ${show(guest)} with your World entry ${show(account)}? The higher score and its portrait choice will stay on World.`
         : `Move ${show(guest)} from this browser to your account on the World leaderboard?`;
-      const move = button("Review guest World score", () =>
-        confirm(message + " This is permanent. The guest recovery code will stop working. Private progress won’t change.",
+      group = settings.querySelector(".save-options")!;
+      const move = button("Review guest score", () =>
+        confirm(message + " Your profile initials will appear on the score. This is permanent. The guest recovery code will stop working. Private progress won’t change.",
           account ? "Combine scores" : "Move score", async () => {
             const result = await api("/link", { confirmMerge: confirmation });
             render(result.linked ? "World score moved to your account." : "Scores changed. Review them again.");

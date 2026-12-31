@@ -1,7 +1,12 @@
+import { confirmedAge, rememberAge } from "./eligibility";
+import { loadingOwl } from "./aspen-sprites-view";
+import { ram, riftling, turtle } from "./river-sprites-view";
+import { questButton } from "./locker-view";
+import { profile } from "./profile";
 import { api } from "./account";
 import { getPersonalBest, getPlayerName } from "./leaderboard";
 import { boardPortrait } from "./board-view";
-import { defaultSprite, pilotCanvas, pilotPixels, spriteSize } from "./avatar-view";
+import { defaultSprite, pilotCanvas, pilotPixels, portrait, spriteSize } from "./avatar-view";
 import type { Pilot } from "./types";
 import { validInitials, worldNotice, type WorldBoard, type WorldEntry } from "./world";
 import "./world.css";
@@ -32,82 +37,95 @@ function defaultBadge() {
   return boardPortrait(badge);
 }
 
+// Pack game art in the same palette as portraits. No photo is read for these choices.
+const mascots = ["Owl", "Ram", "Riftling", "Turtle"];
+export function mascot(index: number) {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = spriteSize;
+  const ctx = tile.getContext("2d")!;
+  if (!index) ctx.drawImage(loadingOwl().querySelector("canvas")!, 10, 13);
+  else [ram, riftling, turtle][index - 1](ctx, 22, 22);
+  return portrait(tile);
+}
+
 function editor(host: HTMLElement, pilot: WorldPilot, name: string, score: number, cancel: () => void, current?: WorldEntry, posted?: (note: string) => void) {
-  const useDefault = pilot === "default" && (!current || current.defaultHead);
-  const pixels = pilot && pilot !== "default" ? pilotPixels(pilot.image) : current?.portrait;
+  const pixels = profile?.pilot?.pixels ?? (pilot && pilot !== "default" ? pilotPixels(pilot.image) : null);
   host.innerHTML = `
     <form class="world-editor">
-      <h2>${current ? "Edit entry" : "Post to World"}</h2>
+      <h2>${current?.score === score ? "Edit entry" : "Post to World"}</h2>
       <div class="world-preview">
-        <label>Initials<input name="initials" maxlength="3" autocapitalize="characters" autocomplete="off" required></label>
-        <b>${score.toLocaleString()}</b>
+        <strong></strong><b>${score.toLocaleString()}</b>
       </div>
-      <p>Signed-in players can see your initials and best posted score. <span class="sharing-note"></span></p>
-      <label class="world-check" ${pixels ? "" : "hidden"}><input type="checkbox" name="share">
-        <span><strong>Show my pixel portrait</strong> (optional)<br>I have permission to share it. Other players can copy it.</span></label>
-      <label class="world-check"><input type="checkbox" name="eligible" required>
-        I’m at least 13 and old enough to consent where I live.</label>
-      <details><summary>Privacy &amp; removal</summary>
-        <p>In Leaderboard, remove your portrait and keep your score, or delete your whole entry.</p>
-        <p>Laser Head stores your initials, best score, sharing choices and any shared portrait until deletion. Recovery backups may last seven days.</p>
-        <p>Sign in with this account to manage your entry on another device.</p>
-      </details>
-      <div class="world-actions"><button type="submit" class="primary">${current ? "Save changes" : "Post to World"}</button></div>
+      <label class="badge-choice">Portrait<select name="badge"></select></label>
+      <p class="sharing-note"></p>
+      <label class="world-check" hidden><input type="checkbox" name="share">
+        I have permission to share this face.</label>
+      ${confirmedAge() ? "" : `<label class="world-check"><input type="checkbox" name="eligible" required>
+        I’m 13+ and old enough to consent where I live.</label>`}
+      <div class="world-actions"><button type="submit" class="primary">${current?.score === score ? "Save changes" : "Post to World"}</button></div>
       <p role="status"></p>
+      <a class="post-privacy" href="./privacy.html#world" target="_blank" rel="noopener" aria-label="Privacy (opens in a new tab)">Privacy ↗</a>
     </form>`;
   const form = host.querySelector("form")!;
-  const field = form.querySelector<HTMLInputElement>('[name="initials"]')!;
+  const field = form.querySelector("select")!;
   const share = form.querySelector<HTMLInputElement>('[name="share"]')!;
   const submit = form.querySelector("button")!;
-  field.value = (name.replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
-  field.oninput = () => { field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); };
   const note = form.querySelector(".sharing-note")!;
   const preview = form.querySelector(".world-preview")!;
-  if (useDefault) {
-    preview.prepend(defaultBadge());
-    note.textContent = "The default pilot replaces any previous portrait.";
-  } else {
-    note.textContent = "Posting initials only removes any previous portrait.";
-    if (pixels) {
-      const face = boardPortrait(pilotCanvas(pixels)!);
-      const slot = document.createElement("span");
-      slot.className = "world-badge";
-      slot.setAttribute("aria-hidden", "true");
-      preview.prepend(slot);
-      const update = () => {
-        slot.replaceChildren(share.checked ? face : "★");
-        note.textContent = share.checked
-          ? "Signed-in players will see this portrait. Your original photo stays here."
-          : "Your photo stays here. This replaces any public portrait with a star.";
-      };
-      share.onchange = update;
-      update();
-    }
+  const initials = profile?.name ?? name;
+  preview.querySelector("strong")!.textContent = initials;
+  const slot = document.createElement("span");
+  slot.className = "world-badge";
+  preview.prepend(slot);
+  if (current?.portrait) field.add(new Option("Keep current portrait", "keep"));
+  if (current?.defaultHead || (!current && pilot === "default")) field.add(new Option("Default pilot", "default"));
+  mascots.forEach((label, i) => field.add(new Option(label, String(i))));
+  if (pixels && pixels !== current?.portrait) field.add(new Option("Share my pixel face", "face"));
+  field.add(new Option("Initials only", "none"));
+  if (current && !current.portrait && !current.defaultHead) field.value = "none";
+  function update() {
+    const face = field.value === "face";
+    share.checked = false;
+    share.required = face;
+    share.closest("label")!.hidden = !face;
+    const encoded = face ? pixels : field.value === "keep" ? current?.portrait : null;
+    slot.replaceChildren(field.value === "default" ? defaultBadge() : field.value === "none" ? "" :
+      boardPortrait(encoded ? pilotCanvas(encoded)! : mascot(Number(field.value))));
+    note.textContent = face ? "Other players can see and copy this portrait."
+      : field.value === "none" ? "Players see only your initials and score."
+      : "Signed-in players see this entry.";
   }
+  field.onchange = update;
+  update();
   const actions = form.querySelector(".world-actions")!;
   actions.append(button("Cancel", cancel));
   field.focus();
-  field.select();
   form.onsubmit = async event => {
     event.preventDefault();
     if (submit.disabled) return;
-    if (!validInitials(field.value)) {
-      message(form, "Enter three letters or numbers.");
-      field.focus();
+    if (!validInitials(initials)) {
+      message(form, "Set three initials in Profile before posting.");
       return;
     }
+    const eligible = form.querySelector<HTMLInputElement>('[name="eligible"]')?.checked ?? confirmedAge();
+    if (!eligible) {
+      message(form, "Reopen this form to confirm your age.");
+      return;
+    }
+    const image = field.value === "face" ? pixels : field.value === "keep" ? current?.portrait :
+      field.value === "none" || field.value === "default" ? null : pilotPixels(mascot(Number(field.value)));
     const post = {
-      name: field.value, score, eligible: true, notice: worldNotice,
-      ...(pixels && share.checked ? { share: true, pixels } : { share: false, defaultHead: useDefault }),
+      name: initials, score, eligible, notice: worldNotice,
+      ...(image ? { share: true, pixels: image } : { share: false, defaultHead: field.value === "default" }),
     };
-    const controls = form.querySelectorAll("input,button");
+    const controls = form.querySelectorAll("input,button,select");
     controls.forEach(control => control.setAttribute("disabled", ""));
     message(form, "Posting score…");
     try {
       if (!form.isConnected) return;
       const saved = await api("/score", post);
-      const note = useDefault ? "Score posted with the default pilot."
-        : post.share ? "Score and portrait posted." : "Score posted with initials only.";
+      rememberAge();
+      const note = current?.score === score ? "Entry updated." : "Score posted.";
       const best = saved.score > score ? " Kept your higher score." : "";
       if (!form.isConnected) return;
       if (posted) posted(note + best);
@@ -131,9 +149,14 @@ function entryRow(entry: WorldEntry, rank: string) {
   badge.className = "world-badge";
   if (entry.defaultHead) badge.append(defaultBadge());
   else if (portrait) badge.append(boardPortrait(portrait));
-  else badge.textContent = "★";
+  else {
+    badge.classList.add("monogram");
+    badge.textContent = entry.name[0];
+  }
   badge.setAttribute("aria-hidden", "true");
-  row.append(position, badge, entry.name, score);
+  const label = document.createElement("strong");
+  label.textContent = entry.name;
+  row.append(position, badge, label, score);
   if (entry.mine) {
     const you = document.createElement("small");
     you.textContent = "You";
@@ -142,7 +165,7 @@ function entryRow(entry: WorldEntry, rank: string) {
   return row;
 }
 
-export async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "") {
+export async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "", editPortrait = false) {
   host.innerHTML = '<p role="status">Loading World…</p><div class="world-list"></div><div class="world-actions"></div>';
   const list = host.querySelector<HTMLElement>(".world-list")!;
   const actions = host.querySelector<HTMLElement>(".world-actions")!;
@@ -169,41 +192,59 @@ export async function renderWorld(host: HTMLElement, pilot: WorldPilot, note = "
   try {
     const board: WorldBoard = await api("/board");
     if (!list.isConnected) return;
-    message(host, note || (board.top.length ? "Best posted scores · All starting levels" : "Be the first to post a score."));
-    for (const [i, entry] of board.top.entries()) {
-      list.append(entryRow(entry, String(i + 1).padStart(2, "0")));
+    message(host, note);
+    const place = board.top.findIndex(entry => entry.mine);
+    const mine = board.own ?? board.top[place];
+    if (mine && editPortrait) {
+      editor(host, pilot, mine.name, mine.score, () => refresh(), mine);
+      return;
     }
-    if (board.own) {
-      const target = document.createElement("p");
-      target.textContent = "Your best · Beat " + board.top[9].score.toLocaleString() + " to enter the top 10";
-      list.append(target, entryRow(board.own, "–"));
-    }
-    const mine = board.own ?? board.top.find(entry => entry.mine);
-    const best = await getPersonalBest();
+    const target = board.top[place > 0 ? place - 1 : 9];
+    const best = Math.max(profile?.best ?? 0, (await getPersonalBest())?.score ?? 0);
     if (!list.isConnected) return;
-    if (best && best.score > (mine?.score ?? 0)) {
-      const post = button("Post best score", () => editor(host, pilot, getPlayerName(), best.score, () => refresh()));
+    const summary = document.createElement("div");
+    summary.className = "standing";
+    const heading = document.createElement("strong");
+    heading.textContent = mine ? `${place < 0 ? "Your score" : "#" + (place + 1)} · ${mine.name} · ${mine.score.toLocaleString()}`
+      : best ? "Personal best · " + best.toLocaleString() : "Ready for your first score?";
+    const goal = document.createElement("span");
+    const projected = board.top.filter(row => !row.mine && row.score >= best).length + 1;
+    goal.textContent = best > (mine?.score ?? 0) && projected <= 10 && board.top.length && (place < 0 || projected < place + 1)
+      ? `Post your personal best for #${projected}.` : place === 0 ? "You lead the world!" : !board.top.length ? "Be first on the board." :
+      target ? `Beat ${target.score.toLocaleString()} for ${place > 0 ? "#" + place : "the top 10"}.` :
+      best ? "Post your best to join the top ten." : "Finish a run to join the top ten.";
+    summary.append(heading, goal);
+    if (best > (mine?.score ?? 0)) {
+      const post = button(mine ? "Post " + best.toLocaleString() : "Post best score", () =>
+        editor(host, pilot, getPlayerName(), best, () => refresh(), mine));
       post.className = "primary";
-      actions.append(post);
+      summary.append(post);
+    }
+    summary.append(questButton());
+    list.append(summary);
+    const podium = document.createElement("div");
+    podium.className = "podium";
+    if (board.top.length) list.append(podium);
+    for (const [i, entry] of board.top.entries()) {
+      const row = entryRow(entry, String(i + 1).padStart(2, "0"));
+      if (i === 0) row.querySelector(".world-badge")!.insertAdjacentHTML("beforeend",
+        '<svg class="crown" aria-hidden="true" viewBox="0 0 17 10" shape-rendering="crispEdges"><path fill="var(--gold-edge)" d="M0 2h2v2h2v1h2V3h1V1h3v2h1v2h2V4h2V2h2v4h-1v4H1V6H0z"/><path fill="var(--gold)" d="M0 1h2v2h2v1h2V2h1V0h3v2h1v2h2V3h2V1h2v4h-2v2H2V5H0zM1 8h15v1H1z"/><path fill="var(--pilot-pink)" d="M7 4h3v2H7z"/></svg>');
+      (i < 3 ? podium : list).append(row);
     }
     if (mine) {
-      const place = board.top.indexOf(mine);
-      if (place >= 0) {
-        const chase = place === 0 ? "You lead the world!"
-          : `Beat ${board.top[place - 1].score.toLocaleString()} for #${place}.`;
-        message(host, [note, chase].filter(Boolean).join(" "));
-      }
-      actions.classList.add("manage-pilot");
-      actions.append(button("Edit entry", () => editor(host, pilot, mine.name, mine.score, () => refresh(), mine)));
-      if (mine.portrait) actions.append(button("Remove portrait", () =>
-        confirmAction("Remove", "Remove your public portrait and keep your score?", "/remove", "Portrait removed.")));
-      actions.append(button("Delete entry", () =>
-        confirmAction("Delete", "Permanently delete your World score and portrait?", "/delete", "World entry deleted.")));
+      const manage = document.createElement("details");
+      manage.innerHTML = "<summary>Manage my score</summary>";
+      manage.append(button("Edit portrait", () => editor(host, pilot, mine.name, mine.score, () => refresh(), mine)));
+      if (mine.portrait || mine.defaultHead) manage.append(button("Remove portrait", () =>
+        confirmAction("Remove", "Remove your leaderboard portrait and keep your score?", "/remove", "Portrait removed.")));
+      manage.append(button("Delete entry", () =>
+        confirmAction("Delete", "Delete your leaderboard entry? Your private stats and best score stay saved.", "/delete", "Entry deleted.")));
+      actions.append(manage);
     }
   } catch (error) {
     if (!list.isConnected) return;
     message(host, [note, failure(error)].filter(Boolean).join(" "));
-    actions.append(button("Try again", () => refresh()));
+    actions.append(button("Try again", () => refresh()), questButton());
   }
 }
 
@@ -289,7 +330,7 @@ export function bindGuestRestore(trigger: HTMLElement) {
 
 export function bindWorldPost(dialog: HTMLDialogElement, pilot: WorldPilot, name: string, score: number, posted: (note: string) => void) {
   const run = dialog.querySelector<HTMLElement>(".run-panel")!;
-  const post = button("Post to World", () => {
+  const post = button("Post to World", async () => {
     const host = document.createElement("div");
     host.className = "world";
     const previousCancel = dialog.oncancel;
@@ -303,7 +344,18 @@ export function bindWorldPost(dialog: HTMLDialogElement, pilot: WorldPilot, name
       close();
     };
     dialog.replaceChildren(host, button("Back to results", close));
-    editor(host, pilot, name, score, close, undefined, posted);
+    host.textContent = "Checking your posted score…";
+    try {
+      const board: WorldBoard = await api("/board");
+      if (!host.isConnected) return;
+      const current = board.own ?? board.top.find(row => row.mine);
+      if (current && current.score >= score) {
+        host.textContent = "Your posted best of " + current.score.toLocaleString() + " stays on the board.";
+        host.append(button("View leaderboard", () => posted("")));
+        return;
+      }
+      editor(host, pilot, name, score, close, current, posted);
+    } catch (error) { host.textContent = failure(error); }
   });
   post.className = "world-post";
   run.querySelector(".run-board")!.append(post);
