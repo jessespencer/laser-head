@@ -54,7 +54,7 @@ export function updatePlayer(
 // The built-in portrait faces right.
 const defaultEyes: EyeOffsets = [{ x: 0.06, y: 0 }, { x: 0.23, y: 0 }];
 
-export function getEyePositions(player: Player, x = player.x, y = player.y) {
+export function getEyePositions(player: Pick<Player, "x" | "y" | "width" | "height" | "eyeOffsets">, x = player.x, y = player.y) {
   return (player.eyeOffsets ?? defaultEyes).map((eye) => ({
     x: x + player.width * eye.x,
     y: y + player.height * eye.y,

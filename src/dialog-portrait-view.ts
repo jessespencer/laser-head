@@ -8,7 +8,7 @@ import type { Sim } from "./sim";
 type Sector = Sim["sector"];
 type Mood = "pause" | "out" | "dazed" | "win";
 
-const gear = {
+export const gear = {
   1: { name: "Boulder cap", pixels: [
     "....aaaaaaa.......",
     "..aaaaaaaaaaa.....",
@@ -140,7 +140,7 @@ const rightWing = mirror(wing);
 
 // The modal uses the same sprite and normalized eye anchors as the lasers.
 // Leave room around all four edges, including for eyes on the very last pixel.
-export function dialogPortrait(player: Player, mood: Mood, level: Sector, record = false) {
+export function dialogPortrait(player: Pick<Player, "image" | "eyeOffsets">, mood: Mood, level: Sector, record = false) {
   const art = document.createElement("canvas");
   art.width = 112;
   art.height = 64;
@@ -154,7 +154,7 @@ export function dialogPortrait(player: Player, mood: Mood, level: Sector, record
     b: "ink", g: "gold", a: "aqua", p: "pilot-pink", "+": "beam", v: "violet-edge", l: "violet",
     o: "gold-edge", r: "danger", i: "aqua-edge", k: "shade-lens", w: "shade-glint",
   })) colors[key] = style.getPropertyValue("--" + token);
-  const eyes = getEyePositions({ ...player, width: spriteSize, height: spriteSize }, 56, 36);
+  const eyes = getEyePositions({ ...player, x: 0, y: 0, width: spriteSize, height: spriteSize }, 56, 36);
 
   function stamp(rows: string[], x: number, y: number, size = 1, outline = true) {
     const left = Math.round(x - rows[0].length * size / 2);

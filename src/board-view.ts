@@ -1,5 +1,3 @@
-import { getPlayerToken, type LeaderboardEntry } from "./leaderboard";
-
 // Trim only the display copy. Gameplay sprites need their original eye coordinates.
 export function boardPortrait(source: HTMLImageElement | HTMLCanvasElement) {
   const face = document.createElement("canvas");
@@ -29,28 +27,4 @@ export function boardPortrait(source: HTMLImageElement | HTMLCanvasElement) {
   if (source instanceof HTMLImageElement && !source.naturalWidth) source.addEventListener("load", draw, { once: true });
   else draw();
   return face;
-}
-
-export function showBoard(board: HTMLElement, entries: LeaderboardEntry[]) {
-  const me = getPlayerToken();
-  const withPortraits = entries.some((entry) => entry.avatarThumb);
-  board.replaceChildren();
-  for (const e of entries) {
-    const row = document.createElement("div");
-    row.className = e.playerToken === me ? "rank mine" : "rank";
-    const rank = document.createElement("span");
-    rank.textContent = String(e.rank).padStart(2, "0");
-    row.append(rank);
-    if (withPortraits) {
-      const avatar = new Image();
-      const face = boardPortrait(avatar);
-      if (e.avatarThumb) avatar.src = e.avatarThumb;
-      else face.style.visibility = "hidden";
-      row.append(face);
-    }
-    const score = document.createElement("b");
-    score.textContent = String(e.score).padStart(6, "0");
-    row.append(e.name, score);
-    board.append(row);
-  }
 }

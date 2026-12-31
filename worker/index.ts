@@ -68,13 +68,14 @@ async function handle(request: Request, env: Env) {
   if (authorization !== null && !allowed) return reply({}, 403);
   const account = authorization !== null ? await accountOwner(env, authorization) : null;
   if (authorization !== null && !account) return reply({}, 401);
+  if ((pathname === "/board" || pathname === "/score") && !account) return reply({}, 401);
   const owner = account ?? guest;
   const db = env.DB;
   if (pathname === "/board" && request.method === "GET") {
     const fields = "name,score,portrait,default_head AS defaultHead";
     const entry = (row: WorldEntry) => ({ ...row, defaultHead: !!row.defaultHead, mine: !!row.mine });
     const { results } = await db.prepare(`SELECT ${fields}, owner IS ? AS mine FROM pilots
-      ORDER BY score DESC, achieved, id LIMIT 10`).bind(owner).all<WorldEntry>();
+      WHERE owner GLOB 'account:*' ORDER BY score DESC, achieved, id LIMIT 10`).bind(owner).all<WorldEntry>();
     const top = results.map(entry);
     const own = owner && !top.some(row => row.mine)
       ? await db.prepare(`SELECT ${fields} FROM pilots WHERE owner=?`).bind(owner).first<WorldEntry>() : null;
@@ -130,10 +131,10 @@ async function handle(request: Request, env: Env) {
       // the account's previous row only if both confirmed snapshots still match.
       const winner = current && current.score >= recovered.score ? current : recovered;
       const result = await db.prepare(`UPDATE OR REPLACE pilots SET owner=?, recovery=NULL,
-        name=?,score=?,achieved=?,posted=?,notice=?,portrait=?,consented=?,default_head=?
+        name=coalesce((SELECT name FROM profiles WHERE owner=?),?),score=?,achieved=?,posted=?,notice=?,portrait=?,consented=?,default_head=?
         WHERE ${snapshot} AND ${current ? "EXISTS (SELECT 1 FROM pilots WHERE " + snapshot + ")"
           : "NOT EXISTS (SELECT 1 FROM pilots WHERE owner=?)"}`)
-        .bind(owner, winner.name, winner.score, winner.achieved, winner.posted, winner.notice,
+        .bind(owner, owner, winner.name, winner.score, winner.achieved, winner.posted, winner.notice,
           winner.portrait, winner.consented, winner.defaultHead, ...values(recovered),
           ...(current ? values(current) : [owner])).run();
       if (!result.meta.changes) return reply({}, 409);
@@ -200,12 +201,12 @@ async function handle(request: Request, env: Env) {
     // Profile edits can update the portrait without resetting the best or
     // displacing an earlier tie. One atomic write per confirmed post.
     const saved = await db.prepare(`INSERT INTO pilots(owner,name,score,achieved,posted,notice,portrait,consented,default_head)
-      VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET
+      VALUES(?,coalesce((SELECT name FROM profiles WHERE owner=?),?),?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET
         name=excluded.name, score=max(score,excluded.score),
         achieved=CASE WHEN excluded.score>score THEN excluded.achieved ELSE achieved END,
         posted=excluded.posted, notice=excluded.notice,
         consented=excluded.consented, portrait=excluded.portrait, default_head=excluded.default_head RETURNING score`)
-      .bind(owner, name, score, now, now, notice, share ? pixels : null, share ? now : null,
+      .bind(owner, owner, name, score, now, now, notice, share ? pixels : null, share ? now : null,
         Number(defaultHead)).first<{ score: number }>();
     return reply({ score: saved!.score });
   }

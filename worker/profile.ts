@@ -43,9 +43,10 @@ export async function syncProfile(db: Env["DB"], owner: string, input: Record<st
   await db.batch([
     db.prepare(`INSERT INTO profiles(owner,name,best,gear,pilot) VALUES(?,?,?,?,?)
       ON CONFLICT(owner) DO UPDATE SET gear=gear | excluded.gear,
-        name=CASE WHEN ? OR excluded.best>best THEN excluded.name ELSE name END,
+        name=CASE WHEN ? THEN excluded.name ELSE name END,
         best=max(best,excluded.best), pilot=CASE WHEN ? THEN excluded.pilot ELSE pilot END`)
       .bind(owner, name, Number(best), Number(gear), sprite, Number(input.initials !== undefined), Number(pilot !== undefined)),
+    ...(input.initials !== undefined ? [db.prepare("UPDATE pilots SET name=? WHERE owner=?").bind(name, owner)] : []),
     stats(device, games, kills, chain),
     ...(guest ? [stats("guest:" + guest.device, guest.games, guest.kills, guest.chain)] : []),
   ]);

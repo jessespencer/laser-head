@@ -1,38 +1,20 @@
 # Laser Head leaderboards
 
-## Local and World
+## Signed-in World leaderboard
 
-Every normal run still uses `src/leaderboard.ts` to store up to 50 local scores
-and thumbnails, including skipped initials. Rank only the best per profile.
-Never publish a local score without an explicit World post. Remembering a playable pilot separately saves only the finished
-sprite and two eye positions in browser storage. Forgetting a pilot, clearing
-score thumbnails and removing a public portrait are separate actions.
+The Worker requires an authenticated Google account to read `/board` or submit `/score`. Only account-owned rows are eligible, including for the top-ten cutoff. Signed-out players opening Leaderboard or `#world` see sign-in. Scores are opt-in and client-reported. Each account keeps one best posted score across levels. The Worker validates the score format, initials, consent and portrait, not the gameplay.
 
-Leaderboard opens World first. Local remains available even when World is offline. A direct link ending
-in `#world` opens World without signing in. Benchmarks and playtests never offer
-posting. Public scores are casual, client-reported results across all starting
-levels. The Worker validates positive integers, initials and the sprite format.
-It does not verify gameplay or guarantee one entry per human.
+Private history in `src/leaderboard.ts` retains up to 50 scores for personal bests and guest import. There is no local ranking or automatic initials prompt. New runs do not store thumbnails. About can clear older thumbnails.
 
-## Guest profiles
+## Entry ownership and legacy recovery
 
-- On explicit submission the browser requests a host-only HttpOnly session cookie
-  from the API, then posts the score using that cookie. Production requires HTTPS,
-  the exact game origin and JSON for writes. Browser cookie lifetime is one year
-  from creation or renewal. There is no email, password or provider account.
-- D1 stores a hash of the session secret, optional recovery hash, three initials,
-  best score, achievement time, post time, consent version and, only when opted
-  in, the latest portrait and sharing time. Higher scores replace lower ones.
-  Ties go to the earlier achievement, then the earlier row. The public API exposes
-  initials, score, default head flag, optional sprite and a flag indicating ownership to that browser.
-- New posts without a loaded photo set `defaultHead` and use the bundled game
-  sprite. Both the default head and initials-only options omit image bytes.
-  A loaded but unshared pilot shows initials even after switching to the default
-  pilot. Existing entries without a flag retain their previous appearance.
-  No upload history is tracked.
-- Notice v1 in `src/world-view.ts` asks players to confirm they are at least 13
-  and old enough to consent locally. The optional portrait control starts off.
-  Players affirm permission to share the displayed portrait and are told anyone
+Guest rows remain in D1 but are excluded from rankings. The signed-in owner may review and claim a cookie-owned guest score via `/link`. Old one-time codes remain usable via About → Restore guest entry while signed out. Guest recovery does not post to World. Ownership uses a hash of the guest cookie or the verified account ID. A guest cookie alone cannot authorize leaderboard access.
+
+- Players may use initials alone, the default pilot, a game character or a shared pixel face. Characters are packed as palette sprites. Initials alone and the default pilot omit image bytes. New private faces are never preselected. Score updates preserve the existing portrait by default.
+- Posting and claiming use the current profile initials when available. An explicit initials change updates the profile and its existing World row in one D1 batch. Older run names cannot overwrite that choice.
+- Notice v2 in `src/world-view.ts` asks players to confirm they are at least 13
+  and old enough to consent locally. A successful sign-in or confirmed post remembers the age check per account, browser and notice version. Missing confirmation triggers a required checkbox. New face sharing always starts off.
+  Players affirm permission to share the displayed portrait and are told signed-in players
   can see and copy it. Keep this text in version history and increment
   `worldNotice` if the sharing terms change.
 - World accepts 1,936 palette indices encoded as base64. Transparent pixels
@@ -67,7 +49,7 @@ It does not verify gameplay or guarantee one entry per human.
 
 The SDK uses PKCE. The Worker validates bearer tokens with the configured Supabase Auth user endpoint and derives ownership from the returned user ID. Account requests never fall back to guest cookies. Only a confirmed link can move a guest row to an account. Recovery codes are guest-only. Keep the Supabase project identity stable across deployments.
 
-D1 stores private best scores, initials, unlock masks and optional pixel pilots with eye coordinates in `profiles`. The `profile_stats` table holds monotonic counters by account and random device ID so retries do not inflate totals. Signed-in counters and imported guest counters use distinct device keys. A confirmed import writes cumulative guest totals under `guest:<browser UUID>` in the same batch. Maxima make repeated imports idempotent. The browser seeds totals from unique completed guest runs for its player token before switching account storage, then counts new guest runs before leaderboard trimming. Only the retained top 50 legacy rows can be recovered. These tables are separate from public `pilots`. Private sync never publishes to World. Deleting a World entry does not erase a private profile. Supabase handles email and sign-in sessions. No game tables are required in Supabase.
+D1 stores private best scores, initials, unlock masks and optional pixel pilots with eye coordinates in `profiles`. The `profile_stats` table holds monotonic counters by account and random device ID so retries do not inflate totals. Signed-in counters and imported guest counters use distinct device keys. A confirmed import writes cumulative guest totals under `guest:<browser UUID>` in the same batch. Maxima make repeated imports idempotent. The browser seeds totals from unique completed guest runs for its player token before switching account storage, then counts new guest runs before leaderboard trimming. Only the retained top 50 legacy rows can be recovered. These tables are separate from public `pilots`. Private sync never creates a World entry or shares a new face. Deleting a World entry does not erase a private profile. Supabase handles email and sign-in sessions. No game tables are required in Supabase.
 
 ## Deployment
 
@@ -84,13 +66,13 @@ Workers. Run from the repo root with an authenticated Wrangler session.
 ```sh
 npx wrangler@4 d1 execute laser-head-world --remote --file worker/schema.sql
 npx wrangler@4 deploy
-curl --fail https://laser-scores.jessespencer.dev/board
+curl -s -o /dev/null -w "%{http_code}" https://laser-scores.jessespencer.dev/board  # expect 401
 ```
 
 For a pre-existing database, check `PRAGMA table_info(pilots)`. If `default_head`
 is missing, run `npx wrangler@4 d1 execute laser-head-world --remote --file worker/add-default-head.sql`
 once **before** deploying the Worker. The initial schema includes the column
-for fresh databases. Older clients can keep posting without a flag.
+for fresh databases. Use the current sharing notice when posting.
 For local testing see the [README](../README.md#local-world-board). The test
 suite runs the same SQL against in-memory SQLite. To check a release, use two
 independent browser profiles to verify the opt-in, public display, one-time

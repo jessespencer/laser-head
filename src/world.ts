@@ -1,6 +1,6 @@
 // The public contract deliberately excludes local run history, eye coordinates
 // and the browser's local playerToken.
-export const worldNotice = 1;
+export const worldNotice = 2;
 export interface WorldEntry {
   name: string;
   score: number;

@@ -775,9 +775,6 @@ progress {
   font-size: 18px;
   margin-bottom: 8px;
 }
-.run-board .rank {
-  font-variant-numeric: tabular-nums;
-}
 .retry-actions {
   grid-template-columns: 1fr 1fr;
 }
@@ -842,10 +839,6 @@ progress {
 #game-canvas:focus {
   outline: none;
 }
-#results {
-  max-height: clamp(84px, 100dvh - 636px, 210px);
-  overflow: auto;
-}
 .cabinet {
   min-width: 0;
 }
@@ -865,7 +858,7 @@ progress {
   cursor: crosshair;
 }
 
-#scores-dialog, .world {
+.world {
   --portrait-size: clamp(42px, 13vw, 52px);
 }
 .board-portrait {
@@ -873,11 +866,11 @@ progress {
   height: var(--portrait-size, 34px);
   flex: none;
 }
-#scores-dialog .rank.mine, .world .rank.mine {
+.world .rank.mine {
   background: var(--hover);
   box-shadow: inset 3px 0 var(--accent);
 }
-#scores-dialog .rank, .world .rank {
+.world .rank {
   padding-inline: 8px;
   gap: 8px;
 }
@@ -890,15 +883,9 @@ progress {
   font: bold 16px monospace;
   color: var(--muted);
 }
-.rank:nth-child(1) { --medal: var(--gold); }
-.rank:nth-child(2) { --medal: var(--aqua-light); }
-.rank:nth-child(3) { --medal: var(--pilot-pink); }
-.rank:nth-child(-n+3) > span:first-child {
-  background: var(--medal);
-  color: var(--ink);
-  clip-path: polygon(0 0,100% 0,100% 72%,80% 72%,80% 86%,62% 86%,62% 100%,38% 100%,38% 86%,20% 86%,20% 72%,0 72%);
-  padding-bottom: 4px;
-}
+.podium .rank:nth-child(1) { --medal: var(--gold); }
+.podium .rank:nth-child(2) { --medal: var(--aqua-light); }
+.podium .rank:nth-child(3) { --medal: var(--pilot-pink); }
 @media (prefers-reduced-motion: no-preference) {
   .rank { animation: rank-in 220ms ease-out; }
   .rank:nth-child(2) { animation-duration: 300ms; }

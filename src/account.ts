@@ -8,7 +8,7 @@ export let accountId = "";
 export let email = "";
 export let auth: InstanceType<typeof AuthClient> | undefined;
 
-export type SignInIntent = { kind: "pilot"; pilot: SavedPilot; name: string } | { kind: "progress" } | { kind: "home" };
+export type SignInIntent = { kind: "pilot"; pilot: SavedPilot; name: string } | { kind: "progress" } | { kind: "home" } | { kind: "world" };
 const pendingKey = "laserhead.signIn";
 
 export async function signIn(intent: SignInIntent) {
@@ -37,10 +37,10 @@ export async function initAuth() {
   const pending = sessionStorage.getItem(pendingKey);
   sessionStorage.removeItem(pendingKey);
   if (params.has("code") || params.has("error")) {
-    history.replaceState(null, "", location.pathname + "#profile");
+    if (pending) intent = JSON.parse(pending);
+    history.replaceState(null, "", location.pathname + (intent?.kind === "world" ? "#world" : "#profile"));
     const code = params.get("code");
     if (!code || (await auth.exchangeCodeForSession(code)).error) throw new Error("Sign-in failed");
-    if (pending) intent = JSON.parse(pending);
   }
   const { data } = await auth.getSession();
   accountId = data.session?.user.id ?? "";

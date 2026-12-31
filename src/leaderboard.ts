@@ -8,14 +8,9 @@ export interface RunSummary {
   maxCombo: number;
   framesSurvived: number;
   difficulty: number; // max difficulty reached
-  avatarThumb: string; // 64×64 WebP as a base64 data URL ("" if none)
+  avatarThumb?: string; // Legacy thumbnails can still be cleared in About.
   playerToken: string; // stable per-browser UUID
   ts: number; // epoch ms
-}
-
-// A row as returned by the store: a RunSummary plus its board rank (1-based).
-export interface LeaderboardEntry extends RunSummary {
-  rank: number;
 }
 
 const TOKEN_KEY = "laserhead.playerToken";
@@ -24,9 +19,6 @@ const BOARD_KEY = "laserhead.board.v1";
 
 export const DEFAULT_NAME = "AAA";
 export const MAX_NAME_LEN = 12;
-
-// The visible board size: how many rows we show and the bar for "placing".
-export const LEADERBOARD_SIZE = 10;
 
 // The display name for this browser, remembered across runs. Sanitized on write
 // so the board never holds control chars or oversized strings.
@@ -62,7 +54,7 @@ export function getPlayerToken(): string {
   return token;
 }
 
-// Retain run history separately from the one-row-per-profile standings.
+// Private history supports personal bests and guest recovery.
 const MAX_STORED = 50;
 
 export interface GuestStats {
@@ -103,7 +95,7 @@ function addGuestRun(stats: GuestStats, run: RunSummary) {
   stats.lastRun = run.ts;
 }
 
-export async function submitRun(summary: RunSummary): Promise<LeaderboardEntry[]> {
+export async function submitRun(summary: RunSummary): Promise<void> {
   const board = readBoard();
   // Count before trimming so even a low-scoring 51st game survives.
   if (profileKey(BOARD_KEY) === BOARD_KEY && summary.playerToken === getPlayerToken()) {
@@ -116,19 +108,13 @@ export async function submitRun(summary: RunSummary): Promise<LeaderboardEntry[]
     .sort((a, b) => b.score - a.score || a.ts - b.ts)
     .slice(0, MAX_STORED);
   writeBoard(trimmed);
-  return rank(trimmed);
-}
-
-// Read the top `limit` rows, best score first.
-export async function fetchTop(limit = LEADERBOARD_SIZE): Promise<LeaderboardEntry[]> {
-  return rank(readBoard()).slice(0, limit);
 }
 
 export function hasScorePortraits(): boolean {
   return readBoard().some((run) => run.avatarThumb);
 }
 
-// Include runs outside the visible top ten. Report storage failures so the
+// Include all older runs. Report storage failures so the
 // player never gets a false confirmation that the photos have been removed.
 export function clearScorePortraits(): boolean {
   try {
@@ -143,59 +129,12 @@ export function clearScorePortraits(): boolean {
   }
 }
 
-// Ask for initials only when this run improves the player's visible standing or score.
-export async function qualifies(score: number): Promise<boolean> {
-  if (score <= 0) return false;
-  const ranked = rank(readBoard());
-  const token = getPlayerToken();
-  const best = ranked.find(entry => entry.playerToken === token);
-  if (best && score <= best.score) return false;
-  if (ranked.length < LEADERBOARD_SIZE) return true;
-  return score > ranked[LEADERBOARD_SIZE - 1].score;
-}
-
 // This browser's best score, or null if it has never submitted a run.
 export async function getPersonalBest(): Promise<RunSummary | null> {
   const token = getPlayerToken();
   const mine = readBoard().filter((r) => r.playerToken === token);
   if (mine.length === 0) return null;
   return mine.reduce((best, r) => (r.score > best.score ? r : best));
-}
-
-// Downscale an avatar to a tiny square WebP data URL for board rows. 64px keeps
-// it at ~2–4 KB so it can live inline in the local record. WebP preserves the head's
-// transparent background. Returns "" if encoding isn't available.
-export function makeThumbnail(img: HTMLImageElement, size = 64): string {
-  const c = document.createElement("canvas");
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext("2d");
-  if (!ctx) return "";
-
-  // Contain the source within the square, preserving aspect ratio.
-  const s = Math.min(size / img.width, size / img.height);
-  const w = img.width * s;
-  const h = img.height * s;
-  ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-
-  const url = c.toDataURL("image/webp", 0.8);
-  // Browsers without WebP encoding return a PNG data URL instead; accept it.
-  return url.startsWith("data:image/") ? url : "";
-}
-
-// ── internals ────────────────────────────────────────────────────────
-
-function rank(board: RunSummary[]): LeaderboardEntry[] {
-  // Filter after sorting so existing histories work without a storage migration.
-  const seen = new Set<string>();
-  return [...board]
-    .sort((a, b) => b.score - a.score || a.ts - b.ts)
-    .filter(run => {
-      if (seen.has(run.playerToken)) return false;
-      seen.add(run.playerToken);
-      return true;
-    })
-    .map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
 function readBoard(): RunSummary[] {

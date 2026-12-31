@@ -43,20 +43,15 @@ import { type Pilot, CANVAS_W, CANVAS_H, BG_COLOR, setCanvasSize } from "./types
 import { initStarfield, drawCRT, clearParticles, drawParticles, drawBlastRings, getShakeOffset } from "./effects";
 import { drawPlayer } from "./player-view";
 import { drawFlatirons, nightfall, reducedMotion } from "./flatirons-view";
-import { showBoard } from "./board-view";
 import { drawLasers, drawUltraLasers } from "./laser";
 import { drawEnemies } from "./enemies-view";
 import { drawHUD } from "./hud";
 import { drawPowerUp } from "./powerup-view";
 import {
   submitRun,
-  qualifies,
   getPersonalBest,
   getPlayerToken,
   getPlayerName,
-  setPlayerName,
-  makeThumbnail,
-  LEADERBOARD_SIZE,
   type RunSummary,
 } from "./leaderboard";
 import {
@@ -598,7 +593,7 @@ async function endGame() {
   }
   release();
   controls.hidden = true;
-  const { state, stageCleared, player } = sim;
+  const { state, stageCleared } = sim;
   const collision = sim.sector === 4 && sim.train.phaseAge >= 900 && sim.train.phase === 3;
   const title = stageCleared ? "Colorado saved!" : collision ? "Collision!" : "Game over";
   const stats = sim.sector === 9
@@ -631,58 +626,22 @@ async function endGame() {
     return;
   }
   const priorBest = await getPersonalBest();
-  let name = getPlayerName();
-  if (await qualifies(state.score)) {
-    overlay.innerHTML = `<form method="dialog" class="run-panel">
-      ${result}
-      <label>High score! Enter your initials
-        <input autofocus maxlength="3" autocomplete="off" autocapitalize="characters" aria-label="Initials">
-      </label>
-      <div class="level-actions">
-        <button class="primary" value="save">Save</button>
-        <button value="skip">Skip</button>
-      </div>
-    </form>`;
-    const field = overlay.querySelector("input")!;
-    field.value = (name.replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
-    field.oninput = () => {
-      field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    };
-    field.onkeydown = (e) => {
-      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-      e.preventDefault();
-      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-      const index = Math.min(field.selectionStart ?? 0, 2);
-      const slots = (field.value + "AAA").slice(0, 3).split("");
-      slots[index] = chars[(chars.indexOf(slots[index]) + (e.key === "ArrowUp" ? 1 : 35)) % 36];
-      field.value = slots.join("");
-      field.setSelectionRange(index, index + 1);
-    };
-    overlay.oncancel = null;
-    overlay.returnValue = "skip";
-    showPanel();
-    field.select();
-    await new Promise((resolve) => overlay.addEventListener("close", resolve, { once: true }));
-    if (overlay.returnValue === "save") name = field.value;
-  }
   const summary: RunSummary = {
-    name: setPlayerName(name),
+    name: getPlayerName(),
     score: state.score,
     kills: state.kills,
     maxCombo: state.maxCombo,
     framesSurvived: state.frame,
     difficulty: state.difficulty,
-    avatarThumb: makeThumbnail(player.image),
     playerToken: getPlayerToken(),
     ts: Date.now(),
   };
-  const entries = await submitRun(summary);
+  await submitRun(summary);
   const record = state.score > 0 && (!priorBest || state.score > priorBest.score);
-  const status = record ? "New personal best" : "Local best " + (priorBest?.score ?? 0).toLocaleString();
+  const status = record ? "New personal best" : "Personal best " + (priorBest?.score ?? 0).toLocaleString();
   openIntermission(result + `<section class="run-board">
-    <h3>${status}</h3><div id="results" aria-label="High scores"></div>
+    <h3>${status}</h3>
   </section>` + actions, record);
-  showBoard(document.getElementById("results")!, entries.slice(0, LEADERBOARD_SIZE));
   onResults?.(overlay, summary, record && !priorBest?.score);
   document.getElementById("retry")!.onclick = () => leave(true);
 }

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -48,7 +49,7 @@ function setup(t) {
   };
   function guest() {
     let cookie = "";
-    return async (path, input?, status = 200, source = origin, bearer = "") => {
+    const request = async (path, input?, status = 200, source = origin, bearer = "") => {
       const body = JSON.stringify(input);
       const headers = new Headers({ origin: source, cookie });
       if (bearer) headers.set("Authorization", "Bearer " + bearer);
@@ -67,6 +68,20 @@ function setup(t) {
       assert.equal(response.headers.get("Cache-Control"), "no-store");
       return response.json();
     };
+    // Legacy recovery tests seed pre-account rows directly. Guests cannot
+    // create or list these through the production API anymore.
+    const owner = () => {
+      assert.ok(cookie);
+      return createHash("sha256").update(cookie.split("=")[1]).digest("base64");
+    };
+    request.seed = entry => {
+      db.prepare(`INSERT INTO pilots(owner,name,score,achieved,posted,notice,portrait,consented,default_head)
+        VALUES(?,?,?,1,1,1,?,?,?) ON CONFLICT(owner) DO UPDATE SET name=excluded.name,score=excluded.score`)
+        .run(owner(), entry.name, entry.score, entry.pixels ?? null, entry.share ? 1 : null, Number(!!entry.defaultHead));
+    };
+    request.rows = () => db.prepare("SELECT name,score,portrait,default_head,owner FROM pilots ORDER BY score DESC").all()
+      .map(row => ({ name: row.name, score: row.score, portrait: row.portrait, defaultHead: !!row.default_head, mine: row.owner === owner() }));
+    return request;
   }
   return { db, guest, env };
 }
@@ -104,13 +119,21 @@ test("the fixed grid preserves exact visible colors and transparency across visi
   assert.equal(readPilot(), null);
 });
 
-test("World requires a guest, valid consent and exact palette bytes before accepting a portrait", async t => {
-  const { guest, env } = setup(t);
-  const api = guest();
-  await api("score", post, 401);
-  await api("session", {}, 403, "https://other.example");
-  await api("session", {});
-  for (const extra of [{ score: 0 }, { score: 1.5 }, { score: "2" }, { name: "<i>" },
+test("World requires a verified account, valid consent and exact palette bytes before accepting a portrait", async t => {
+  const { guest, signed, env } = accounts(t);
+  const browser = guest();
+  await browser("score", post, 401);
+  await browser("board", undefined, 401);
+  await browser("session", {}, 403, "https://other.example");
+  await browser("session", {});
+  browser.seed({ ...post, score: 999999 });
+  await browser("board", undefined, 401);
+  await browser("score", post, 401);
+  await signed("invalid", browser)("board", undefined, 401);
+  await signed("invalid", browser)("score", post, 401);
+  const api = signed("pilot", browser);
+  assert.deepEqual(await api("board"), { top: [], own: null });
+  for (const extra of [{ notice: 1 }, { score: 0 }, { score: 1.5 }, { score: "2" }, { name: "<i>" },
     { defaultHead: "yes" }, { defaultHead: true, pixels }, { defaultHead: true, share: true, pixels },
     { notice: 0 }, { eligible: false }, { pixels }, { share: true }, { share: true, pixels: "a" },
     { share: true, pixels: btoa("\xff".repeat(1936)) }, { share: true, pixels: btoa("\0".repeat(1936)) }]) {
@@ -123,8 +146,8 @@ test("World requires a guest, valid consent and exact palette bytes before accep
 });
 
 test("World exposes only public fields, keeps one best and can forget just the portrait", async t => {
-  const { guest, db } = setup(t);
-  const mine = guest(), other = guest();
+  const { signed, db } = accounts(t);
+  const mine = signed("mine"), other = signed("other");
   await mine("session", {});
   await mine("score", { ...post, share: true, pixels });
   const first = db.prepare("SELECT achieved FROM pilots").get().achieved;
@@ -141,8 +164,8 @@ test("World exposes only public fields, keeps one best and can forget just the p
 });
 
 test("only default pilots get a built-in head, and private posts clear both kinds of portrait", async t => {
-  const { guest, db } = setup(t);
-  const mine = guest(), other = guest();
+  const { signed, db } = accounts(t);
+  const mine = signed("mine"), other = signed("other");
   await mine("session", {});
   await mine("score", { ...post, defaultHead: true });
   assert.deepEqual((await other("board")).top, [
@@ -180,35 +203,35 @@ test("one-time recovery rotates ownership and prevents old codes or cookies from
   const { guest } = setup(t);
   const first = guest(), second = guest();
   await first("session", {});
-  await first("score", { ...post, share: true, pixels });
+  first.seed({ ...post, share: true, pixels });
   const expired = await first("recovery", {});
   const current = await first("recovery", {});
   await second("session", {});
   await second("restore", expired, 404);
   await second("restore", current);
   await first("restore", current, 404);
-  assert.equal((await first("board")).top[0].mine, false);
+  assert.equal(first.rows()[0].mine, false);
   await first("remove", {});
-  assert.deepEqual((await second("board")).top, [{ name: "ACE", score: 1200, mine: true, defaultHead: false, portrait: pixels }]);
+  assert.deepEqual(second.rows(), [{ name: "ACE", score: 1200, mine: true, defaultHead: false, portrait: pixels }]);
   await second("delete", {});
-  assert.deepEqual(await first("board"), { top: [], own: null });
+  assert.deepEqual(first.rows(), []);
 });
 
 test("restoring after a cookie-loss repost merges the duplicate and keeps the higher score", async t => {
   const { guest, db } = setup(t);
   const first = guest(), second = guest();
   await first("session", {});
-  await first("score", { ...post, name: "APK", score: 28650, share: true, pixels });
+  first.seed({ ...post, name: "APK", score: 28650, share: true, pixels });
   const { code } = await first("recovery", {});
   // The cookie is gone, so posting again mints a second guest entry.
   await second("session", {});
-  await second("score", { ...post, name: "APK", score: 8100 });
-  assert.equal((await second("board")).top.length, 2);
+  second.seed({ ...post, name: "APK", score: 8100 });
+  assert.equal(second.rows().length, 2);
   assert.deepEqual(await confirmMerge(second, code), { merged: true });
-  assert.deepEqual((await second("board")).top,
+  assert.deepEqual(second.rows(),
     [{ name: "APK", score: 28650, mine: true, defaultHead: false, portrait: pixels }]);
   assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
-  assert.equal((await first("board")).top[0].mine, false);
+  assert.equal(first.rows()[0].mine, false);
   // The consumed code cannot merge or delete anything a second time.
   await second("restore", { code }, 404);
   assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
@@ -218,12 +241,12 @@ test("a merge keeps the duplicate's higher score and its portrait choice", async
   const { guest, db } = setup(t);
   const first = guest(), second = guest();
   await first("session", {});
-  await first("score", { ...post, name: "OLD", score: 1200, share: true, pixels });
+  first.seed({ ...post, name: "OLD", score: 1200, share: true, pixels });
   const { code } = await first("recovery", {});
   await second("session", {});
-  await second("score", { ...post, name: "NEW", score: 2400, defaultHead: true });
+  second.seed({ ...post, name: "NEW", score: 2400, defaultHead: true });
   assert.deepEqual(await confirmMerge(second, code), { merged: true });
-  assert.deepEqual((await second("board")).top,
+  assert.deepEqual(second.rows(),
     [{ name: "NEW", score: 2400, mine: true, defaultHead: true, portrait: null }]);
   assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
 });
@@ -232,10 +255,10 @@ test("restoring your own entry's code rotates the cookie without deleting it", a
   const { guest, db } = setup(t);
   const mine = guest();
   await mine("session", {});
-  await mine("score", post);
+  mine.seed(post);
   const { code } = await mine("recovery", {});
   assert.deepEqual(await mine("restore", { code }), { merged: false });
-  assert.deepEqual((await mine("board")).top,
+  assert.deepEqual(mine.rows(),
     [{ name: "ACE", score: 1200, mine: true, defaultHead: false, portrait: null }]);
   assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
 });
@@ -244,12 +267,12 @@ test("a merge tie keeps this browser's initials and portrait choice", async t =>
   const { guest } = setup(t);
   const first = guest(), second = guest();
   await first("session", {});
-  await first("score", { ...post, name: "OLD", share: true, pixels });
+  first.seed({ ...post, name: "OLD", share: true, pixels });
   const { code } = await first("recovery", {});
   await second("session", {});
-  await second("score", { ...post, name: "NEW" }); // Same score, portrait removed.
+  second.seed({ ...post, name: "NEW" }); // Same score, portrait removed.
   assert.deepEqual(await confirmMerge(second, code), { merged: true });
-  assert.deepEqual((await second("board")).top,
+  assert.deepEqual(second.rows(),
     [{ name: "NEW", score: 1200, mine: true, defaultHead: false, portrait: null }]);
 });
 
@@ -257,10 +280,10 @@ test("a concurrent change during restore conflicts, keeps the code valid and res
   const { guest, db, env } = setup(t);
   const first = guest(), second = guest();
   await first("session", {});
-  await first("score", { ...post, name: "APK", score: 28650, share: true, pixels });
+  first.seed({ ...post, name: "APK", score: 28650, share: true, pixels });
   const { code } = await first("recovery", {});
   await second("session", {});
-  await second("score", { ...post, name: "APK", score: 8100 });
+  second.seed({ ...post, name: "APK", score: 8100 });
   const prompt = await second("restore", { code }, 409);
   assert.equal(prompt.error, "merge_required");
   const batch = env.DB.batch.bind(env.DB);
@@ -274,23 +297,23 @@ test("a concurrent change during restore conflicts, keeps the code valid and res
   assert.deepEqual(await second("restore", { code, confirmMerge: prompt.confirmation }, 409), {});
   env.DB.batch = batch;
   // Nothing merged, nothing resurrected, and the code still works.
-  assert.deepEqual((await second("board")).top,
+  assert.deepEqual(second.rows(),
     [{ name: "APK", score: 28650, mine: false, defaultHead: false, portrait: null }]);
   assert.deepEqual(await second("restore", { code }), { merged: false });
-  assert.equal((await second("board")).top[0].mine, true);
+  assert.equal(second.rows()[0].mine, true);
 });
 
 test("restore opened before this browser had an entry cannot merge one posted meanwhile unconfirmed", async t => {
   const { guest, db } = setup(t);
   const first = guest(), browser = guest();
   await first("session", {});
-  await first("score", { ...post, name: "AAA", score: 500 });
+  first.seed({ ...post, name: "AAA", score: 500 });
   const { code } = await first("recovery", {});
   // Tab A opens Restore in a browser with no World entry, so its prompt only
   // mentions signing out the previous browser. Tab B of the same browser
   // then posts BBB; tab A submits AAA's code without refreshing.
   await browser("session", {});
-  await browser("score", { ...post, name: "BBB", score: 100 });
+  browser.seed({ ...post, name: "BBB", score: 100 });
   const prompt = await browser("restore", { code }, 409);
   assert.equal(prompt.error, "merge_required");
   assert.deepEqual(prompt.recovered, { name: "AAA", score: 500, portrait: false, defaultHead: false });
@@ -302,7 +325,7 @@ test("restore opened before this browser had an entry cannot merge one posted me
   // Confirming the entries actually shown merges them.
   assert.deepEqual(await browser("restore", { code, confirmMerge: prompt.confirmation }),
     { merged: true });
-  assert.deepEqual((await browser("board")).top,
+  assert.deepEqual(browser.rows(),
     [{ name: "AAA", score: 500, mine: true, defaultHead: false, portrait: null }]);
   assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 1);
 });
@@ -311,31 +334,31 @@ test("a merge confirmation is bound to the entries shown, not a later active ent
   const { guest, db } = setup(t);
   const first = guest(), browser = guest();
   await first("session", {});
-  await first("score", { ...post, name: "AAA", score: 500 });
+  first.seed({ ...post, name: "AAA", score: 500 });
   const { code } = await first("recovery", {});
   await browser("session", {});
-  await browser("score", { ...post, name: "BBB", score: 100 });
+  browser.seed({ ...post, name: "BBB", score: 100 });
   const prompt = await browser("restore", { code }, 409);
   assert.equal(prompt.error, "merge_required");
   // Another tab changes the active entry after the prompt was shown.
-  await browser("score", { ...post, name: "CCC", score: 700 });
+  browser.seed({ ...post, name: "CCC", score: 700 });
   const fresh = await browser("restore", { code, confirmMerge: prompt.confirmation }, 409);
   assert.equal(fresh.error, "merge_required");
   assert.deepEqual(fresh.current, { name: "CCC", score: 700, portrait: false, defaultHead: false });
   assert.equal(db.prepare("SELECT count(*) AS n FROM pilots").get().n, 2);
   assert.deepEqual(await browser("restore", { code, confirmMerge: fresh.confirmation }),
     { merged: true });
-  assert.deepEqual((await browser("board")).top,
+  assert.deepEqual(browser.rows(),
     [{ name: "CCC", score: 700, mine: true, defaultHead: false, portrait: null }]);
 });
 
-test("an off-board guest sees their own best below the public ten, with stable earlier ties", async t => {
-  const { guest } = setup(t);
-  const first = guest();
+test("an off-board account sees its own best below the signed-in ten, with stable earlier ties", async t => {
+  const { signed } = accounts(t);
+  const first = signed("first");
   await first("session", {});
   await first("score", { ...post, defaultHead: true });
   for (let i = 0; i < 11; i++) {
-    const other = guest();
+    const other = signed("other" + i);
     await other("session", {});
     await other("score", { ...post, name: String(100 + i), score: 1500 });
   }
@@ -345,7 +368,7 @@ test("an off-board guest sees their own best below the public ten, with stable e
   assert.equal(board.top[9].name, "109");
   assert.equal(board.own.score, 1200);
   assert.equal(board.own.defaultHead, true);
-  assert.equal((await guest()("board")).own, null);
+  assert.equal((await signed("none")("board")).own, null);
 });
 
 function accounts(t) {
@@ -360,7 +383,7 @@ function accounts(t) {
     return Response.json({ id, app_metadata: { providers: ["google"] } });
   });
   const signed = (id, request = guest()) => (path, input?, status = 200) => request(path, input, status, origin, id);
-  return { guest, db, signed };
+  return { guest, db, signed, env };
 }
 
 test("verified accounts combine devices without double counting retries or leaking private pilots", async t => {
@@ -378,14 +401,14 @@ test("verified accounts combine devices without double counting retries or leaki
     { name: "JWS", best: 900, games: 4, kills: 110, chain: 7, gear: 3, pilot });
   assert.equal((await other("profile", lower)).pilot, null);
   assert.equal((await b("profile", { ...lower, pilot: null })).pilot, null);
-  assert.deepEqual((await guest()("board")).top, []);
+  assert.deepEqual((await signed("observer")("board")).top, []);
 });
 
 test("account World ownership spans devices and invalid credentials never fall back to the guest cookie", async t => {
   const { signed, guest } = accounts(t);
   const browser = guest();
   await browser("session", {});
-  await browser("score", post);
+  browser.seed(post);
   await signed("invalid", browser)("delete", {}, 401);
   const a = signed("a", browser);
   const otherDevice = signed("a");
@@ -396,14 +419,14 @@ test("account World ownership spans devices and invalid credentials never fall b
   await otherDevice("score", { ...post, score: 900 });
   const retry = await a("link", { confirmMerge: prompt.confirmation });
   assert.notEqual(retry.confirmation, prompt.confirmation);
-  assert.equal((await browser("board")).top.length, 2);
+  assert.equal((await a("board")).top.length, 1);
   assert.deepEqual(await a("link", { confirmMerge: retry.confirmation }), { linked: true });
   await otherDevice("score", { ...post, score: 10 });
   const board = await otherDevice("board");
   assert.equal(board.top.length, 1);
   assert.equal(board.top[0].score, 1200);
   assert.equal(board.top[0].mine, true);
-  assert.equal((await browser("board")).top[0].mine, false);
+  await browser("board", undefined, 401);
   await a("recovery", {}, 403);
   await a("restore", { code: crypto.randomUUID() }, 403);
 });
@@ -412,12 +435,12 @@ test("claiming a lone guest entry requires confirmation and invalidates old reco
   const { guest, signed } = accounts(t);
   const browser = guest();
   await browser("session", {});
-  await browser("score", post);
+  browser.seed(post);
   const code = await browser("recovery", {});
   const a = signed("a", browser);
   const prompt = await a("link", {});
   assert.equal(prompt.account, null);
-  assert.equal((await browser("board")).top[0].mine, true);
+  assert.deepEqual(await a("board"), { top: [], own: null });
   await a("link", { confirmMerge: prompt.confirmation });
   await browser("session", {});
   await browser("restore", code, 404);
@@ -438,7 +461,7 @@ test("pilot signup can update initials without lowering a returning player's bes
   const renamed = await account("profile", { ...old, name: "ACE", initials: "ACE" });
   assert.deepEqual(renamed, { ...result, name: "ACE" });
   assert.deepEqual(await account("profile", old), renamed);
-  assert.deepEqual((await guest()("board")).top, []);
+  assert.deepEqual((await signed("observer")("board")).top, []);
 });
 
 test('backfill guest stats after a score-only import without counting retries or signed-in games twice', async t => {
@@ -458,4 +481,44 @@ test('backfill guest stats after a score-only import without counting retries or
   await account("profile", { ...body, device: crypto.randomUUID(), games: 1, kills: 4, chain: 2 });
   assert.deepEqual(await account("profile", body), { ...expected, games: 8, kills: 64 });
   assert.equal((await signed("other")("profile", body)).games, 2);
+});
+
+test("hidden guest entries never consume signed-in leaderboard slots", async t => {
+  const { guest, signed } = accounts(t);
+  for (let i = 0; i < 11; i++) {
+    const browser = guest();
+    await browser("session", {});
+    browser.seed({ ...post, score: 99000 + i });
+  }
+  const pilot = signed("visible");
+  await pilot("score", post);
+  const { top, own } = await pilot("board");
+  assert.deepEqual(top.map(row => [row.name, row.score, row.mine]), [["ACE", 1200, true]]);
+  assert.equal(own, null);
+});
+
+test("a guest cannot post or fetch scores after recovering a legacy entry", async t => {
+  const { guest, signed } = accounts(t);
+  const first = guest(), restored = guest();
+  await first("session", {});
+  first.seed(post);
+  const recovery = await first("recovery", {});
+  await restored("session", {});
+  await restored("restore", recovery);
+  await restored("score", post, 401);
+  await restored("board", undefined, 401);
+  assert.deepEqual((await signed("player", restored)("board")).top, []);
+});
+
+test("explicit initials follow the account across old runs and World edits without sharing a private face", async t => {
+  const account = accounts(t).signed("one-pilot");
+  const old = { device: crypto.randomUUID(), name: "OLD", best: 900, games: 2, kills: 55, chain: 4, gear: 1 };
+  await account("profile", old);
+  await account("score", post);
+  await account("profile", { ...old, name: "JWS", initials: "JWS", pilot: { pixels, eyes: [{ x: -0.1, y: 0 }, { x: 0.1, y: 0 }] } });
+  const expected = { name: "JWS", score: post.score, portrait: null, defaultHead: false, mine: true };
+  assert.deepEqual((await account("board")).top, [expected]);
+  assert.equal((await account("profile", { ...old, best: 3000 })).name, "JWS");
+  await account("score", { ...post, score: 100 });
+  assert.deepEqual((await account("board")).top, [expected]);
 });

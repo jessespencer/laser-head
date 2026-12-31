@@ -1,3 +1,4 @@
+import { rememberAge } from "./eligibility";
 import { accountId, api, initAuth } from "./account";
 import { collection, mergeCollection, resetCollection } from "./campaign";
 import { guestHistory, type GuestStats, getPersonalBest, getPlayerName, getPlayerToken, setPlayerName, submitRun, type RunSummary } from "./leaderboard";
@@ -47,7 +48,7 @@ async function sync(pilot?: SavedPilot | null, importing = false, initials?: str
   const current = await getPersonalBest();
   if (result.best > (current?.score ?? 0)) {
     await submitRun({ name: result.name, score: result.best, playerToken: getPlayerToken(), ts: Date.now(),
-      avatarThumb: "", kills: 0, maxCombo: 0, framesSurvived: 0, difficulty: 0 });
+      kills: 0, maxCombo: 0, framesSurvived: 0, difficulty: 0 });
   }
   setPlayerName(result.name);
   profile = result;
@@ -67,6 +68,8 @@ export async function bootProfile() {
   try {
     const intent = await initAuth();
     if (!accountId) return;
+    // A completed OAuth intent follows the required age check in showProfile.
+    if (intent) rememberAge();
     guestStats = guestHistory();
     guestBest = await getPersonalBest();
     guestPilot = readPilot();
@@ -84,7 +87,7 @@ export async function bootProfile() {
     const initialized = profileKey("laserhead.pilotInitialized");
     if (profile?.pilot && !localStorage.getItem(initialized) && !readPilot()) savePilot(profile.pilot);
     localStorage.setItem(initialized, "1");
-    if (intent) history.replaceState(null, "", location.pathname);
+    if (intent) history.replaceState(null, "", location.pathname + (intent.kind === "world" ? "#world" : intent.kind === "pilot" ? "" : "#profile"));
     return !!flight;
   } catch {
     syncError = accountId ? "Couldn’t sync. Playing with this device’s save." : "Sign-in didn’t finish. Try again or play as a guest.";
