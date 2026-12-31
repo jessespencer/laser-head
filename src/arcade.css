@@ -806,6 +806,27 @@ progress {
   background: var(--hover);
   color: var(--muted);
 }
+.accessories button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  font: inherit;
+}
+.accessories button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.accessories button[aria-pressed="true"]::before {
+  content: "✓";
+  position: absolute;
+  justify-self: start;
+}
+.accessories button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .accessories .dialog-portrait {
   width: min(112px, 100%);
   animation: none;

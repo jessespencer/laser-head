@@ -1,3 +1,4 @@
+import { drawPilotHead } from "./dialog-portrait-view";
 import { renderX, renderY } from "./motion";
 import { getEyePositions } from "./player";
 import { type Sim } from "./sim";
@@ -15,7 +16,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim) {
   ctx.imageSmoothingEnabled = false;
   ctx.shadowColor = color;
   ctx.shadowBlur = 8 + player.glowIntensity * 10;
-  ctx.drawImage(player.image, x - w / 2, y - h / 2, w, h);
+  drawPilotHead(ctx, player, x - w / 2, y - h / 2, w, h);
   ctx.shadowBlur = 0;
   if (player.glowIntensity || flash) {
     for (const eye of getEyePositions(player, x, y)) {

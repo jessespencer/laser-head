@@ -1,3 +1,4 @@
+import { equippedAccessory, toggleAccessory } from "./equipment";
 import { collection, recordWin } from "./campaign";
 import { spriteSize } from "./avatar-view";
 import { reducedMotion } from "./flatirons-view";
@@ -115,23 +116,53 @@ export function collectAccessory(level: Sector, preview: boolean) {
   return recordWin(level, preview) ? `Unlocked · ${gear[level].name}` : gear[level].name;
 }
 
+// Bake the portrait once per selection. Keep the original head bounds for lasers and collisions.
+const headLeft = 34, headTop = 14;
+let flightArt: HTMLCanvasElement | undefined;
+
+export function prepareFlightArt(player: Player, level: Sector | undefined) {
+  flightArt = level && dialogPortrait(player, "locker", level);
+}
+
+export function drawPilotHead(c: CanvasRenderingContext2D, player: Player, x: number, y: number, w: number, h: number) {
+  if (!flightArt) return c.drawImage(player.image, x, y, w, h);
+  const sx = w / spriteSize, sy = h / spriteSize;
+  c.drawImage(flightArt, x - headLeft * sx, y - headTop * sy, flightArt.width * sx, flightArt.height * sy);
+}
+
 export function accessoryShelf(player: Player) {
   const unlocked = collection();
   const levels = Object.keys(gear).map(Number) as Sector[];
   const shelf = document.createElement("details");
   shelf.className = "level-help";
   const count = levels.filter(level => unlocked & (1 << (level - 1))).length;
-  shelf.innerHTML = `<summary>Accessories · ${count} / ${levels.length}</summary><ol class="accessories"></ol>`;
+  shelf.innerHTML = `<summary>Accessories · ${count} / ${levels.length}</summary><p role="status"></p><ol class="accessories"></ol>`;
   const list = shelf.querySelector("ol")!;
+  const buttons = new Map<Sector, HTMLButtonElement>();
+  function select(worn: Sector | undefined) {
+    for (const [level, button] of buttons) button.setAttribute("aria-pressed", String(level === worn));
+    shelf.querySelector("p")!.textContent = worn ? gear[worn].name + " equipped. Tap again to remove."
+      : count ? "Choose gear to wear in flight." : "Clear a level to unlock flight gear.";
+  }
   for (const level of levels) {
     const item = document.createElement("li");
     if (unlocked & (1 << (level - 1))) {
-      item.append(dialogPortrait(player, "win", level), gear[level].name);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.append(dialogPortrait(player, "locker", level), gear[level].name);
+      buttons.set(level, button);
+      button.onclick = () => {
+        const worn = toggleAccessory(level);
+        prepareFlightArt(player, worn);
+        select(worn);
+      };
+      item.append(button);
     } else {
       item.textContent = `Clear level 0${level}`;
     }
     list.append(item);
   }
+  select(equippedAccessory());
   return shelf;
 }
 
@@ -228,7 +259,7 @@ export function dialogPortrait(player: Pick<Player, "image" | "eyeOffsets">, moo
     c.clearRect(0, 0, art.width, art.height);
     c.save();
     if (mood === "out" && !record) c.translate(0, Math.round(4 * Math.cos(ms * Math.PI / 1100)));
-    c.drawImage(player.image, 34, 14, spriteSize, spriteSize);
+    c.drawImage(player.image, headLeft, headTop, spriteSize, spriteSize);
     if (mood === "pause") {
       for (const eye of eyes) stamp(["+...+", ".+++."], eye.x, eye.y);
       const z = ["aaaaa", "...a.", "..a..", ".a...", "aaaaa"];

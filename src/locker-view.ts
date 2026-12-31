@@ -2,7 +2,7 @@ import { campaign, collection, route, type Sector } from "./campaign";
 import { stops } from "./cinematic";
 import { defaultSprite, pilotCanvas, spriteImage } from "./avatar-view";
 import { gear, dialogPortrait } from "./dialog-portrait-view";
-import { profileKey } from "./profile-storage";
+import { equippedAccessory, toggleAccessory } from "./equipment";
 import type { SavedPilot } from "./saved-pilot";
 import type { Pilot } from "./types";
 
@@ -19,9 +19,7 @@ export function locker(portrait: HTMLElement, pilot: SavedPilot | null) {
   const mask = collection();
   const { destination, cleared } = campaign(mask);
   const unlocked = route.filter(level => mask & (1 << (level - 1)));
-  const key = profileKey("laserhead.hat");
-  let worn: Sector | undefined;
-  try { worn = unlocked.find(level => level === Number(localStorage.getItem(key))); } catch { /* session only */ }
+  let worn = equippedAccessory();
   const shelf = document.createElement("section");
   shelf.className = "locker";
   shelf.innerHTML = `<h3>Collection <span>${unlocked.length} / ${route.length}</span></h3>
@@ -38,7 +36,7 @@ export function locker(portrait: HTMLElement, pilot: SavedPilot | null) {
   const buttons = new Map<Sector, HTMLButtonElement>();
   function equip() {
     for (const [level, button] of buttons) button.setAttribute("aria-pressed", String(worn === level));
-    hint.textContent = worn ? `${gear[worn].name} equipped · Earned in Level ${worn} (${stops[worn].name})` : unlocked.length ? "Tap gear to wear it. " + next : next;
+    hint.textContent = worn ? `${gear[worn].name} equipped · Earned in Level ${worn} (${stops[worn].name})` : unlocked.length ? "Tap gear to wear it in flight. " + next : next;
     frame.replaceChildren(portrait);
     if (worn && model) frame.replaceChildren(dialogPortrait(model, "win", worn));
   }
@@ -57,8 +55,7 @@ export function locker(portrait: HTMLElement, pilot: SavedPilot | null) {
         hint.textContent = unlock(level);
         return;
       }
-      worn = worn === level ? undefined : level;
-      try { localStorage.setItem(key, String(worn ?? 0)); } catch { /* session only */ }
+      worn = toggleAccessory(level);
       equip();
     };
     items.append(item);

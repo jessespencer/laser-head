@@ -1,3 +1,4 @@
+import { drawPilotHead } from "./dialog-portrait-view";
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
 import { rect, glow, type Context } from "./denver-sky-view";
 import { project, type Ski } from "./ski-route";
@@ -131,7 +132,7 @@ export function drawSkier(c: Context, s: Ski, p: Player, immune: number, burstAg
   if (immune && immune % 10 < 5) c.globalAlpha = 0.58;
   gear(c, s);
   if (p.firing || immune) glow(c, immune ? "#53eeffbb" : "#ff154faf", 0, 0, 28);
-  c.drawImage(p.image, -18, -18, 36, 36);
+  drawPilotHead(c, p, -18, -18, 36, 36);
   goggles(c, p.firing);
   c.restore();
 }

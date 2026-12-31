@@ -1,8 +1,9 @@
 import { controlsButton, showControls } from "./controls-view";
+import { equippedAccessory } from "./equipment";
 import { syncProfile } from "./profile";
 import { airportCheckpoint, airportKeys, airportStops, autopilot, onPlane } from "./airport";
 import { drawAirportBackground, drawAirportField, drawAirportHUD } from "./airport-view";
-import { accessoryShelf, collectAccessory, dialogPortrait } from "./dialog-portrait-view";
+import { accessoryShelf, prepareFlightArt, collectAccessory, dialogPortrait } from "./dialog-portrait-view";
 import { SLALOM, WYRM_TICK } from "./dunes";
 import { drawDunesLandscape } from "./dunes-landscape-view";
 import { drawDuneField, drawWyrm, drawDunesHUD, drawStorm } from "./dunes-view";
@@ -237,6 +238,7 @@ export function startGame(
 
   const sector = bench ? sceneSector(bench.name) : initialSector;
   sim = createSim(pilot.image, sector, pilot.eyeOffsets);
+  prepareFlightArt(sim.player, equippedAccessory());
 
   input.fireRequested = false;
   clock.reset();
