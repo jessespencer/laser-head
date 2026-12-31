@@ -11,22 +11,18 @@ export function bindPortraitConsent(trigger: HTMLElement, onPhoto: (file: File) 
     dialog.setAttribute("aria-labelledby", "photo-title");
     dialog.setAttribute("aria-describedby", "photo-details");
     dialog.innerHTML = `
-      <h2 id="photo-title">${avatar ? "Edit avatar" : "Make a pixel pilot?"}</h2>
+      <h2 id="photo-title">${avatar ? "Edit avatar" : "Create your pilot"}</h2>
       <div id="photo-details">
-        <p><strong>Your photo stays on this device.</strong> Your browser downloads a tool to cut out your pilot.</p>
-        <p><strong>World</strong> only shows your portrait if you choose to share it.</p>
+        <p><strong>Your photo stays on this device.</strong> ${avatar
+          ? "Your profile saves only your pixel avatar and laser positions."
+          : "You choose whether to share your pixel avatar on the leaderboard."}</p>
         <p>Choose a photo you have permission to use.</p>
       </div>
       <div class="portrait-actions ${photo ? "" : "photo-sources"}">
         <button class="primary">${photo ? "Use photo" : "Choose photo"}</button>
         <button class="open-camera" ${photo ? "hidden" : ""}>Use camera</button>
-        <button autofocus>Cancel</button>
+        <button class="back-action" autofocus>Back</button>
       </div>`;
-    if (avatar) {
-      dialog.querySelector("#photo-details")!.innerHTML = `
-        <p>Choose a photo you have permission to use. You can crop it and position your lasers before saving.</p>
-        <p>Only the pixel avatar and laser positions are saved to your account. The original stays on this device.</p>`;
-    }
     (trigger.closest(".cabinet") ?? document.body).append(dialog);
     const [confirm, camera, cancel] = dialog.querySelectorAll("button");
     function accept(file: File) {
@@ -84,15 +80,15 @@ export function bindClearPhotos(board: HTMLDialogElement, clearFace: () => void)
       <h2 id="clear-title">${scoresOnly ? "Clear portraits?" : "Clear photo?"}</h2>
       <div id="clear-details">
         <p>${scoresOnly
-          ? "Remove portraits from older saves on this browser? Names and scores will stay."
+          ? "Remove older portraits from this browser? Your initials and scores will stay."
           : "Forget this pilot and its laser positions in this browser? You can choose the photo again later."}</p>
-        <p>To remove a public portrait, open Leaderboard.</p>
+        <p>To remove your leaderboard portrait, open Leaderboard → Manage my score.</p>
         ${!scoresOnly && hasScorePortraits() ? `
-          <label><input type="checkbox">Also clear all portraits from local scores. Keep names and scores.</label>` : ""}
+          <label><input type="checkbox">Also remove older portraits from this browser.</label>` : ""}
       </div>
       <p role="alert"></p>
       <div class="portrait-actions">
-        <button autofocus>Cancel</button>
+        <button class="back-action" autofocus>Back</button>
         <button class="danger">${scoresOnly ? "Clear portraits" : "Clear photo"}</button>
       </div>`;
     board.after(dialog);

@@ -226,7 +226,8 @@
   margin: 0;
   background: var(--medal);
   color: var(--ink);
-  font: 850 clamp(13px, 3.5vw, 23px)/1.8 system-ui, sans-serif;
+  font-size: clamp(13px, 3.5vw, 23px);
+  line-height: 1.8;
   box-shadow: inset 0 -4px var(--metal), inset 0 3px var(--shade-glint);
   border: 3px solid var(--ink);
 }
@@ -278,7 +279,7 @@
   .player-page .world-list > .rank strong { font-size: 12px; }
 }
 
-@media(max-width: 370px) {
+@media(max-width: 400px) {
   .player-page .items button { padding: 1px; }
   .player-page .rank b { font-size: 14px; }
 }
@@ -320,7 +321,7 @@
     max(var(--gutter), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
 }
 .player-page .cabinet-bottom { justify-content: end; margin-top: auto; padding-top: 24px; }
-.game-header [aria-current=page], .game-header [aria-current=page] b, .game-header #scores[aria-current=page] {
+.game-header [aria-current=page], .game-header #scores[aria-current=page] {
   background: var(--aqua);
   color: var(--ink);
   border-color: var(--ink);
@@ -331,24 +332,95 @@
   .game-header button { font-size: 11px; padding-inline: 6px; }
   .game-header nav { gap: 6px; }
 }
-@media(max-width: 880px) {
-  .game-header { flex-wrap: wrap; }
-  .game-header nav { width: 100%; justify-content: end; }
-  .game-header .home-account { margin: 0; }
-  .game-header #scores { margin-right: auto; }
-}
-@media(max-width: 550px) {
-  #upload-screen :is(.cabinet, .player-page) { --gutter: 10px; }
-  .game-header nav { justify-content: space-between; }
-  .game-header button, .game-header .home-account button { font: 700 14px system-ui, sans-serif; text-transform: none; }
-  .game-header #scores { margin: 0; }
-  .game-header .home-account button { gap: 4px; }
-}
-@media(max-width: 380px) {
-  .game-header #scores svg { display: none; }
-  .game-header button, .game-header .home-account button { font-size: 13px; padding-inline: 4px; }
-}
+
 .game-header button:hover { transform: none; }
 @media(min-width: 801px) {
   .game-header .profile-trigger { min-height: 48px; }
+}
+.game-header { position: relative; z-index: 5; flex-wrap: nowrap; }
+.game-header .home-account { margin: 0; }
+.game-header #scores { margin-right: auto; }
+#story { display: flex; justify-content: center; width: auto; padding-inline: 12px; gap: 8px; }
+#story svg { color: var(--accent); }
+#story [role=tooltip] { display: none; }
+#settings[aria-expanded=true] { background: var(--aqua); color: var(--ink); border-color: var(--ink); }
+#settings[aria-expanded=true] span, #settings[aria-expanded=false] + nav { display: none; }
+#cabinet-settings {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(296px, 100%);
+  max-height: calc(100dvh - 96px);
+  overflow: auto;
+  display: block;
+  text-align: left;
+  padding: 18px 14px 14px;
+  background: var(--surface);
+  border: 2px solid var(--edge);
+  border-top: 4px solid var(--aqua);
+  box-shadow: 0 6px var(--shadow);
+}
+#cabinet-settings h2 { margin: 0 6px 10px; font-size: 15px; color: var(--accent); }
+#cabinet-settings button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  box-shadow: none;
+  font: 650 15px system-ui,sans-serif;
+  text-transform: none;
+}
+#cabinet-settings button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#cabinet-settings svg { width: 20px; height: 20px; fill: currentColor; shape-rendering: crispEdges; }
+#cabinet-settings > button span { margin-left: auto; color: var(--muted); font-size: 13px; }
+#cabinet-settings > button::after {
+  content: "";
+  width: 40px;
+  height: 22px;
+  background: var(--edge);
+  box-shadow: inset 0 -3px var(--shadow);
+  border: 2px solid var(--ink);
+  box-sizing: border-box;
+  background-image: linear-gradient(var(--ink),var(--ink));
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
+  background-position: 3px 2px;
+}
+#cabinet-settings > button[aria-pressed=true]::after { background-color: var(--aqua); background-position: right 3px top 2px; }
+#theme { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px; border-top: 1px solid var(--edge); margin-top: 8px; padding-top: 12px; }
+#theme strong { grid-column: 1/-1; margin: 0 6px 6px; font: 650 15px system-ui,sans-serif; }
+#cabinet-settings #theme button { flex-direction: column; gap: 4px; font-size: 13px; text-transform: capitalize; border: 1px solid var(--edge); padding: 9px 0; }
+#theme button[aria-pressed=true] { color: var(--ink); background: var(--gold); }
+#theme button[aria-pressed=true]:hover { background: var(--beam); }
+.cabinet-bottom #about [role=tooltip] { top: auto; bottom: calc(100% + 8px); }
+.cabinet-bottom #about { flex-shrink: 0; }
+@media(max-width: 800px) {
+  #story { width: 44px; padding: 0; }
+  #story span:first-of-type { display: none; }
+  #story [role=tooltip] { display: block; }
+}
+@media(max-width: 430px) {
+  .cabinet-bottom { flex-wrap: wrap; justify-content: end; }
+  .cabinet-bottom footer { width: 100%; }
+}
+@media(max-width: 700px) {
+  #upload-screen :is(.cabinet, .player-page) { --gutter: 10px; }
+  .game-header button, .game-header .home-account button { font: 700 14px system-ui, sans-serif; text-transform: none; white-space: nowrap; }
+  .game-header .home-account button { gap: 4px; }
+  .home-account .profile-trigger span { display: none; }
+}
+@media(max-width: 475px) {
+  .game-header #scores svg { display: none; }
+  .game-header button, .game-header .home-account button { font-size: 13px; padding-inline: 4px; }
+}
+@media(max-width: 400px) {
+  .game-header { gap: 4px; }
+  .game-header .pilot-welcome :is(img, canvas) { display: none; }
+  .game-header #scores { margin-right: 0; }
+}
+@media(max-width: 359px) {
+  .game-header button, .game-header .home-account button { padding-inline: 2px; font-size: 12px; }
+  .game-header { gap: 3px; }
 }

@@ -60,7 +60,7 @@ let pending = Promise.resolve();
 export function syncProfile(pilot?: SavedPilot | null, importing = false, initials?: string) {
   if (!accountId) return Promise.resolve();
   const task = pending.then(() => sync(pilot, importing, initials));
-  pending = task.catch(() => { syncError = "Sync failed. Your local progress will retry next time."; });
+  pending = task.catch(() => { syncError = "Couldn’t save progress. We’ll try again next time."; });
   return task;
 }
 

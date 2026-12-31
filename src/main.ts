@@ -52,10 +52,10 @@ function iconButton(id: string, label: string, path = "") {
   </button>`;
 }
 
-function setAudioIcon(button: HTMLElement, label: string, muted: boolean, on: string, off: string) {
+function setAudioIcon(button: HTMLElement, muted: boolean, on: string, off: string) {
   button.setAttribute("aria-pressed", String(!muted));
   button.querySelector("path")!.setAttribute("d", muted ? off + muteX : on);
-  button.querySelector("span")!.textContent = `${label} · ${muted ? "off" : "on"}`;
+  button.querySelector("span")!.textContent = muted ? "Off" : "On";
 }
 
 const themes = Object.keys(themeIcons);
@@ -108,22 +108,20 @@ function worldPilot(): WorldPilot {
 }
 
 function bindSettings() {
-  const themeButton = document.getElementById("theme")!;
+  const choices = uploadScreen.querySelectorAll<HTMLButtonElement>("#theme button");
   const sound = document.getElementById("sound")!;
   const music = document.getElementById("music")!;
   function labels() {
-    themeButton.setAttribute("aria-label", `Change theme, currently ${theme}`);
-    themeButton.querySelector("path")!.setAttribute("d", themeIcons[theme]);
-    themeButton.querySelector("span")!.textContent = `Theme · ${theme}`;
-    setAudioIcon(sound, "SFX", soundMuted(), speaker + waves, speaker);
-    setAudioIcon(music, "Music", musicMuted(), notes, singleNote);
+    for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === theme));
+    setAudioIcon(sound, soundMuted(), speaker + waves, speaker);
+    setAudioIcon(music, musicMuted(), notes, singleNote);
   }
   labels();
   for (const button of uploadScreen.querySelectorAll<HTMLButtonElement>(".icon-button")) {
     button.onpointerenter = button.onfocus = () => button.removeAttribute("data-dismissed");
   }
-  themeButton.onclick = () => {
-    theme = themes[(themes.indexOf(theme) + 1) % themes.length];
+  for (const choice of choices) choice.onclick = () => {
+    theme = choice.value;
     try {
       localStorage.setItem("laserhead.theme", theme);
     } catch {
@@ -145,7 +143,7 @@ function bindSettings() {
   return labels;
 }
 
-const tipJar = `<a class="tip-jar" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
+const cornerLinks = `${iconButton("about", "About", infoIcon)}<a class="tip-jar" href="https://ko-fi.com/jessewspencer" target="_blank" rel="noopener noreferrer"
            aria-label="Tip jar (opens in a new tab)">
           <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
             <path fill="var(--ink)" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/>
@@ -161,7 +159,7 @@ const tipJar = `<a class="tip-jar" href="https://ko-fi.com/jessewspencer" target
 function gameHeader() {
   return `
       <header class="game-header">
-        <button id="home">Game</button>
+        <button id="home">Play Game</button>
         <button id="scores">
           <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
             <path fill="var(--ink)" fill-rule="evenodd" d="M3 0h10v1h3v5h-1v1h-1v1h-2v1h-1v1H9v2h3v1h1v3H3v-3h1v-1h3v-2H5V9H4V8H2V7H1V6H0V1h3z M2 3v2h1V3z M13 3v2h1V3z"/>
@@ -172,12 +170,22 @@ function gameHeader() {
           Leaderboard
         </button>
         <div class="home-account"></div>
-        <nav aria-label="Cabinet settings">
-          <button id="story" aria-haspopup="dialog">Story</button>
-          ${iconButton("about", "About", infoIcon)}
-          ${iconButton("sound", "Sound effects")}
-          ${iconButton("music", "Music")}
-          ${iconButton("theme", "Change theme")}
+        <button id="story" class="icon-button" aria-label="Story" aria-haspopup="dialog">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M0 2h6v1h4V2h6v11h-5v1H5v-1H0zM2 4v7h4v1h1V5H5V4zm12 0h-3v1H9v7h1v-1h4z"/></svg>
+          <span>Story</span><span role="tooltip">Story</span>
+        </button>
+        <button id="settings" class="icon-button" aria-label="Settings" aria-controls="cabinet-settings" aria-expanded="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M6 0h4v2h2V1h2v1h1v2h-1v2h2v4h-2v2h1v2h-1v1h-2v-1h-2v2H6v-2H4v1H2v-1H1v-2h1v-2H0V6h2V4H1V2h1V1h2v1h2zM6 5v1H5v4h1v1h4v-1h1V6h-1V5z"/></svg>
+          <span role="tooltip">Settings</span>
+        </button>
+        <nav id="cabinet-settings" aria-label="Cabinet settings">
+          <h2>Settings</h2>
+          <button id="sound" aria-label="Sound effects"><svg viewBox="0 0 12 12" aria-hidden="true"><path/></svg>Sound effects<span></span></button>
+          <button id="music" aria-label="Music"><svg viewBox="0 0 12 12" aria-hidden="true"><path/></svg>Music<span></span></button>
+          <div id="theme" role="group" aria-label="Theme">
+            <strong>Theme</strong>
+            ${themes.map(value => `<button value="${value}"><svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd" d="${themeIcons[value]}"/></svg>${value}</button>`).join("")}
+          </div>
         </nav>
       </header>
       <dialog id="credits" aria-labelledby="credits-title">
@@ -195,13 +203,22 @@ function gameHeader() {
         </div>
         <button type="button" id="clear-scores-photos" aria-haspopup="dialog" hidden>Clear portraits</button>
         ${!accountId ? '<button type="button" id="restore-guest" aria-haspopup="dialog">Restore guest entry</button>' : ""}
-        <form method="dialog"><button autofocus>Back</button></form>
+        <form method="dialog"><button class="back-action" autofocus>Back</button></form>
       </dialog>
 `;
 }
 
+function closeSettings(event: Event) {
+  if (event.target instanceof Element && event.target.closest("#settings, #cabinet-settings")) return;
+  document.querySelector('#settings[aria-expanded="true"]')?.setAttribute("aria-expanded", "false");
+}
+document.addEventListener("pointerdown", closeSettings);
+document.addEventListener("focusin", closeSettings);
+
 function bindHeader(active: "home" | "profile" | "world") {
   uploadScreen.querySelector(".credits-links")!.append(privacyLink);
+  const settings = document.getElementById("settings")!;
+  settings.onclick = () => settings.setAttribute("aria-expanded", String(settings.getAttribute("aria-expanded") !== "true"));
   const home = document.getElementById("home")!;
   home.onclick = () => { location.hash = ""; };
   const labels = bindSettings();
@@ -265,7 +282,7 @@ function showUploadScreen() {
         <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> / <kbd>Esc</kbd> Pause / resume</span>
       </footer>
       <footer class="touch" id="touch-help"></footer>
-        ${tipJar}
+        ${cornerLinks}
       </div>
     </section>`;
 
@@ -379,6 +396,12 @@ window.addEventListener("keydown", (e) => {
   if (!e.repeat && uploadScreen.style.display !== "none") syncTitleMusic();
   if (uploadScreen.querySelector(".portrait-editor[inert]")) return;
   if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
+    const settings = uploadScreen.querySelector<HTMLButtonElement>('#settings[aria-expanded="true"]');
+    if (settings) {
+      settings.setAttribute("aria-expanded", "false");
+      settings.focus();
+      return;
+    }
     const tip = uploadScreen.querySelector<HTMLElement>('.player-page :is(.items button, .game-header .icon-button):focus:not([data-dismissed])');
     if (tip) { tip.setAttribute("data-dismissed", ""); return; }
     if (uploadScreen.querySelector(".player-page")) {
@@ -422,9 +445,9 @@ function showPage(message = "") {
     <section class="player-page">
       <div class="backdrop" aria-hidden="true"></div>
       ${gameHeader()}
-      <h1 tabindex="-1">${world ? "World leaderboard" : accountId ? "My profile" : "Sign in"}</h1>
+      <h1 tabindex="-1">${world ? "Leaderboard" : accountId ? "My profile" : "Sign in"}</h1>
       <div class="world"></div>
-      <div class="cabinet-bottom">${tipJar}</div>
+      <div class="cabinet-bottom">${cornerLinks}</div>
     </section>`;
   const page = uploadScreen.querySelector(".player-page")!;
   bindHeader(world ? "world" : "profile");
@@ -445,7 +468,7 @@ function handleFile(file: File, avatar = false) {
     <section class="panel">
       <p role="status" id="photo-status">Reading photo…</p>
       <progress aria-labelledby="photo-status" max="1"></progress>
-      <div class="portrait-actions"><button id="photo-cancel">Cancel</button></div>
+      <div class="portrait-actions"><button id="photo-cancel" class="back-action">Back</button></div>
     </section>`;
   const status = document.getElementById("photo-status")!;
   const progress = uploadScreen.querySelector("progress")!;
@@ -461,7 +484,6 @@ function handleFile(file: File, avatar = false) {
   function failed() {
     status.textContent = "Couldn’t read this photo. Try a JPG or PNG.";
     progress.remove();
-    back.textContent = "Back";
   }
   if (!file.type.startsWith("image/")) {
     failed();
@@ -549,7 +571,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
         <button id="lock-in-btn" class="primary">${avatar ? "Save avatar" : savedEyes ? "Save" : "Lock in"}</button>
         ${original ? '<button id="original-crop">Crop original</button>' : ""}
         <button id="reset-crop">Reset</button>
-        <button id="back">${savedEyes ? "Cancel" : "Back"}</button>
+        <button id="back" class="back-action">Back</button>
       </div>
     </section>`;
   const slider = uploadScreen.querySelector<HTMLInputElement>("#zoom")!;

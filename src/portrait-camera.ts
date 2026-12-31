@@ -46,7 +46,7 @@ export async function openCamera(dialog: HTMLDialogElement, accept: (file: File)
     <div class="portrait-actions camera-actions">
       <button class="primary" hidden>Take photo</button>
       <button hidden>Retake</button>
-      <button>Cancel</button>
+      <button class="back-action">Back</button>
     </div>`;
   const title = dialog.querySelector("h2")!;
   const status = dialog.querySelector("p")!;
