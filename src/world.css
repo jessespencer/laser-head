@@ -1,14 +1,21 @@
+#intermission .run-board button.primary {
+  width: 100%;
+  font-size: clamp(11px, 3.5vw, 16px);
+  padding-inline: 6px;
+  margin: 6px 0;
+}
+#post-hint { margin: 0 0 6px; color: var(--text); }
 .world h2 { margin: 0; }
 .world button { margin: 0; }
 #intermission .run-board .world-post { width: 100%; margin: 6px 0; }
 .player-page .world button.primary { font-size: 13px; padding: 12px 14px 16px; }
-#intermission .world-post {
+#intermission .world-post:not(.primary) {
   color: var(--ink);
   background: var(--aqua);
   border-color: var(--ink);
   box-shadow: inset 0 -4px var(--aqua-edge), 0 3px var(--shadow);
 }
-#intermission .world-post:hover { background: var(--aqua-light); }
+#intermission .world-post:not(.primary):hover { background: var(--aqua-light); }
 .world {
   font: 16px/1.45 system-ui, sans-serif;
   overflow-wrap: anywhere;
