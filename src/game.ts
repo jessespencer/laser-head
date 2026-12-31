@@ -416,8 +416,20 @@ function pauseGame() {
       <h3>${stages[sim.sector][0]}</h3>
       <p>Retries restart this level.</p>
     </div>
-    <details class="level-help">
-    <summary>Level tips</summary>
+    <div class="level-actions pause-actions">
+      <button class="show-tips">Level tips</button>
+      ${controlsButton}
+      <button class="choose-gear">Accessories</button>
+      <button id="menu">Quit to menu</button>
+      <button id="resume" class="primary" autofocus>Resume</button>
+    </div>`);
+  const pause = overlay.querySelector<HTMLElement>(".run-panel")!;
+  const choose = pause.querySelector<HTMLButtonElement>(".choose-gear")!;
+  const tips = pause.querySelector<HTMLButtonElement>(".show-tips")!;
+  tips.onclick = () => {
+    const panel = document.createElement("section");
+    panel.className = "run-panel level-help";
+    panel.innerHTML = `<h2 tabindex="-1">Level tips</h2>
     ${sim.sector === 7 ? `<p>Ride waves over rocks. Follow the gold. Six nuggets restore a heart.</p>
       <p>Fire when Troutzilla surfaces. Break Riftmaw’s glowing fins, then shoot the eye. Dodge red waves and shoot down plasma.</p>`
     : sim.sector === 9 ? `<p>Clear the terminal with eye lasers and smart bombs. Board automatically. In the jet, bomb on green and hit red cases to chain a blast.</p>
@@ -439,16 +451,33 @@ function pauseGame() {
       ? "<p>Shoot incoming bombs to hit nearby enemies. Fly into gifts to unwrap them.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
     <p class="keys">M · Effects &nbsp; N · Music</p>
-    </details>
-    <div class="level-actions pause-actions">
-      <button id="resume" class="primary" autofocus>Resume</button>
-      ${controlsButton}
-      <button id="menu">Quit to menu</button>
-    </div>`);
-  overlay.querySelector(".level-help")!.after(accessoryShelf(sim.player));
+    <div class="level-actions">
+      <button class="primary">Resume</button>
+      <button class="back">Back</button>
+    </div>`;
+    showPanelFromPause(panel, tips);
+  };
+  choose.onclick = () => showPanelFromPause(accessoryShelf(sim.player), choose);
+  let trigger: HTMLButtonElement;
+  const pauseContent = new DocumentFragment();
+  function back() {
+    overlay.replaceChildren(pauseContent);
+    trigger.focus();
+  }
+  function showPanelFromPause(panel: HTMLElement, opener: HTMLButtonElement) {
+    trigger = opener;
+    panel.querySelector<HTMLButtonElement>(".primary")!.onclick = resumeGame;
+    panel.querySelector<HTMLButtonElement>(".back")!.onclick = back;
+    pauseContent.append(...overlay.childNodes);
+    overlay.append(panel);
+    overlay.scrollTop = 0;
+    const selected = panel.querySelector<HTMLElement>('[aria-pressed="true"]');
+    (selected ?? panel.querySelector("h2")!).focus();
+  }
   overlay.oncancel = (event) => {
     event.preventDefault();
-    resumeGame();
+    if (pause.isConnected) resumeGame();
+    else back();
   };
   document.getElementById("resume")!.onclick = resumeGame;
   const help = overlay.querySelector<HTMLButtonElement>(".controls-help")!;

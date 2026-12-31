@@ -786,27 +786,37 @@ progress {
   color: var(--text);
   font-weight: 650;
 }
-.level-help + .level-help {
-  margin-top: -10px;
+#intermission .gear-picker {
+  gap: 12px;
 }
+.gear-picker [role="status"] {
+  min-height: 2.8em;
+}
+
 .accessories {
   margin: 0;
-  padding: 8px;
+  padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   font-size: 14px;
 }
 .accessories li {
   display: grid;
   place-items: center;
-  align-content: center;
-  min-height: 92px;
+  grid-template-rows: 1fr;
+  min-height: 64px;
+  text-align: center;
   background: var(--hover);
   color: var(--muted);
 }
-.accessories button {
+#intermission .accessories button {
+  margin: 0;
+  position: relative;
+  font-size: 13px;
+  line-height: 1.2;
+  align-content: center;
   display: grid;
   justify-items: center;
   width: 100%;
@@ -828,27 +838,36 @@ progress {
   outline-offset: 2px;
 }
 .accessories .dialog-portrait {
-  width: min(112px, 100%);
+  width: min(100%, 14dvh);
   animation: none;
 }
-.level-help {
-  border: 1px solid var(--edge);
+@media (max-height: 600px) {
+  #intermission:has(.gear-picker) {
+    padding-block: 8px;
+  }
+  .accessories .dialog-portrait {
+    width: min(100%, 11dvh);
+  }
 }
-.level-help summary {
-  cursor: pointer;
-  padding: 12px;
-  font-weight: 650;
+@media (min-width: 520px) and (max-height: 600px) {
+  #intermission:has(.gear-picker) {
+    width: 720px;
+  }
+  #intermission .gear-picker {
+    gap: 8px;
+    grid-template-columns: 2fr 1fr;
+    align-items: center;
+  }
+  .gear-picker .accessories {
+    grid-area: 1 / 1 / 4 / 2;
+  }
+  .gear-picker .level-actions {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
 }
-.level-help summary:hover {
-  background: var(--hover);
-}
-.level-help summary:active {
-  color: var(--accent);
-}
-#intermission .level-help p {
+.level-help p {
   text-align: left;
-  text-wrap: pretty;
-  margin: 12px 16px;
 }
 .level-help .keys {
   color: var(--accent);
