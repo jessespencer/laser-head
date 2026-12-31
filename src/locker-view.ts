@@ -74,8 +74,23 @@ export function locker(portrait: HTMLElement, pilot: SavedPilot | null) {
     route.forEach((level, i) => {
       const art = dialogPortrait(model!, "locker", level);
       const tile = document.createElement("canvas");
-      tile.width = tile.height = 52;
-      tile.getContext("2d")!.drawImage(art, 30, 0, 52, 52, 0, 0, 52, 52);
+      // Center the full silhouette, including chins and tall or wide gear.
+      const { width, height } = art;
+      const { data } = art.getContext("2d")!.getImageData(0, 0, width, height);
+      let left = width, top = height, right = 0, bottom = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (!data[4 * (y * width + x) + 3]) continue;
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
+      }
+      const size = Math.max(56, right - left + 5, bottom - top + 5);
+      tile.width = tile.height = size;
+      tile.getContext("2d")!.drawImage(art,
+        Math.floor((size - left - right - 1) / 2), Math.floor((size - top - bottom - 1) / 2));
       items.children[i].prepend(tile);
     });
     equip();
