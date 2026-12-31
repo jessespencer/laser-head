@@ -72,7 +72,7 @@ export function locker(portrait: HTMLElement, pilot: SavedPilot | null) {
     } else model = await defaultSprite;
     if (!items.isConnected) return;
     route.forEach((level, i) => {
-      const art = dialogPortrait(model!, "win", level);
+      const art = dialogPortrait(model!, "locker", level);
       const tile = document.createElement("canvas");
       tile.width = tile.height = 52;
       tile.getContext("2d")!.drawImage(art, 30, 0, 52, 52, 0, 0, 52, 52);
