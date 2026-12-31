@@ -1,3 +1,4 @@
+import { drawPilotHead } from "./dialog-portrait-view";
 import { geode } from "./guardians-view";
 import { CANVAS_W as W, CANVAS_H as H } from "./types";
 import { type Sim } from "./sim";
@@ -283,7 +284,7 @@ function pilot(c: Context, sim: Sim, t: number, burstAge?: number) {
     c.restore();
     return;
   }
-  c.drawImage(sim.player.image, -8, -8, 16, 16);
+  drawPilotHead(c, sim.player, -8, -8, 16, 16);
   helmet(c, 0, -6);
   if (sim.player.firing)
     for (const eye of eyes) {
