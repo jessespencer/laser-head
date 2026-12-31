@@ -28,8 +28,8 @@ export function locker(portrait: HTMLElement, pilot: SavedPilot | null) {
     <div class="items"></div><p role="status"></p>`;
   const items = shelf.querySelector(".items")!;
   const hint = shelf.querySelector("p")!;
-  const next = cleared === route.length ? "All nine levels cleared!" :
-    `Level ${destination} · Clear ${stops[destination].name} to unlock the ${gear[destination].name}.`;
+  const unlock = (level: Sector) => `Clear Level ${level} (${stops[level].name}) to unlock the ${gear[level].name}.`;
+  const next = cleared === route.length ? "All nine levels cleared!" : unlock(destination);
   const frame = document.createElement("span");
   frame.className = "pilot-art";
   portrait.replaceWith(frame);
@@ -38,7 +38,7 @@ export function locker(portrait: HTMLElement, pilot: SavedPilot | null) {
   const buttons = new Map<Sector, HTMLButtonElement>();
   function equip() {
     for (const [level, button] of buttons) button.setAttribute("aria-pressed", String(worn === level));
-    hint.textContent = worn ? gear[worn].name + " equipped · " + next : unlocked.length ? "Tap gear to wear it. " + next : next;
+    hint.textContent = worn ? `${gear[worn].name} equipped · Earned in Level ${worn} (${stops[worn].name})` : unlocked.length ? "Tap gear to wear it. " + next : next;
     frame.replaceChildren(portrait);
     if (worn && model) frame.replaceChildren(dialogPortrait(model, "win", worn));
   }
@@ -48,13 +48,13 @@ export function locker(portrait: HTMLElement, pilot: SavedPilot | null) {
     const locked = !unlocked.includes(level);
     item.setAttribute("aria-label", locked ? `Unlock ${gear[level].name} by clearing ${stops[level].name}` : gear[level].name);
     item.innerHTML = '<span role="tooltip"></span>';
-    item.querySelector("span")!.textContent = locked ? "Clear " + stops[level].name : gear[level].name;
+    item.querySelector("span")!.textContent = locked ? "Clear Level " + level : gear[level].name;
     item.onfocus = item.onpointerenter = () => item.removeAttribute("data-dismissed");
     if (locked) item.className = "locked";
     else buttons.set(level, item);
     item.onclick = () => {
       if (locked) {
-        hint.textContent = `Clear ${stops[level].name} to unlock the ${gear[level].name}.`;
+        hint.textContent = unlock(level);
         return;
       }
       worn = worn === level ? undefined : level;
