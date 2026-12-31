@@ -177,8 +177,7 @@ function damageMustang(b: Mustang, damage: number) {
   if (phase === 1 && b.hp <= (MUSTANG_HP + CHARGE_HP) / 2) b.pose.armor = 1;
 }
 
-export function hitHoof(b: Mustang) {
-  const at = hoof(b);
+export function hitMissile(b: Mustang, at: { x: number; y: number }) {
   damageMustang(b, 9);
   if (b.pose.phase === 2) {
     b.stun = 18;

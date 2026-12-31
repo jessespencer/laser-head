@@ -7,7 +7,7 @@ import { drawAirportLandscape } from "./airport-landscape-view";
 import { drawPlane } from "./airport-plane-view";
 import { drawRaider } from "./airport-raiders-view";
 import { drawAirportTerminal } from "./airport-terminal-view";
-import { BEAM_RADIUS, DUEL, EJECT, hoof, horseEye, MUSTANG_HP, type Mustang } from "./blucifer";
+import { BEAM_RADIUS, DUEL, EJECT, horseEye, MUSTANG_HP, type Mustang } from "./blucifer";
 import { drawBlucifer, drawStatue } from "./blucifer-view";
 import { drawPlayer } from "./player-view";
 import { drawPortal } from "./portal-view";
@@ -117,7 +117,7 @@ export function drawAirportField(c: Context, sim: Sim) {
   for (const cart of a.carts) drawCart(c, cart);
   const b = a.boss;
   if (b) drawMustang(c, b, a.finish);
-  if (onPlane(sim) && sim.sectorFrame >= TAKEOFF && (b || sim.sectorFrame < BLACKOUT)) drawSight(c, sim);
+  if (onPlane(sim) && sim.sectorFrame >= TAKEOFF && sim.sectorFrame < BLACKOUT) drawSight(c, sim);
   for (const r of a.raiders) {
     const x = Math.round(renderX(r)), y = Math.round(renderY(r));
     const flap = !reducedMotion.matches && Math.floor(r.age / 6) % 2 === 0;
@@ -285,15 +285,6 @@ function drawMustang(c: Context, b: Mustang, finish: number) {
   }
   drawBlucifer(c, pose);
   const eye = horseEye(pose);
-  if (pose.phase < 3) {
-    const at = hoof(b);
-    glow(c, "#ffb637aa", at.x, at.y - 9, 56);
-    for (const side of [-1, 1]) {
-      const x = at.x + side * 33;
-      rect(c, gold, x - 2, at.y - 25, 4, 30);
-      for (const y of [at.y - 25, at.y + 3]) rect(c, gold, x - (side > 0 ? 10 : 2), y, 13, 4);
-    }
-  }
   for (const wave of b.waves) {
     for (let y = wave.y; y < runway(); y += 6) {
       const x = wave.x + Math.sin(y * 0.13 + pose.tick) * 6;
@@ -344,10 +335,10 @@ function chapter(tick: number) {
 
 function hint(tick: number, b: Mustang | null, touch: boolean) {
   if (b) {
-    if (b.pose.phase === 1) return b.age < 300 || b.age % 600 < 150 ? "SHOOT THE EYE  +  BOMB THE HOOVES" : "";
+    if (b.pose.phase === 1) return b.age < 300 || b.age % 600 < 150 ? "FIRE MISSILES  +  SHOOT THE EYE" : "";
     if (b.pose.phase === 2) {
       const t = b.age % 340;
-      return t >= 126 && t < 227 ? "FLY HIGH!" : t < 126 ? "BOMB TO STUN  +  SHOOT THE EYE" : "";
+      return t >= 126 && t < 227 ? "FLY HIGH!" : t < 126 ? "MISSILE TO STUN  +  SHOOT THE EYE" : "";
     }
     return b.age < EJECT ? "WARNING  -  LOCK ON" : b.age < DUEL ? "EJECT!" : b.age < DUEL + 220 ? "SHOOT THE RED EYE" : "";
   }

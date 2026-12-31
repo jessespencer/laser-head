@@ -11,7 +11,7 @@ export const controlsButton = `<button class="controls-help" aria-haspopup="dial
   Controls
 </button>`;
 
-export function showControls(level: Sector, detached = false, onPlane = false) {
+export function showControls(level: Sector, detached = false, onPlane = false, missiles = false) {
   const dialog = document.createElement("dialog");
   dialog.id = "controls";
   dialog.setAttribute("aria-labelledby", "controls-title");
@@ -19,7 +19,7 @@ export function showControls(level: Sector, detached = false, onPlane = false) {
   const ski = level === 5;
   const river = level === 7;
   const flying = level === 9 || detached;
-  const blast = ski ? "Snowbomb" : river ? "Water blast" : onPlane ? "Bomb on green" : "Bomb";
+  const blast = ski ? "Snowbomb" : river ? "Water blast" : missiles ? "Missile" : onPlane ? "Bomb on green" : "Bomb";
   const movement = train
     ? "<span><kbd>A/D</kbd> Speed</span><span><kbd>Down</kbd> Duck</span><span><kbd>Up</kbd> Jump</span><span><kbd>W</kbd> Boost</span>"
     : ski || river
@@ -29,6 +29,7 @@ export function showControls(level: Sector, detached = false, onPlane = false) {
     ? "Drag right for speed or down to duck\nHold Jump for canyons\nHold Whistle to boost\nHold Fire to shoot\nTap Bomb to launch"
     : ski || river
     ? `Drag to ${ski ? "carve" : "steer"} and fire\nDown to ${ski ? "tuck" : "paddle"}\nUp to brake\nTap Bomb for a ${blast.toLowerCase()}`
+    : missiles ? "Drag to fly and fire\nTap Missile to launch, then Burst to detonate"
     : onPlane ? "Drag to fly and fire\nTap Bomb when the sight turns green"
     : `Drag to ${flying ? "fly" : "move"} and fire\nTap Bomb to launch`;
 

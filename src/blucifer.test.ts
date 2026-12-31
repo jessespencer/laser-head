@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { airportCheckpoint, airportStops, autopilot, dropSight, onPlane } from "./airport.ts";
-import { BEAM_RADIUS, CHARGE_HP, DUEL, DUEL_HP, EJECT, MUSTANG_HP, hoof, horseEye, horseHits } from "./blucifer.ts";
+import { airportCheckpoint, airportStops, autopilot, MUSTANG, onPlane } from "./airport.ts";
+import { BEAM_RADIUS, CHARGE_HP, DUEL, DUEL_HP, EJECT, MUSTANG_HP, horseEye, horseHits } from "./blucifer.ts";
 import { getLasers, spawnLaser } from "./laser.ts";
-import { bombReady, createSim, FINALE_TICKS, stepSim, type Sim, type SimInput } from "./sim.ts";
+import { BLAST_TICKS, bombReady, createSim, FINALE_TICKS, stepSim, type Sim, type SimInput } from "./sim.ts";
 import { PLAYER_HURT_FRACTION, PLAYER_SIZE, setCanvasSize } from "./types.ts";
 
 function advance(s: Sim, frames = 1, input: Partial<SimInput> = {}) {
@@ -27,21 +27,38 @@ function shoot(s: Sim, belowEye = 0) {
   advance(s, belowEye ? 12 : 5);
 }
 
-function drop(s: Sim) {
-  s.player.x = hoof(s.airport.boss!).x;
-  s.player.y = 155;
-  assert.ok(dropSight(s.airport, s.player).locked && bombReady(s));
+test("Blucifer replaces any pending runway drop with a ready missile", () => {
+  setCanvasSize(1280, 720);
+  const s = createSim({} as HTMLImageElement, 9);
+  s.sectorFrame = MUSTANG - 2;
   advance(s, 1, { bombRequested: true });
   assert.equal(s.airport.drops.length, 1);
-  for (let i = 0; i < 40 && s.airport.drops.length; i++) advance(s);
+  advance(s, 1, { bombRequested: true });
   assert.equal(s.airport.drops.length, 0);
+  assert.ok(s.bomb?.fuse);
+});
+
+function fireMissile(s: Sim) {
+  const b = s.airport.boss!;
+  const eye = horseEye(b.pose);
+  s.player.x = eye.x - 180;
+  s.player.y = eye.y;
+  assert.ok(bombReady(s));
+  advance(s, 1, { bombRequested: true });
+  assert.equal(s.airport.drops.length, 0);
+  const x = s.bomb!.x;
+  advance(s);
+  assert.ok(s.bomb!.x > x);
+  advance(s, 1, { bombRequested: true });
+  for (let i = 0; i < BLAST_TICKS && s.bomb && !s.bomb.hit.has(b); i++) advance(s);
 }
 
-test("bombs alone break both gold hooves and start the charge", () => {
+test("missiles alone break both gold hooves and start the charge", () => {
   const { s, b } = start("Blucifer");
   for (let i = 1; i <= 14; i++) {
+    s.damageImmunity = 100;
     advance(s, s.airport.reload);
-    drop(s);
+    fireMissile(s);
     assert.equal(b.hp, MUSTANG_HP - i * 9);
     if (i < 14) assert.equal(b.pose.armor, i < 7 ? 2 : 1);
   }
@@ -105,11 +122,11 @@ test("the eye beam warns without hurting, then hits only in its forward lane", (
   assert.equal(s.state.lives, lives - 1);
 });
 
-test("a direct drop interrupts the charge and briefly doubles laser damage to the eye", () => {
+test("a missile blast interrupts the charge and briefly doubles laser damage to the eye", () => {
   const { s, b } = start("Charge");
   shoot(s);
   assert.equal(b.hp, CHARGE_HP - 1);
-  drop(s);
+  fireMissile(s);
   assert.ok(b.stun > 0);
   assert.equal(b.beams.length, 0);
   const after = b.hp;
@@ -169,7 +186,7 @@ test("a laser ending a stomp or gallop preserves the pose and the ejection beam 
 test("the last plane hit ejects the pilot safely and restores normal controls", () => {
   const { s, b, p } = start("Charge");
   b.hp = DUEL_HP + 1;
-  drop(s);
+  fireMissile(s);
   const duel = s.airport.boss!;
   assert.equal(duel.pose.phase, 3);
   assert.ok(autopilot(s) && !bombReady(s));

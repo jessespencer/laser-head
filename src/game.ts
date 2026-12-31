@@ -1,7 +1,7 @@
 import { controlsButton, showControls } from "./controls-view";
 import { equippedAccessory } from "./equipment";
 import { syncProfile } from "./profile";
-import { airportCheckpoint, airportKeys, airportStops, autopilot, onPlane } from "./airport";
+import { airportCheckpoint, airportKeys, airportStops, autopilot, onPlane, usingMissiles } from "./airport";
 import { drawAirportBackground, drawAirportField, drawAirportHUD } from "./airport-view";
 import { accessoryShelf, prepareFlightArt, collectAccessory, dialogPortrait } from "./dialog-portrait-view";
 import { SLALOM, WYRM_TICK } from "./dunes";
@@ -421,7 +421,7 @@ function pauseGame() {
     ${sim.sector === 7 ? `<p>Ride waves over rocks. Follow the gold. Six nuggets restore a heart.</p>
       <p>Fire when Troutzilla surfaces. Break Riftmaw’s glowing fins, then shoot the eye. Dodge red waves and shoot down plasma.</p>`
     : sim.sector === 9 ? `<p>Clear the terminal with eye lasers and smart bombs. Board automatically. In the jet, bomb on green and hit red cases to chain a blast.</p>
-      <p>Shoot bags and pyramid eyes. Lasers damage Blucifer. Aim for the eye for double damage or bomb his gold hooves. Fly high over his charge, then target the eye after ejection.</p>`
+      <p>Shoot bags and pyramid eyes. Lasers damage Blucifer. Aim for the eye for double damage or launch missiles with X or the Missile button. Fly high over his charge, then target the eye after ejection.</p>`
     : sim.sector === 8 ? `<p>Dodge pink bolts and steer against gusts. Shoot the blue eye for spread fire and red mines for chain blasts.</p>
       <p>Fly between the arrows at Star Dune. Clear all four gaps to recover a heart.</p>
       <p>Break the Sandwyrm’s two fangs, then fire into its eye.</p>`
@@ -454,7 +454,7 @@ function pauseGame() {
   const help = overlay.querySelector<HTMLButtonElement>(".controls-help")!;
   help.onclick = () => {
     overlay.close();
-    const dialog = showControls(sim.sector, sim.sector === 4 && sim.train.detached, sim.sector === 9 && onPlane(sim));
+    const dialog = showControls(sim.sector, sim.sector === 4 && sim.train.detached, sim.sector === 9 && onPlane(sim), usingMissiles(sim));
     dialog.addEventListener("close", () => {
       overlay.showModal();
       help.focus();
@@ -732,7 +732,7 @@ function loop(now: number) {
         !!sim.boss || !!sim.train.phase || sim.ski.stage === 4 || sim.aspen.twins?.phase === 3 || !!sim.river.boss || !!sim.airport.boss,
         state.multiplier, restored, train && !sim.train.detached ? sim.train.speed : 0);
     const disabled = !bombReady(sim);
-    const label = sim.bomb?.fuse ? "Burst" : "Bomb";
+    const label = sim.bomb?.fuse ? "Burst" : usingMissiles(sim) ? "Missile" : "Bomb";
     if (bomb.textContent !== label) bomb.textContent = label;
     if (bomb.disabled !== disabled) bomb.disabled = disabled;
   }

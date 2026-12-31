@@ -165,7 +165,7 @@ export interface Detonator {
 export function bombReady(sim: Sim) {
   if (sim.sector === 9) {
     if (autopilot(sim) || sim.stageCleared) return false;
-    if (onPlane(sim)) return !sim.airport.reload;
+    if (onPlane(sim)) return sim.bomb ? sim.bomb.fuse > 0 : !sim.airport.reload;
   }
   if (sim.sector === 7) return !sim.stageCleared && !sim.river.bomb && sim.bombCharge === BOMB_CAPACITY;
   if (sim.sector === 5) return !sim.ski.bomb && sim.ski.bossHp > 0 && sim.bombCharge === BOMB_CAPACITY;
