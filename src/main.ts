@@ -277,13 +277,27 @@ function showUploadScreen() {
         </div>
       </div>
       <div class="cabinet-bottom">
-      <footer class="keys">
-        <span id="move-keys"></span><span id="action-keys"></span>
-        <span><kbd>X</kbd> Bomb</span><span><kbd>Esc</kbd> Pause / resume</span>
-      </footer>
-      <footer class="touch" id="touch-help"></footer>
+        <button id="controls-help" aria-haspopup="dialog">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges">
+            <path fill="currentColor" d="M5 6h2v5H5zM2 10h12v1h1v4H1v-4h1z"/>
+            <path fill="#ff4779" d="M4 1h4v1h1v4H8v1H4V6H3V2h1zM11 8h3v2h-3z"/>
+            <path fill="#fff" d="M4 2h2v1H5v1H4z"/>
+            <path fill="#34275e" d="M2 12h12v2H2z"/>
+            <path fill="#68eeff" d="M3 12h7v1H3z"/>
+          </svg>
+          Controls
+        </button>
         ${cornerLinks}
       </div>
+      <dialog id="controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">Controls</h2>
+        <div class="keys">
+          <span id="move-keys"></span><span id="action-keys"></span>
+          <span><kbd>X</kbd> Bomb</span><span><kbd>Esc</kbd> Pause / resume</span>
+        </div>
+        <p class="touch" id="touch-help"></p>
+        <form method="dialog"><button class="back-action" autofocus>Back</button></form>
+      </dialog>
     </section>`;
 
 
@@ -330,23 +344,23 @@ function showUploadScreen() {
   const labels = bindHeader("home");
   const start = document.getElementById("play-btn")!;
   function showControls() {
-    const movementKeys = "<kbd>WASD</kbd> or <kbd>Arrows</kbd>";
+    const movementKeys = "<b><kbd>WASD</kbd> or <kbd>Arrows</kbd></b>";
     if (startingLevel === 9) {
       document.getElementById("move-keys")!.innerHTML = `${movementKeys} Fly`;
       document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Lasers";
-      document.getElementById("touch-help")!.textContent = "Drag to fly and fire · Tap Bomb when the sight turns green";
+      document.getElementById("touch-help")!.textContent = "Drag to fly and fire\nTap Bomb when the sight turns green";
       return;
     }
     if (startingLevel === 7) {
       document.getElementById("move-keys")!.innerHTML = "<span><kbd>A/D</kbd> Steer</span><span><kbd>S/W</kbd> Paddle/Brake</span>";
       document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Fire";
-      document.getElementById("touch-help")!.textContent = "Drag to steer and fire · Down to paddle · Up to brake";
+      document.getElementById("touch-help")!.textContent = "Drag to steer and fire\nDown to paddle\nUp to brake";
       return;
     }
     if (startingLevel === 5) {
       document.getElementById("move-keys")!.innerHTML = "<span><kbd>A/D</kbd> Carve</span><span><kbd>S/W</kbd> Tuck/Brake</span>";
       document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Fire";
-      document.getElementById("touch-help")!.textContent = "Drag to carve and fire · Down to tuck · Up to brake";
+      document.getElementById("touch-help")!.textContent = "Drag to carve and fire\nDown to tuck\nUp to brake";
       return;
     }
     const train = startingLevel === 4;
@@ -355,11 +369,15 @@ function showUploadScreen() {
     document.getElementById("action-keys")!.innerHTML = train
       ? "<span><kbd>Up</kbd> Jump</span><span><kbd>Space</kbd> Fire</span><span><kbd>W</kbd> Boost</span>" : "<kbd>Space</kbd> Fire";
     document.getElementById("touch-help")!.textContent = train
-      ? "Drag right for speed or down to duck · Fire at sentries · Hold Jump for canyons"
-      : "Drag to move and fire · Tap Bomb to launch";
+      ? "Drag right for speed or down to duck\nFire at sentries\nHold Jump for canyons"
+      : "Drag to move and fire\nTap Bomb to launch";
   }
   if (!playtest) startingLevel = progress.destination;
-  showControls();
+  const controls = document.querySelector<HTMLDialogElement>("#controls")!;
+  document.getElementById("controls-help")!.onclick = () => {
+    showControls();
+    controls.showModal();
+  };
 
   const story = document.getElementById("story")!;
   async function openCampaign(trigger: HTMLElement) {
