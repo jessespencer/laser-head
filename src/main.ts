@@ -279,7 +279,7 @@ function showUploadScreen() {
       <div class="cabinet-bottom">
       <footer class="keys">
         <span id="move-keys"></span><span id="action-keys"></span>
-        <span><kbd>X</kbd> Bomb</span><span><kbd>P</kbd> / <kbd>Esc</kbd> Pause / resume</span>
+        <span><kbd>X</kbd> Bomb</span><span><kbd>Esc</kbd> Pause / resume</span>
       </footer>
       <footer class="touch" id="touch-help"></footer>
         ${cornerLinks}
@@ -330,7 +330,7 @@ function showUploadScreen() {
   const labels = bindHeader("home");
   const start = document.getElementById("play-btn")!;
   function showControls() {
-    const movementKeys = "<kbd>WASD</kbd> / <kbd>Arrows</kbd>";
+    const movementKeys = "<kbd>WASD</kbd> or <kbd>Arrows</kbd>";
     if (startingLevel === 9) {
       document.getElementById("move-keys")!.innerHTML = `${movementKeys} Fly`;
       document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Lasers";
@@ -338,22 +338,22 @@ function showUploadScreen() {
       return;
     }
     if (startingLevel === 7) {
-      document.getElementById("move-keys")!.innerHTML = "<kbd>A/D</kbd> Steer <kbd>S/W</kbd> Paddle/Brake";
+      document.getElementById("move-keys")!.innerHTML = "<span><kbd>A/D</kbd> Steer</span><span><kbd>S/W</kbd> Paddle/Brake</span>";
       document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Fire";
       document.getElementById("touch-help")!.textContent = "Drag to steer and fire · Down to paddle · Up to brake";
       return;
     }
     if (startingLevel === 5) {
-      document.getElementById("move-keys")!.innerHTML = "<kbd>A/D</kbd> Carve <kbd>S/W</kbd> Tuck/Brake";
+      document.getElementById("move-keys")!.innerHTML = "<span><kbd>A/D</kbd> Carve</span><span><kbd>S/W</kbd> Tuck/Brake</span>";
       document.getElementById("action-keys")!.innerHTML = "<kbd>Space</kbd> Fire";
       document.getElementById("touch-help")!.textContent = "Drag to carve and fire · Down to tuck · Up to brake";
       return;
     }
     const train = startingLevel === 4;
     document.getElementById("move-keys")!.innerHTML = train
-      ? "<kbd>A/D</kbd> Speed <kbd>Down</kbd> Duck" : `${movementKeys} Move`;
+      ? "<span><kbd>A/D</kbd> Speed</span><span><kbd>Down</kbd> Duck</span>" : `${movementKeys} Move`;
     document.getElementById("action-keys")!.innerHTML = train
-      ? "<kbd>Up</kbd> Jump <kbd>Space</kbd> Fire <kbd>W</kbd> Boost" : "<kbd>Space</kbd> Fire";
+      ? "<span><kbd>Up</kbd> Jump</span><span><kbd>Space</kbd> Fire</span><span><kbd>W</kbd> Boost</span>" : "<kbd>Space</kbd> Fire";
     document.getElementById("touch-help")!.textContent = train
       ? "Drag right for speed or down to duck · Fire at sentries · Hold Jump for canyons"
       : "Drag to move and fire · Tap Bomb to launch";

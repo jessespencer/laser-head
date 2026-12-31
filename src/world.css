@@ -173,7 +173,28 @@
 }
 .pilot-welcome :is(img, canvas) { width: 34px; height: 34px; }
 .cabinet-bottom { display: flex; align-items: end; gap: 12px; width: 100%; }
-.cabinet-bottom footer { margin-inline: auto; flex-wrap: wrap; }
+.cabinet-bottom footer {
+  margin-right: auto;
+  justify-content: flex-start;
+  text-align: left;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+.cabinet-bottom .keys > span:has(span) { display: contents; }
+.cabinet-bottom .keys span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.cabinet-bottom kbd {
+  padding: 4px 6px;
+  font-size: 11px;
+  line-height: 1.2;
+  border: 1px solid var(--edge);
+  border-bottom-width: 3px;
+  color: var(--accent);
+  background: var(--hover);
+}
 .cabinet-bottom .tip-jar { margin: 0; min-height: 44px; font-size: 12px; }
 @media (max-width: 950px) {
   .cabinet-bottom footer { gap: 6px 12px; }
