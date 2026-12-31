@@ -22,7 +22,6 @@
   text-decoration: none;
   cursor: pointer;
 }
-.player-page .details a:hover { background: var(--gold); color: var(--ink); }
 .player-page .details a:focus-visible { outline: 3px solid var(--beam); outline-offset: 3px; }
 .player-page h1 {
   margin: clamp(24px, 4vh, 54px) auto 24px;
@@ -155,12 +154,6 @@
 .items button:last-child span { left: auto; right: 0; transform: none; }
 .items button:is(:hover,:focus-visible):not([data-dismissed]) span { visibility: visible; transition: visibility 0s 320ms; }
 .locker p { margin: 12px 0 2px; }
-.player-page .account-profile .quest {
-  grid-column: 1/-1;
-  justify-self: center;
-  margin: 22px 0 14px;
-  width: min(100%,400px);
-}
 .player-page .world-actions > details { grid-column: 1/-1; width: min(100%, 520px); justify-self: center; padding-inline: 12px; }
 .player-page .world-actions > details[open] { padding-bottom: 14px; }
 .player-page .world-list + .world-actions:empty { display: none; }
@@ -422,4 +415,49 @@
 @media(max-width: 359px) {
   .game-header button, .game-header .home-account button { padding-inline: 2px; font-size: 12px; }
   .game-header { gap: 3px; }
+}
+
+.account-footer, .save-notices {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: 100%;
+}
+.account-footer {
+  width: min(100%, 620px);
+  margin: 22px auto 0;
+  gap: 14px;
+}
+.player-page .account-footer button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 56px;
+  font-size: 13px;
+}
+.account-footer span {
+  flex-basis: 100%;
+  color: var(--muted);
+  background: var(--surface);
+  padding: 6px;
+  font: 600 14px system-ui, sans-serif;
+}
+.save-notices:empty { display: none; }
+.save-notices:not(:empty) { margin-bottom: 14px; }
+.save-notices button { font-size: 12px; }
+.account-profile .details p { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .account-footer { gap: 10px 8px; }
+  .player-page .world .account-footer button {
+    font-size: clamp(10px, 2.7vw, 13px);
+    padding-inline: 4px;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 360px) {
+  .player-page .world .account-footer button { padding-inline: 24px; }
 }

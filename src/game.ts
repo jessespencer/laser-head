@@ -1,5 +1,6 @@
+import { controlsButton, showControls } from "./controls-view";
 import { syncProfile } from "./profile";
-import { airportCheckpoint, airportKeys, airportStops, autopilot } from "./airport";
+import { airportCheckpoint, airportKeys, airportStops, autopilot, onPlane } from "./airport";
 import { drawAirportBackground, drawAirportField, drawAirportHUD } from "./airport-view";
 import { accessoryShelf, collectAccessory, dialogPortrait } from "./dialog-portrait-view";
 import { SLALOM, WYRM_TICK } from "./dunes";
@@ -319,7 +320,7 @@ function jumpTo(key: string) {
 }
 
 function onKeyDown(e: KeyboardEvent) {
-  if (sim.state.gameOver) return;
+  if (sim.state.gameOver || (sim.state.paused && !overlay.open)) return;
   if (e.repeat) {
     if (e.key === "Escape" || e.key === " " || e.key.startsWith("Arrow")) e.preventDefault();
     return;
@@ -414,40 +415,33 @@ function pauseGame() {
       <p>Retries restart this level.</p>
     </div>
     <details class="level-help">
-    <summary>Controls and tips</summary>
+    <summary>Level tips</summary>
     ${sim.sector === 7 ? `<p>Ride waves over rocks. Follow the gold. Six nuggets restore a heart.</p>
-      <p>Fire when Troutzilla surfaces. Break Riftmaw’s glowing fins, then shoot the eye. Dodge red waves and shoot down plasma.</p>
-      <p class="keys">A/D steer · S paddle · W brake<br>Space fire · X water blast</p>
-      <p class="touch">Drag to steer and fire. Drag down to paddle or up to brake. Tap Bomb for a water blast.</p>`
+      <p>Fire when Troutzilla surfaces. Break Riftmaw’s glowing fins, then shoot the eye. Dodge red waves and shoot down plasma.</p>`
     : sim.sector === 9 ? `<p>Clear the terminal with eye lasers and smart bombs. Board automatically. In the jet, bomb on green and hit red cases to chain a blast.</p>
-      <p>Shoot bags and pyramid eyes. Lasers damage Blucifer. Aim for the eye for double damage or bomb his gold hooves. Fly high over his charge, then target the eye after ejection.</p>
-      <p class="touch">Drag to fly and shoot. Tap Bomb to launch or drop.</p>`
+      <p>Shoot bags and pyramid eyes. Lasers damage Blucifer. Aim for the eye for double damage or bomb his gold hooves. Fly high over his charge, then target the eye after ejection.</p>`
     : sim.sector === 8 ? `<p>Dodge pink bolts and steer against gusts. Shoot the blue eye for spread fire and red mines for chain blasts.</p>
       <p>Fly between the arrows at Star Dune. Clear all four gaps to recover a heart.</p>
-      <p>Break the Sandwyrm’s two fangs, then fire into its eye.</p>
-      <p class="touch">Drag to fly and fire. Tap Bomb to launch and tap again to burst.</p>`
+      <p>Break the Sandwyrm’s two fangs, then fire into its eye.</p>`
     : sim.sector === 5 ? `<p>Follow the stars. Ski left for Scenic jumps or right for Expert slalom and double points. Lean in the air to spin.</p>
       <p>Alien skiers in red drop dynamite. Dodge the turret’s marked lane or shoot its orange bolt.</p>
-      <p class="keys">A/D carve · S/↓ tuck · W/↑ brake<br>Space fire · X snowbomb</p>
-      <p class="touch">Drag sideways to carve and fire. Drag down to tuck or up to brake. Tap Bomb to clear the trail.</p>
       <p>Shoot downhill at the Yeti. Shoot or dodge snowballs, then take the center ramp and fire in midair.</p>`
     : "<p>Launch a bomb with X or the Bomb button. Tap again to burst early.</p>"}
     ${downhill ? "" : sim.sector === 4 && !sim.train.detached
       ? `<p>Roll over small gaps and bridges. At a canyon, hold jump at the gold marker (30 steam). Falling costs a life.</p>
         <p>Shoot sentries with the cannon. Bomb armored barricades. Your bomb refills on approach. Ram frozen waterfalls at 90 mph or bomb them.</p>
-        <p class="keys">A/D or Left/Right to change speed<br>Up to jump · Down to duck<br>Space to fire · X to bomb<br>Hold W to boost (60 steam)</p>
-        <p class="touch">Drag right to accelerate or down to duck. Hold Jump for canyons, Fire for the cannon or Whistle to boost (60 steam).</p>
         <p>Accelerate through three clean clears for 140 mph overdrive. You launch automatically in Moffat Tunnel.</p>`
       : sim.sector === 6
       ? "<p>Shatter linked crystals to clear shots and destroy nearby enemies. The surviving Sentinel inherits its twin’s weapon.</p>"
       : sim.sector === 3
       ? "<p>Shoot incoming bombs to hit nearby enemies. Fly into gifts to unwrap them.</p>"
       : "<p>Fly into a red heart to heal. Look for one after five kills while hurt.</p>"}
-    <p class="keys">${!downhill && (sim.sector !== 4 || sim.train.detached) ? "WASD / arrows · Move<br>Space · Fire &nbsp; X · Bomb<br>" : ""}M · Effects &nbsp; N · Music</p>
+    <p class="keys">M · Effects &nbsp; N · Music</p>
     </details>
-    <div class="level-actions">
+    <div class="level-actions pause-actions">
       <button id="resume" class="primary" autofocus>Resume</button>
-      <button id="menu">Menu</button>
+      ${controlsButton}
+      <button id="menu">Quit to menu</button>
     </div>`);
   overlay.querySelector(".level-help")!.after(accessoryShelf(sim.player));
   overlay.oncancel = (event) => {
@@ -455,6 +449,15 @@ function pauseGame() {
     resumeGame();
   };
   document.getElementById("resume")!.onclick = resumeGame;
+  const help = overlay.querySelector<HTMLButtonElement>(".controls-help")!;
+  help.onclick = () => {
+    overlay.close();
+    const dialog = showControls(sim.sector, sim.sector === 4 && sim.train.detached, sim.sector === 9 && onPlane(sim));
+    dialog.addEventListener("close", () => {
+      overlay.showModal();
+      help.focus();
+    }, { once: true });
+  };
   if (playtest && !bench) {
     if (sim.sector === 6 || sim.sector === 8 || sim.sector === 9) {
       const stops = sim.sector === 9 ? airportStops

@@ -69,8 +69,8 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
   else dialog.onkeydown = event => {
     if (event.key === "Escape" && !event.defaultPrevented) cancel(event);
   };
-  function render(note = "") {
-    editing = false;
+  function render(note = "", managing = false) {
+    editing = managing;
     refreshWelcome();
     dialog.innerHTML = `<h2 id="profile-title">${flight ? "Your pilot is ready" : accountId ? "My profile" : entry === "board" ? "Leaderboard" : entry === "home" ? "Sign in" : "Save your pilot"}</h2>
       <div class="details"></div><p role="status"></p><div class="world-actions"></div>`;
@@ -93,7 +93,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
     function button(label: string, action: () => void | Promise<void>) {
       const b = document.createElement("button");
       b.textContent = label;
-        if (label === "Back") b.className = "back-action";
+      if (label === "Back") b.className = "back-action";
       group.append(b);
       b.onclick = async () => {
         const buttons = dialog.querySelectorAll("button");
@@ -111,6 +111,8 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       editing = true;
       group = actions;
       dialog.querySelector(".pilot-wings")?.remove();
+      title.removeAttribute("aria-label");
+      title.textContent = label;
       details.replaceChildren();
       line(text);
       actions.replaceChildren();
@@ -207,7 +209,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
     }
     dialog.classList.add("account-profile");
     title.setAttribute("autofocus", "");
-    if (profile) {
+    if (!managing && profile) {
       const banner = document.createElement("div");
       banner.className = "pilot-wings";
       banner.innerHTML = wing + wing;
@@ -277,7 +279,7 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
       }).catch(() => { /* Profile stays usable offline. */ });
       const edits = document.createElement("div");
       edits.className = "profile-edits";
-      actions.append(edits, locker(portrait, profile.pilot), questButton());
+      actions.append(edits, locker(portrait, profile.pilot));
       group = edits;
       button("Change initials", () => {
         banner.querySelector("button")?.replaceWith(portrait);
@@ -328,38 +330,58 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         edits.append(uploadButton);
       }
     }
-    group = actions;
-    if (syncError || !profile) button("Retry save", async () => {
-      status.textContent = "Saving progress…";
-      await syncProfile();
-      render("Progress saved.");
-    });
-    const settings = document.createElement("details");
-    settings.innerHTML = "<summary>Account &amp; saves</summary><p></p><div class='save-options'></div>";
-    settings.querySelector("p")!.textContent = email;
-    actions.append(settings);
-    group = settings.querySelector(".save-options")!;
-    const info = document.createElement("p");
-    info.textContent = "Your stats save after each game. You choose when to post a score or share a face.";
-    group.append(info);
-    if (pendingGuestGames || (guestBest?.score ?? 0) > (profile?.best ?? 0) || (guestGear & ~(profile?.gear ?? 0))) {
-      settings.querySelector("summary")!.textContent = "Account & saves · Guest progress available";
-      const recovery = pendingGuestGames
-        ? `Recover ${pendingGuestGames} guest ${pendingGuestGames === 1 ? "game" : "games"} from this browser with kills and best chain. `
-        : "";
-      button("Add guest progress", () =>
-        confirm(`${recovery}Combine unlocks and keep the higher best score? Games you’ve already added won’t count twice. Your guest save stays here.`,
-          "Add progress", async () => {
-            status.textContent = "Adding progress…";
-            await syncProfile(undefined, true);
-            if (pendingGuestGames) return render("Some stats didn’t save. Try again.");
-            if (entry === "home") history.replaceState(null, "", location.pathname + "#profile");
-            location.reload();
-          }));
-    }
     const pilot = readPilot() ?? guestPilot;
     const sameAvatar = pilot && profile?.pilot && pilot.pixels === profile.pilot.pixels &&
       JSON.stringify(pilot.eyes) === JSON.stringify(profile.pilot.eyes);
+    const avatarChoice = profile && !sameAvatar && (pilot || profile.pilot);
+    if (!managing) {
+      const notices = document.createElement("div");
+      notices.className = "save-notices";
+      actions.append(notices);
+      group = notices;
+      if (syncError || !profile) button("Retry save", async () => {
+        status.textContent = "Saving progress…";
+        await syncProfile();
+        render("Progress saved.");
+      });
+      if (avatarChoice) button("Choose avatar", () => render("", true));
+      if (pendingGuestGames || (guestBest?.score ?? 0) > (profile?.best ?? 0) || (guestGear & ~(profile?.gear ?? 0))) {
+        const recovery = pendingGuestGames
+          ? `Recover ${pendingGuestGames} guest ${pendingGuestGames === 1 ? "game" : "games"} from this browser with kills and best chain. `
+          : "";
+        button(pendingGuestGames ? `Import ${pendingGuestGames} guest ${pendingGuestGames === 1 ? "game" : "games"}` : "Import guest progress", () =>
+          confirm(`${recovery}Combine unlocks and keep the higher best score? Games you’ve already added won’t count twice. Your guest save stays here.`,
+            "Add progress", async () => {
+              status.textContent = "Adding progress…";
+              await syncProfile(undefined, true);
+              if (pendingGuestGames) return render("Some stats didn’t save. Try again.");
+              if (entry === "home") history.replaceState(null, "", location.pathname + "#profile");
+              location.reload();
+            }));
+      }
+      const footer = document.createElement("div");
+      footer.className = "account-footer";
+      if (profile) footer.append(questButton());
+      actions.append(footer);
+      group = footer;
+      button("Manage account", () => render("", true));
+      if (profile && !syncError && !note) footer.insertAdjacentHTML("beforeend", "<span>✓ Progress saved</span>");
+      return;
+    }
+
+    title.textContent = "Manage account";
+    title.focus();
+    line(email);
+    line("Your stats save after each game. You choose what to share on the leaderboard.");
+    const settings = document.createElement("div");
+    settings.className = "save-options";
+    actions.append(settings);
+    group = settings;
+    if (avatarChoice) {
+      const hint = document.createElement("p");
+      hint.textContent = "Choose which avatar to keep on this device and your profile.";
+      settings.append(hint);
+    }
     if (pilot && !sameAvatar) button("Use browser avatar", () =>
       confirm(`Use this browser’s ${readPilot() ? "saved" : "guest"} avatar and laser positions for your profile? Only save faces you have permission to use.`,
         "Save avatar", async () => {
@@ -377,32 +399,34 @@ export function showProfile(entry: Entry = "board", flight?: Flight, upload?: (f
         render("Saved avatar removed. Your pilot on this device is unchanged.");
       }));
     }
-    settings.addEventListener("toggle", async () => {
-      if (!settings.open) return;
+    async function checkGuestScore() {
       let preview;
       try { preview = await api("/link", {}); }
       catch { return; } // No guest cookie or no posted entry on this browser.
-      if (!settings.isConnected || !preview.guest || editing) return;
+      if (!settings.isConnected || !preview.guest) return;
       const { guest, account, confirmation } = preview;
       const show = (row: { name: string; score: number; portrait: boolean }) =>
         row.name + " · " + row.score.toLocaleString() + (row.portrait ? " with portrait" : "");
       const message = account
         ? `Combine guest ${show(guest)} with your leaderboard entry ${show(account)}? The leaderboard keeps the higher score and its portrait.`
         : `Move ${show(guest)} from this browser to your account on the leaderboard?`;
-      group = settings.querySelector(".save-options")!;
+      group = settings;
       const move = button("Review guest score", () =>
         confirm(message + " Your profile initials will appear on the score. This is permanent. The guest recovery code will stop working. Private progress won’t change.",
           account ? "Combine scores" : "Move score", async () => {
             const result = await api("/link", { confirmMerge: confirmation });
             render(result.linked ? "Leaderboard score added to your account." : "Scores changed. Review them again.");
           }));
-      info.after(move);
-    }, { once: true });
+      settings.prepend(move);
+    }
+    void checkGuestScore();
     button("Sign out", async () => {
       const { error } = await auth!.signOut({ scope: "local" });
       if (error) throw error;
       location.replace(location.pathname + location.search);
     });
+    group = actions;
+    button("Back", () => render());
   }
   render(message);
   modal?.showModal();

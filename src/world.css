@@ -173,17 +173,18 @@
 }
 .pilot-welcome :is(img, canvas) { width: 34px; height: 34px; }
 .cabinet-bottom { display: flex; align-items: end; gap: 12px; width: 100%; }
-#controls-help {
+.controls-help {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-right: auto;
+  justify-content: center;
   min-height: 44px;
   padding: 6px 10px;
   font-size: 12px;
 }
-#controls .keys > span:has(> span) { display: contents; }
-#controls .keys > span, #controls .keys > span > span {
+.cabinet-bottom .controls-help { margin-right: auto; }
+.level-actions.pause-actions { grid-template-columns: 1fr; gap: 10px; }
+#controls .keys > span {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -208,7 +209,7 @@
   .home-account { margin-right: 0; }
   .home-account .profile-trigger { font: 700 14px system-ui,sans-serif; text-transform: none; }
   .cabinet-bottom .tip-jar { padding: 4px 6px; font-size: 10px; }
-  #controls-help { font-size: 10px; }
+  .controls-help { font-size: 10px; }
 }
 @media (max-width: 400px) {
   .cabinet-bottom { gap: 5px; }
