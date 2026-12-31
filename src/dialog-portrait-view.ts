@@ -133,15 +133,21 @@ export function drawPilotHead(c: CanvasRenderingContext2D, player: Player, x: nu
 export function accessoryShelf(player: Player) {
   const unlocked = collection();
   const levels = Object.keys(gear).map(Number) as Sector[];
-  const shelf = document.createElement("details");
-  shelf.className = "level-help";
+  const shelf = document.createElement("section");
+  shelf.className = "run-panel gear-picker";
   const count = levels.filter(level => unlocked & (1 << (level - 1))).length;
-  shelf.innerHTML = `<summary>Accessories · ${count} / ${levels.length}</summary><p role="status"></p><ol class="accessories"></ol>`;
+  shelf.innerHTML = `<h2 tabindex="-1">Accessories · ${count} / ${levels.length}</h2>
+    <ol class="accessories"></ol>
+    <p role="status"></p>
+    <div class="level-actions">
+      <button class="primary">Resume</button>
+      <button class="back">Back</button>
+    </div>`;
   const list = shelf.querySelector("ol")!;
   const buttons = new Map<Sector, HTMLButtonElement>();
   function select(worn: Sector | undefined) {
     for (const [level, button] of buttons) button.setAttribute("aria-pressed", String(level === worn));
-    shelf.querySelector("p")!.textContent = worn ? gear[worn].name + " equipped. Tap again to remove."
+    shelf.querySelector("p")!.textContent = worn ? gear[worn].name + " equipped. Select again to remove."
       : count ? "Choose gear to wear in flight." : "Clear a level to unlock flight gear.";
   }
   for (const level of levels) {
@@ -158,7 +164,7 @@ export function accessoryShelf(player: Player) {
       };
       item.append(button);
     } else {
-      item.textContent = `Clear level 0${level}`;
+      item.textContent = `Clear level ${level}`;
     }
     list.append(item);
   }
