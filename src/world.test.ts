@@ -522,3 +522,25 @@ test("explicit initials follow the account across old runs and World edits witho
   await account("score", { ...post, score: 100 });
   assert.deepEqual((await account("board")).top, [expected]);
 });
+
+test("sharing an avatar changes only the existing account portrait and requires fresh consent", async t => {
+  const { signed } = accounts(t);
+  const account = signed("owner");
+  const other = signed("other");
+  const pilot = { pixels, eyes: [{ x: -0.1, y: 0 }, { x: 0.1, y: 0 }] };
+  const save = { device: crypto.randomUUID(), name: "ACE", best: 4500, games: 2, kills: 55, chain: 4, gear: 1, pilot };
+  const shared = { ...save, share: true, eligible: true, notice: worldNotice };
+  await account("score", { ...post, defaultHead: true });
+  await other("score", { ...post, name: "TIE" });
+  await account("profile", { ...shared, eligible: false }, 400);
+  await account("profile", { ...shared, notice: -1 }, 400);
+  await account("profile", { ...shared, pilot: null }, 400);
+  assert.equal((await account("profile", shared)).portraitUpdated, true);
+  await account("profile", { ...save, pilot: { ...pilot, pixels: btoa("\x03".repeat(spriteSize ** 2)) } });
+  const { top } = await account("board");
+  assert.deepEqual(top[0], { name: "ACE", score: post.score, portrait: pixels, defaultHead: false, mine: true });
+  assert.equal(top[1].portrait, null);
+  await account("delete", {});
+  assert.equal((await account("profile", shared)).portraitUpdated, false);
+  assert.equal((await account("board")).top.length, 1);
+});

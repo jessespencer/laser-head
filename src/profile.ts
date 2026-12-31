@@ -1,3 +1,4 @@
+import { worldNotice } from "./world";
 import { rememberAge } from "./eligibility";
 import { accountId, api, initAuth } from "./account";
 import { collection, mergeCollection, resetCollection } from "./campaign";
@@ -28,14 +29,15 @@ function counters(): Stats & { device: string } {
   return stats;
 }
 
-async function sync(pilot?: SavedPilot | null, importing = false, initials?: string) {
+async function sync(pilot?: SavedPilot | null, importing = false, initials?: string, share = false) {
   const best = await getPersonalBest();
   const high = importing && guestBest && guestBest.score > (best?.score ?? 0) ? guestBest : best;
   const name = initials ?? ((high?.name ?? getPlayerName()).replace(/[^A-Z0-9]/g, "") + "AAA").slice(0, 3);
   const guest = importing && guestStats?.games ? guestStats : undefined;
-  const result: Profile & { guestImported?: boolean } = await api("/profile", {
+  const result: Profile & { guestImported?: boolean; portraitUpdated?: boolean } = await api("/profile", {
     ...counters(), name, best: high?.score ?? 0, gear: collection() | (importing ? guestGear : 0),
     pilot, initials,
+    ...(share && { share, eligible: true, notice: worldNotice }),
     guestStats: guest && { device: guest.device, games: guest.games, kills: guest.kills, chain: guest.chain },
   });
   if (guest && result.guestImported) {
@@ -53,14 +55,15 @@ async function sync(pilot?: SavedPilot | null, importing = false, initials?: str
   setPlayerName(result.name);
   profile = result;
   syncError = "";
+  return result.portraitUpdated;
 }
 
 // Serialize writes so a delayed progress response cannot undo a pilot change.
 let pending = Promise.resolve();
-export function syncProfile(pilot?: SavedPilot | null, importing = false, initials?: string) {
+export function syncProfile(pilot?: SavedPilot | null, importing = false, initials?: string, share = false) {
   if (!accountId) return Promise.resolve();
-  const task = pending.then(() => sync(pilot, importing, initials));
-  pending = task.catch(() => { syncError = "Couldn’t save progress. We’ll try again next time."; });
+  const task = pending.then(() => sync(pilot, importing, initials, share));
+  pending = task.then(() => {}, () => { syncError = "Couldn’t save progress. We’ll try again next time."; });
   return task;
 }
 

@@ -1,4 +1,6 @@
-import { accountId, accountsEnabled } from "./account";
+import { confirmedAge, rememberAge } from "./eligibility";
+import type { WorldBoard } from "./world";
+import { accountId, accountsEnabled, api } from "./account";
 import { bootProfile, recordStats, syncProfile } from "./profile";
 import { profileButton, showProfile } from "./profile-view";
 import { extractHead } from "./extract-head";
@@ -578,7 +580,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
         <label>Chin line <input id="chin" type="range" min="65" max="100" value="84"></label>
         <label>Roundness <input id="roundness" type="range" min="0" max="100" value="90"></label>
       </div>
-      ${avatar ? "<p>Replace your private pilot and laser positions. Your original photo stays here.</p>" : ""}
+      ${avatar ? '<p>Your original photo stays on this device.</p><div id="share-avatar"></div>' : ""}
       <label class="remember-pilot">
         <input type="checkbox" id="remember" ${!savedEyes || remembered ? "checked" : ""}>
         Remember this pilot and laser positions in this browser
@@ -592,6 +594,18 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
         <button id="back" class="back-action">Back</button>
       </div>
     </section>`;
+  const sharing = uploadScreen.querySelector<HTMLElement>("#share-avatar");
+  if (sharing) {
+    void api("/board").then((board: WorldBoard) => {
+      if (!sharing.isConnected || !(board.own || board.top.some(row => row.mine))) return;
+      sharing.innerHTML = `
+        <label class="remember-pilot">
+          <input type="checkbox" id="share-face">
+          <span><strong>Update my leaderboard portrait</strong><br>I have permission to share this pixel face. Other players can see and copy it.</span>
+        </label>
+        ${confirmedAge() ? "" : '<label class="remember-pilot"><input type="checkbox" id="share-age">I’m 13+ and old enough to consent where I live.</label>'}`;
+    }).catch(() => { sharing.textContent = "Couldn’t check your leaderboard entry. This save only updates your profile."; });
+  }
   const slider = uploadScreen.querySelector<HTMLInputElement>("#zoom")!;
   const chin = uploadScreen.querySelector<HTMLInputElement>("#chin")!;
   const roundness = uploadScreen.querySelector<HTMLInputElement>("#roundness")!;
@@ -777,13 +791,25 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
       document.getElementById("pilot-error")!.textContent = "No visible pixels. Move your face into the frame or reset the crop.";
       return;
     }
+    let savedMessage = "Avatar saved.";
     if (avatar) {
+      const share = sharing?.querySelector<HTMLInputElement>("#share-face")?.checked === true;
+      const age = sharing?.querySelector<HTMLInputElement>("#share-age");
+      if (share && !(age?.checked ?? confirmedAge())) {
+        document.getElementById("pilot-error")!.textContent = "Confirm your age to share your portrait.";
+        age?.focus();
+        return;
+      }
       const editor = uploadScreen.querySelector<HTMLElement>(".portrait-editor")!;
       editor.inert = true;
       lock.disabled = true;
       lock.textContent = "Saving…";
       try {
-        await syncProfile(pilotData);
+        const updated = await syncProfile(pilotData, false, undefined, share);
+        if (share) {
+          if (updated) rememberAge();
+          savedMessage = updated ? "Avatar and leaderboard portrait updated." : "Avatar saved. Leaderboard portrait not updated.";
+        }
       } catch {
         document.getElementById("pilot-error")?.replaceChildren("Couldn’t save your avatar. Try again.");
         return;
@@ -804,7 +830,7 @@ function showAlignScreen(img: HTMLImageElement, manual = false, savedEyes?: EyeO
     const image = sprite instanceof HTMLImageElement ? sprite : spriteImage(sprite);
     uploaded = { image, eyeOffsets: eyes, preview: laserPreview(sprite, eyes) };
     selectedPilot = uploaded;
-    if (avatar) return showPage("Avatar saved.");
+    if (avatar) return showPage(savedMessage);
     showUploadScreen();
     document.getElementById("play-btn")!.focus();
     if (accountsEnabled && !playtest && !savedEyes) {

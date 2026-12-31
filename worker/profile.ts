@@ -1,4 +1,4 @@
-import { validInitials } from "../src/world";
+import { validInitials, worldNotice } from "../src/world";
 import { unpackPixels } from "../src/pilot-pixels";
 import type { Env } from "./index";
 
@@ -27,11 +27,15 @@ export async function syncProfile(db: Env["DB"], owner: string, input: Record<st
   const guest = input.guestStats as Record<string, unknown> | undefined;
   if (guest !== undefined && (!guest || typeof guest.device !== "string" || !/^[a-f0-9-]{36}$/.test(guest.device) ||
     !count(guest.games) || !count(guest.kills) || !count(guest.chain))) return reply({}, 400);
+  const share = input.share === true;
+  if (share && (!pilot || input.eligible !== true || input.notice !== worldNotice)) return reply({}, 400);
+  let portrait = "";
   let sprite = null;
   if (pilot !== undefined && pilot !== null) {
     const { pixels, eyes } = pilot as { pixels: string; eyes: { x: number; y: number }[] };
     if (!unpackPixels(pixels)?.some(Boolean) || !Array.isArray(eyes) || eyes.length !== 2 ||
       !eyes.every(e => e && [e.x, e.y].every(n => Number.isFinite(n) && Math.abs(n) <= 0.5))) return reply({}, 400);
+    portrait = pixels;
     sprite = JSON.stringify({ pixels, eyes: eyes.map(({ x, y }) => ({ x, y })) });
   }
   // Separate cumulative guest and signed-in counters, even on the same
@@ -40,7 +44,7 @@ export async function syncProfile(db: Env["DB"], owner: string, input: Record<st
     db.prepare(`INSERT INTO profile_stats VALUES(?,?,?,?,?) ON CONFLICT(owner,device) DO UPDATE SET
       games=max(games,excluded.games),kills=max(kills,excluded.kills),chain=max(chain,excluded.chain)`)
       .bind(owner, id, Number(games), Number(kills), Number(chain));
-  await db.batch([
+  const results = await db.batch([
     db.prepare(`INSERT INTO profiles(owner,name,best,gear,pilot) VALUES(?,?,?,?,?)
       ON CONFLICT(owner) DO UPDATE SET gear=gear | excluded.gear,
         name=CASE WHEN ? THEN excluded.name ELSE name END,
@@ -49,9 +53,12 @@ export async function syncProfile(db: Env["DB"], owner: string, input: Record<st
     ...(input.initials !== undefined ? [db.prepare("UPDATE pilots SET name=? WHERE owner=?").bind(name, owner)] : []),
     stats(device, games, kills, chain),
     ...(guest ? [stats("guest:" + guest.device, guest.games, guest.kills, guest.chain)] : []),
+    // Never recreate a deleted score or change its rank when editing an avatar.
+    ...(share ? [db.prepare("UPDATE pilots SET portrait=?, default_head=0, consented=?, notice=? WHERE owner=?")
+      .bind(portrait, Date.now(), worldNotice, owner)] : []),
   ]);
   const row = await db.prepare(`SELECT name,best,gear,pilot,sum(games) games,sum(kills) kills,max(chain) chain
     FROM profiles JOIN profile_stats USING(owner) WHERE owner=? GROUP BY owner`)
     .bind(owner).first<{ pilot: string | null }>();
-  return reply({ ...row, ...(guest && { guestImported: true }), pilot: row?.pilot ? JSON.parse(row.pilot) : null });
+  return reply({ ...row, ...(share && { portraitUpdated: results[results.length - 1].meta.changes === 1 }), ...(guest && { guestImported: true }), pilot: row?.pilot ? JSON.parse(row.pilot) : null });
 }
