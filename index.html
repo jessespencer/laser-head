@@ -52,6 +52,22 @@
         <a href="./privacy.html">Privacy Policy</a>
       </div>
     </main>
+    <script>
+      // Keep a way back if the game bundle stalls before it can mount the owl.
+      const info = document.getElementById("game-info");
+      const status = info.querySelector("span");
+      status.setAttribute("role", "status");
+      status.textContent = "Loading Laser Head…";
+      setTimeout(() => {
+        if (!info.isConnected) return;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Reload";
+        retry.onclick = () => location.reload();
+        status.textContent = "Laser Head is taking longer than usual.";
+        status.after(retry);
+      }, 4000);
+    </script>
     <canvas
       id="game-canvas"
       tabindex="-1"

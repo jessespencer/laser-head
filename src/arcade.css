@@ -935,9 +935,6 @@ progress {
   from { transform: translateY(6px); opacity: 0; }
 }
 
-@media (scripting: enabled) {
-  #upload-screen > #game-info { display: none; }
-}
 .loading-owl {
   place-self: center;
   display: grid;
@@ -967,6 +964,7 @@ progress {
   25% { visibility: visible; }
 }
 #game-info {
+  place-self: center;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
