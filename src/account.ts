@@ -25,9 +25,21 @@ export async function signIn(intent: SignInIntent) {
   }
 }
 
+// Session refresh can stall before fetch even starts. Share one deadline
+// across the auth waits and the request, including the response body.
+function withinDeadline<T>(signal: AbortSignal, task: Promise<T>): Promise<T> {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const timeout = () => reject(signal.reason);
+    signal.addEventListener("abort", timeout, { once: true });
+    task.then(resolve, reject).finally(() => signal.removeEventListener("abort", timeout));
+  });
+}
+
 export async function initAuth() {
   if (!accountsEnabled) return;
-  const { AuthClient } = await import("@supabase/auth-js");
+  const signal = AbortSignal.timeout(9500);
+  const { AuthClient } = await withinDeadline(signal, import("@supabase/auth-js"));
   auth = new AuthClient({
     url: url + "/auth/v1", headers: { apikey: key },
     storageKey: "laserhead.auth", flowType: "pkce", detectSessionInUrl: false,
@@ -40,9 +52,9 @@ export async function initAuth() {
     if (pending) intent = JSON.parse(pending);
     history.replaceState(null, "", location.pathname + (intent?.kind === "world" ? "#world" : "#profile"));
     const code = params.get("code");
-    if (!code || (await auth.exchangeCodeForSession(code)).error) throw new Error("Sign-in failed");
+    if (!code || (await withinDeadline(signal, auth.exchangeCodeForSession(code))).error) throw new Error("Sign-in failed");
   }
-  const { data } = await auth.getSession();
+  const { data } = await withinDeadline(signal, auth.getSession());
   accountId = data.session?.user.id ?? "";
   email = data.session?.user.email ?? "";
   auth.onAuthStateChange((event, session) => {
@@ -54,10 +66,11 @@ export async function initAuth() {
 const origin = import.meta.env.DEV ? "/laser-head/api" : "https://laser-scores.jessespencer.dev";
 
 export async function api(path: string, body?: object) {
+  const signal = AbortSignal.timeout(9500);
   const headers = new Headers();
   if (body) headers.set("Content-Type", "application/json");
   if (accountId) {
-    const session = (await auth!.getSession()).data.session;
+    const session = (await withinDeadline(signal, auth!.getSession())).data.session;
     if (!session || session.user.id !== accountId) throw new Error("Sign in again to continue.");
     headers.set("Authorization", "Bearer " + session.access_token);
   }
@@ -65,7 +78,7 @@ export async function api(path: string, body?: object) {
     headers,
     credentials: "include",
     cache: "no-store",
-    signal: AbortSignal.timeout(9500),
+    signal,
     ...(body && {
       method: "POST",
       body: JSON.stringify(body),
